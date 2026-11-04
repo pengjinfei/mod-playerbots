@@ -91,7 +91,7 @@ bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
     // Not the tank: it takes the whirlwind and keeps Skadi where he is. Stepping away it dragged him off the group,
     // and one step at the launchers took it over the edge of the platform to the ramp below, where it fell through
     // to z -192 (my-mac run 100218).
-    if (botAI->IsTank(bot))
+    if (PlayerbotAI::IsTank(bot))
         return false;
 
     if (distance < radius + distanceExtra)
@@ -106,7 +106,7 @@ bool SkadiTankPullNextAction::Execute(Event /*event*/)
     if (!add || AI_VALUE(Unit*, "current target") == add)
         return false;
 
-    if (!sPlayerbotAIConfig.logInGroupOnly)
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "skadi-pull bot={} add={} dist={:.1f} x={:.1f}", bot->GetName(), add->GetEntry(),
                   bot->GetExactDist2d(add), add->GetPositionX());
     return Attack(add);
@@ -117,7 +117,7 @@ bool SkadiTankLandedAction::Execute(Event /*event*/)
     Unit* skadi = SkadiOnGround(bot);
     if (!skadi)
         return false;
-    if (!sPlayerbotAIConfig.logInGroupOnly)
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "skadi-landed bot={} dist={:.1f} skadi_victim={}", bot->GetName(),
                   bot->GetExactDist2d(skadi), skadi->GetVictim() ? skadi->GetVictim()->GetName() : "-");
     // Taunted from range when he is on someone else: he landed 31 yd off the tank and whirlwinded the mage to death
@@ -135,7 +135,7 @@ bool SkadiBreathSideAction::Execute(Event /*event*/)
     if (!safeY)
         return false;
 
-    if (!sPlayerbotAIConfig.logInGroupOnly)
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "skadi-breath bot={} y={:.1f} -> {:.1f}", bot->GetName(), bot->GetPositionY(), safeY);
     return MoveTo(bot->GetMapId(), bot->GetPositionX(), safeY, bot->GetPositionZ(), false, false, false, true,
                   MovementPriority::MOVEMENT_COMBAT);
@@ -178,7 +178,7 @@ bool SkadiHarpoonLaunchAction::Execute(Event /*event*/)
     // The launcher fires a 60 yd cone that only reaches Grauf at his hover point; wait for him there.
     if (grauf->GetExactDist2d(GRAUF_HOVER_POSITION) > 15.0f || bot->IsNonMeleeSpellCast(false))
     {
-        if (!sPlayerbotAIConfig.logInGroupOnly)
+        if (!sPlayerbotAIConfig.LogInGroupOnly)
             LOG_DEBUG("playerbots", "skadi-harpoon bot={} waiting grauf=({:.1f},{:.1f},{:.1f}) hoverDist={:.1f}",
                       bot->GetName(), grauf->GetPositionX(), grauf->GetPositionY(), grauf->GetPositionZ(),
                       grauf->GetExactDist2d(GRAUF_HOVER_POSITION));
@@ -199,7 +199,7 @@ bool SkadiHarpoonLaunchAction::Execute(Event /*event*/)
            << uint8(0) << uint32(TARGET_FLAG_GAMEOBJECT);
     packet << launcher->GetGUID().WriteAsPacked();
     bot->GetSession()->HandleUseItemOpcode(packet);
-    if (!sPlayerbotAIConfig.logInGroupOnly)
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "skadi-harpoon bot={} used launcher={} spell={} stillHasItem={}", bot->GetName(),
                   launcher->GetEntry(), spellId, bot->HasItemCount(ITEM_HARPOON, 1));
     return true;

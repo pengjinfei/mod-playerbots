@@ -51,7 +51,7 @@ enum UtgardePinnacleIDs
 class SkadiFreezingCloudTrigger : public Trigger
 {
 public:
-    SkadiFreezingCloudTrigger(PlayerbotAI* ai) : Trigger(ai, "skadi freezing cloud") {}
+    SkadiFreezingCloudTrigger(PlayerbotAI* botAI) : Trigger(botAI, "skadi freezing cloud") {}
     bool IsActive() override;
 };
 
@@ -69,7 +69,7 @@ public:
 class SkadiWhirlwindTrigger : public Trigger
 {
 public:
-    SkadiWhirlwindTrigger(PlayerbotAI* ai) : Trigger(ai, "skadi whirlwind") {}
+    SkadiWhirlwindTrigger(PlayerbotAI* botAI) : Trigger(botAI, "skadi whirlwind") {}
     bool IsActive() override;
 };
 
@@ -115,7 +115,7 @@ public:
 class YmironBaneTrigger : public Trigger
 {
 public:
-    YmironBaneTrigger(PlayerbotAI* ai) : Trigger(ai, "ymiron bane") {}
+    YmironBaneTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ymiron bane") {}
     bool IsActive() override;
 };
 

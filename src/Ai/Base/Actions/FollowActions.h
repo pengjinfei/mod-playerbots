@@ -23,15 +23,4 @@ public:
     MovementIntent GetMovementIntent() const override { return MovementIntent::POSITIONING; }
 };
 
-class FleeToGroupLeaderAction : public FollowAction
-{
-public:
-    FleeToGroupLeaderAction(PlayerbotAI* botAI) : FollowAction(botAI, "flee to group leader") {}
-
-    bool Execute(Event event) override;
-    bool isUseful() override;
-    // Running to the leader is an escape, not positioning: keep it uninterruptible.
-    MovementIntent GetMovementIntent() const override { return MovementIntent::TACTICAL; }
-};
-
 #endif

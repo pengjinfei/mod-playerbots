@@ -29,18 +29,18 @@ class WotlkDungeonANActionContext : public NamedObjectContext<Action>
             creators["anub'arak melee behind"] = &WotlkDungeonANActionContext::anubarak_melee_behind;
         }
     private:
-        static Action* attack_web_wrap(PlayerbotAI* ai) { return new AttackWebWrapAction(ai); }
-        static Action* krikthir_priority(PlayerbotAI* ai) { return new WatchersTargetAction(ai); }
-        static Action* hadronox_tank_leave_acid(PlayerbotAI* ai) { return new HadronoxTankLeaveAcidAction(ai); }
-        static Action* dodge_pound(PlayerbotAI* ai) { return new AnubarakDodgePoundAction(ai); }
-        static Action* dodge_impale(PlayerbotAI* ai) { return new AnubarakDodgeImpaleAction(ai); }
-        static Action* anubarak_rim_guard(PlayerbotAI* ai) { return new AnubarakRimGuardAction(ai); }
-        static Action* anubarak_keep_range(PlayerbotAI* ai) { return new AnubarakKeepRangeAction(ai); }
-        static Action* anubarak_pound_shield_tank(PlayerbotAI* ai) { return new AnubarakPoundShieldTankAction(ai); }
-        static Action* anubarak_pound_heal_tank(PlayerbotAI* ai) { return new AnubarakPoundHealTankAction(ai); }
-        static Action* anubarak_focus_venomancer(PlayerbotAI* ai) { return new AnubarakFocusVenomancerAction(ai); }
-        static Action* anubarak_offheal(PlayerbotAI* ai) { return new AnubarakOffhealAction(ai); }
-        static Action* anubarak_melee_behind(PlayerbotAI* ai) { return new AnubarakMeleeBehindAction(ai); }
+        static Action* attack_web_wrap(PlayerbotAI* botAI) { return new AttackWebWrapAction(botAI); }
+        static Action* krikthir_priority(PlayerbotAI* botAI) { return new WatchersTargetAction(botAI); }
+        static Action* hadronox_tank_leave_acid(PlayerbotAI* botAI) { return new HadronoxTankLeaveAcidAction(botAI); }
+        static Action* dodge_pound(PlayerbotAI* botAI) { return new AnubarakDodgePoundAction(botAI); }
+        static Action* dodge_impale(PlayerbotAI* botAI) { return new AnubarakDodgeImpaleAction(botAI); }
+        static Action* anubarak_rim_guard(PlayerbotAI* botAI) { return new AnubarakRimGuardAction(botAI); }
+        static Action* anubarak_keep_range(PlayerbotAI* botAI) { return new AnubarakKeepRangeAction(botAI); }
+        static Action* anubarak_pound_shield_tank(PlayerbotAI* botAI) { return new AnubarakPoundShieldTankAction(botAI); }
+        static Action* anubarak_pound_heal_tank(PlayerbotAI* botAI) { return new AnubarakPoundHealTankAction(botAI); }
+        static Action* anubarak_focus_venomancer(PlayerbotAI* botAI) { return new AnubarakFocusVenomancerAction(botAI); }
+        static Action* anubarak_offheal(PlayerbotAI* botAI) { return new AnubarakOffhealAction(botAI); }
+        static Action* anubarak_melee_behind(PlayerbotAI* botAI) { return new AnubarakMeleeBehindAction(botAI); }
 };
 
 #endif

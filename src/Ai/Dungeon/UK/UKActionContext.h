@@ -30,17 +30,17 @@ class WotlkDungeonUKActionContext : public NamedObjectContext<Action>
             creators["ingvar regain los"] = &WotlkDungeonUKActionContext::ingvar_regain_los;
         }
     private:
-        static Action* attack_frost_tomb(PlayerbotAI* ai) { return new AttackFrostTombAction(ai); }
-        static Action* attack_dalronn(PlayerbotAI* ai) { return new AttackDalronnAction(ai); }
-        static Action* ingvar_get_behind(PlayerbotAI* ai) { return new IngvarGetBehindAction(ai); }
-        static Action* ingvar_evade_dark_smash(PlayerbotAI* ai) { return new IngvarEvadeDarkSmashAction(ai); }
-        static Action* ingvar_clear_contact(PlayerbotAI* ai) { return new IngvarClearContactAction(ai); }
-        // static Action* ingvar_hide_los(PlayerbotAI* ai) { return new TellLosAction(ai); }
-        static Action* ingvar_dodge_smash(PlayerbotAI* ai) { return new IngvarDodgeSmashAction(ai); }
-        static Action* ingvar_avoid_shadow_axe(PlayerbotAI* ai) { return new IngvarAvoidShadowAxeAction(ai); }
-        static Action* ingvar_spread(PlayerbotAI* ai) { return new IngvarSpreadAction(ai); }
-        static Action* ingvar_keep_range(PlayerbotAI* ai) { return new IngvarKeepRangeAction(ai); }
-        static Action* ingvar_regain_los(PlayerbotAI* ai) { return new IngvarRegainLosAction(ai); }
+        static Action* attack_frost_tomb(PlayerbotAI* botAI) { return new AttackFrostTombAction(botAI); }
+        static Action* attack_dalronn(PlayerbotAI* botAI) { return new AttackDalronnAction(botAI); }
+        static Action* ingvar_get_behind(PlayerbotAI* botAI) { return new IngvarGetBehindAction(botAI); }
+        static Action* ingvar_evade_dark_smash(PlayerbotAI* botAI) { return new IngvarEvadeDarkSmashAction(botAI); }
+        static Action* ingvar_clear_contact(PlayerbotAI* botAI) { return new IngvarClearContactAction(botAI); }
+        // static Action* ingvar_hide_los(PlayerbotAI* botAI) { return new TellLosAction(botAI); }
+        static Action* ingvar_dodge_smash(PlayerbotAI* botAI) { return new IngvarDodgeSmashAction(botAI); }
+        static Action* ingvar_avoid_shadow_axe(PlayerbotAI* botAI) { return new IngvarAvoidShadowAxeAction(botAI); }
+        static Action* ingvar_spread(PlayerbotAI* botAI) { return new IngvarSpreadAction(botAI); }
+        static Action* ingvar_keep_range(PlayerbotAI* botAI) { return new IngvarKeepRangeAction(botAI); }
+        static Action* ingvar_regain_los(PlayerbotAI* botAI) { return new IngvarRegainLosAction(botAI); }
 };
 
 #endif

@@ -5,6 +5,7 @@
  */
 
 #include "PartyMemberToResurrect.h"
+#include "Battleground.h"
 #include "Playerbots.h"
 
 class IsTargetOfResurrectSpell : public SpellEntryPredicate
@@ -43,6 +44,10 @@ private:
 
 Unit* PartyMemberToResurrect::Calculate()
 {
+    Battleground* bg = bot->GetBattleground();
+    if (bg && bg->GetBgTypeID(true) == BATTLEGROUND_WS)
+        return nullptr;
+
     FindDeadPlayer finder(this);
     return FindPartyMember(finder);
 }
@@ -51,5 +56,5 @@ bool PartyMemberToResurrect::Check(Unit* player)
 {
     bool const isGM = player->ToPlayer() && player->ToPlayer()->IsGameMaster();
     return player && player->GetMapId() == bot->GetMapId() && !isGM &&
-           bot->GetDistance(player) < sPlayerbotAIConfig.spellDistance * 2;
+           bot->GetDistance(player) < sPlayerbotAIConfig.SpellDistance * 2;
 }

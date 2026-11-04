@@ -4,11 +4,11 @@
  * or (at your option) any later version.
  */
 
-#include "NearestAdsValue.h"
+#include "NearestLootValue.h"
+
 #include "Playerbots.h"
 
-bool NearestAddsValue::AcceptUnit(Unit* unit)
+LootObject NearestLootValue::Calculate()
 {
-    Unit* target = AI_VALUE(Unit*, "current target");
-    return unit != target;
+    return AI_VALUE(LootObjectStack*, "available loot")->GetLoot(sPlayerbotAIConfig.LootDistance);
 }

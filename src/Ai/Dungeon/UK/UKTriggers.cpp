@@ -65,7 +65,7 @@ bool DalronnDpsTrigger::IsActive()
     if (!boss || !boss->isTargetableForAttack()) { return false; }
 
     // This doesn't cause issues with healers currently and they will continue to heal even when included here
-    return !botAI->IsTank(bot);
+    return !PlayerbotAI::IsTank(bot);
 }
 
 bool IngvarDreadfulRoarTrigger::IsActive()
@@ -83,7 +83,7 @@ bool IngvarDreadfulRoarTrigger::IsActive()
 bool IngvarSmashTankTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    if (!boss || !botAI->IsTank(bot)) { return false; }
+    if (!boss || !PlayerbotAI::IsTank(bot)) { return false; }
 
     // Ingvar's script casts the base spell IDs (42669/42723). The spell system
     // resolves their heroic effects to 59706/59709. Its instantaneous cast is
@@ -102,7 +102,7 @@ bool IngvarSmashTankTrigger::IsActive()
 bool IngvarDarkSmashNonTankTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    if (!boss || botAI->IsTank(bot) || boss->GetDisplayId() != INGVAR_UNDEAD_DISPLAY_ID ||
+    if (!boss || PlayerbotAI::IsTank(bot) || boss->GetDisplayId() != INGVAR_UNDEAD_DISPLAY_ID ||
         !boss->HasUnitState(UNIT_STATE_ROOT))
         return false;
 
@@ -131,7 +131,7 @@ bool IngvarContactClearanceTrigger::IsActive()
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
     // 阈值必须覆盖整条 2.0 码 boundary 旁路带并留余量：此前的 1.5 码低于旁路半径，
     // 停在 1.7–1.99 码的近战既不会触发清理、又照样被 effect 0 选中。
-    bool const active = boss && !botAI->IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
+    bool const active = boss && !PlayerbotAI::IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
     if (active)
         LOG_DEBUG("playerbots", "Ingvar diagnostic: contact-clearance trigger bot={} distance={:.2f}",
                   bot->GetName(), bot->GetExactDist2d(boss));
@@ -142,12 +142,13 @@ bool NotBehindIngvarTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    if (!boss || currentTarget != boss || botAI->IsTank(bot) || botAI->IsHeal(bot)) { return false; }
+    if (!boss || currentTarget != boss || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot))
+        return false;
 
     // The rear arc is melee's answer to the 10 yd front cone, because melee cannot
     // leave the cone's radius and keep contact. Members that do not need contact are
     // handled by `ingvar ranged clearance` instead and must not be pulled inwards here.
-    if (botAI->IsRanged(bot))
+    if (PlayerbotAI::IsRanged(bot))
         return false;
 
     return !AI_VALUE2(bool, "behind", "current target");
@@ -156,10 +157,10 @@ bool NotBehindIngvarTrigger::IsActive()
 bool IngvarRangedClearanceTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    if (!boss || botAI->IsTank(bot))
+    if (!boss || PlayerbotAI::IsTank(bot))
         return false;
 
-    if (!botAI->IsRanged(bot) && !botAI->IsHeal(bot))
+    if (!PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
 
     // Effect 0 of Smash / Dark Smash cannot select anything past 10 yd, and the boss
@@ -178,7 +179,7 @@ bool IngvarRangedClearanceTrigger::IsActive()
 bool IngvarSpreadTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    if (!boss || botAI->IsTank(bot))
+    if (!boss || PlayerbotAI::IsTank(bot))
         return false;
 
     // Only hold a spread position once the encounter is running: before the pull the
@@ -187,7 +188,7 @@ bool IngvarSpreadTrigger::IsActive()
         return false;
 
     // Melee has to keep contact, so it cannot trade its position for separation.
-    if (!botAI->IsRanged(bot) && !botAI->IsHeal(bot))
+    if (!PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
 
     Unit* crowd = FindIngvarCrowdingMember(botAI, bot);
@@ -232,7 +233,7 @@ bool IngvarLosLostTrigger::IsActive()
         return false;
 
     // 近战贴着坦克打，不会被柱子隔开；坦克本人就是锚点。
-    if (botAI->IsTank(bot) || (!botAI->IsRanged(bot) && !botAI->IsHeal(bot)))
+    if (PlayerbotAI::IsTank(bot) || (!PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot)))
         return false;
 
     Unit* anchor = FindIngvarLosAnchor(botAI, bot);
@@ -240,7 +241,7 @@ bool IngvarLosLostTrigger::IsActive()
         return false;
 
     // 超出取值层本来就够不到的距离时，问题是距离不是视线，交给既有的接近动作。
-    if (bot->GetExactDist2d(anchor) > sPlayerbotAIConfig.healDistance * 2)
+    if (bot->GetExactDist2d(anchor) > sPlayerbotAIConfig.HealDistance * 2)
         return false;
 
     if (IngvarHasLosTo(bot, anchor))

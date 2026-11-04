@@ -23,12 +23,12 @@ class WotlkDungeonOKTriggerContext : public NamedObjectContext<Trigger>
             creators["taldaram flame sphere"] = &WotlkDungeonOKTriggerContext::taldaram_flame_sphere;
         }
     private:
-        static Trigger* nadox_guardian(PlayerbotAI* ai) { return new NadoxGuardianTrigger(ai); }
-        static Trigger* jedoga_volunteer(PlayerbotAI* ai) { return new JedogaVolunteerTrigger(ai); }
-        static Trigger* jedoga_worshipper(PlayerbotAI* ai) { return new JedogaWorshipperTrigger(ai); }
-        static Trigger* taldaram_embrace(PlayerbotAI* ai) { return new TaldaramEmbraceTrigger(ai); }
-        static Trigger* shadow_crash(PlayerbotAI* ai) { return new ShadowCrashTrigger(ai); }
-        static Trigger* taldaram_flame_sphere(PlayerbotAI* ai) { return new TaldaramFlameSphereTrigger(ai); }
+        static Trigger* nadox_guardian(PlayerbotAI* botAI) { return new NadoxGuardianTrigger(botAI); }
+        static Trigger* jedoga_volunteer(PlayerbotAI* botAI) { return new JedogaVolunteerTrigger(botAI); }
+        static Trigger* jedoga_worshipper(PlayerbotAI* botAI) { return new JedogaWorshipperTrigger(botAI); }
+        static Trigger* taldaram_embrace(PlayerbotAI* botAI) { return new TaldaramEmbraceTrigger(botAI); }
+        static Trigger* shadow_crash(PlayerbotAI* botAI) { return new ShadowCrashTrigger(botAI); }
+        static Trigger* taldaram_flame_sphere(PlayerbotAI* botAI) { return new TaldaramFlameSphereTrigger(botAI); }
 };
 
 #endif

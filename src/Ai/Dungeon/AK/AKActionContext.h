@@ -23,12 +23,12 @@ class WotlkDungeonOKActionContext : public NamedObjectContext<Action>
             creators["avoid flame sphere"] = &WotlkDungeonOKActionContext::avoid_flame_sphere;
         }
     private:
-        static Action* attack_nadox_guardian(PlayerbotAI* ai) { return new AttackNadoxGuardianAction(ai); }
-        static Action* attack_jedoga_volunteer(PlayerbotAI* ai) { return new AttackJedogaVolunteerAction(ai); }
-        static Action* attack_jedoga_worshipper(PlayerbotAI* ai) { return new AttackJedogaWorshipperAction(ai); }
-        static Action* attack_taldaram_embracing(PlayerbotAI* ai) { return new AttackTaldaramEmbracingAction(ai); }
-        static Action* avoid_shadow_crash(PlayerbotAI* ai) { return new AvoidShadowCrashAction(ai); }
-        static Action* avoid_flame_sphere(PlayerbotAI* ai) { return new AvoidFlameSphereAction(ai); }
+        static Action* attack_nadox_guardian(PlayerbotAI* botAI) { return new AttackNadoxGuardianAction(botAI); }
+        static Action* attack_jedoga_volunteer(PlayerbotAI* botAI) { return new AttackJedogaVolunteerAction(botAI); }
+        static Action* attack_jedoga_worshipper(PlayerbotAI* botAI) { return new AttackJedogaWorshipperAction(botAI); }
+        static Action* attack_taldaram_embracing(PlayerbotAI* botAI) { return new AttackTaldaramEmbracingAction(botAI); }
+        static Action* avoid_shadow_crash(PlayerbotAI* botAI) { return new AvoidShadowCrashAction(botAI); }
+        static Action* avoid_flame_sphere(PlayerbotAI* botAI) { return new AvoidFlameSphereAction(botAI); }
 };
 
 #endif

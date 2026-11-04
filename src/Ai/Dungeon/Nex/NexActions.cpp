@@ -15,7 +15,6 @@
 #include <cmath>
 #include <set>
 
-
 bool MoveFromWhirlwindAction::Execute(Event /*event*/)
 {
     Unit* boss = nullptr;
@@ -78,7 +77,7 @@ bool FirebombSpreadAction::Execute(Event /*event*/)
     return false;
 }
 
-bool TelestraSplitTargetAction::isUseful() { return !botAI->IsHeal(bot); }
+bool TelestraSplitTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool TelestraSplitTargetAction::Execute(Event /*event*/)
 {
     GuidVector attackers = AI_VALUE(GuidVector, "attackers");
@@ -124,9 +123,8 @@ bool TelestraSplitTargetAction::Execute(Event /*event*/)
     return false;
 }
 
-// 坦克排除在外：判据放宽到「场上有存活裂隙」后，转火不再只发生在 boss 免疫的护盾期，
-// 坦克若一起转火就会在 boss 可被攻击的窗口丢掉 boss 仇恨。治疗照旧排除。
-bool ChaoticRiftTargetAction::isUseful() { return !botAI->IsHeal(bot) && !botAI->IsTank(bot); }
+// Tanks keep Anomalus while damage dealers kill the rifts, including outside the shield phase.
+bool ChaoticRiftTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot) && !PlayerbotAI::IsTank(bot); }
 bool ChaoticRiftTargetAction::Execute(Event /*event*/)
 {
     // 取最近的存活裂隙，与 ChaoticRiftTrigger 共用同一判据（原来是遍历到第一个同名单位

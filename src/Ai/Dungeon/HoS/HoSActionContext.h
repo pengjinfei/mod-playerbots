@@ -22,11 +22,11 @@ class WotlkDungeonHoSActionContext : public NamedObjectContext<Action>
             creators["tribunal flee searing gaze"] = &WotlkDungeonHoSActionContext::tribunal_flee_searing_gaze;
         }
     private:
-        static Action* shatter_spread(PlayerbotAI* ai) { return new ShatterSpreadAction(ai); }
-        static Action* avoid_lightning_ring(PlayerbotAI* ai) { return new AvoidLightningRingAction(ai); }
-        static Action* tribunal_los_reacquire(PlayerbotAI* ai) { return new TribunalLosReacquireAction(ai); }
-        static Action* tribunal_ranged_los_regain(PlayerbotAI* ai) { return new TribunalRangedLosRegainAction(ai); }
-        static Action* tribunal_flee_searing_gaze(PlayerbotAI* ai) { return new TribunalFleeSearingGazeAction(ai); }
+        static Action* shatter_spread(PlayerbotAI* botAI) { return new ShatterSpreadAction(botAI); }
+        static Action* avoid_lightning_ring(PlayerbotAI* botAI) { return new AvoidLightningRingAction(botAI); }
+        static Action* tribunal_los_reacquire(PlayerbotAI* botAI) { return new TribunalLosReacquireAction(botAI); }
+        static Action* tribunal_ranged_los_regain(PlayerbotAI* botAI) { return new TribunalRangedLosRegainAction(botAI); }
+        static Action* tribunal_flee_searing_gaze(PlayerbotAI* botAI) { return new TribunalFleeSearingGazeAction(botAI); }
 };
 
 #endif

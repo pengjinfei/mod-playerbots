@@ -16,7 +16,6 @@ class WotlkDungeonToCTriggerContext : public NamedObjectContext<Trigger>
         WotlkDungeonToCTriggerContext()
         {
             creators["toc lance"] = &WotlkDungeonToCTriggerContext::toc_lance;
-            creators["toc trample champion"] = &WotlkDungeonToCTriggerContext::toc_trample_champion;
             creators["toc ue lance"] = &WotlkDungeonToCTriggerContext::toc_ue_lance;
             creators["toc mount near"] = &WotlkDungeonToCTriggerContext::toc_mount_near;
             creators["toc mounted"] = &WotlkDungeonToCTriggerContext::toc_mounted;
@@ -24,13 +23,12 @@ class WotlkDungeonToCTriggerContext : public NamedObjectContext<Trigger>
             creators["toc paletress shield"] = &WotlkDungeonToCTriggerContext::toc_paletress_shield;
         }
     private:
-        static Trigger* toc_trample_champion(PlayerbotAI* ai) { return new ToCTrampleChampionTrigger(ai); }
-        static Trigger* toc_lance(PlayerbotAI* ai) { return new ToCLanceTrigger(ai); }
-        static Trigger* toc_ue_lance(PlayerbotAI* ai) { return new ToCUELanceTrigger(ai); }
-        static Trigger* toc_mount_near(PlayerbotAI* ai) { return new ToCMountNearTrigger(ai); }
-        static Trigger* toc_mounted(PlayerbotAI* ai) { return new ToCMountedTrigger(ai); }
-        static Trigger* toc_eadric(PlayerbotAI* ai) { return new ToCEadricTrigger(ai); }
-        static Trigger* toc_paletress_shield(PlayerbotAI* ai) { return new ToCPaletressShieldTrigger(ai); }
+        static Trigger* toc_lance(PlayerbotAI* botAI) { return new ToCLanceTrigger(botAI); }
+        static Trigger* toc_ue_lance(PlayerbotAI* botAI) { return new ToCUELanceTrigger(botAI); }
+        static Trigger* toc_mount_near(PlayerbotAI* botAI) { return new ToCMountNearTrigger(botAI); }
+        static Trigger* toc_mounted(PlayerbotAI* botAI) { return new ToCMountedTrigger(botAI); }
+        static Trigger* toc_eadric(PlayerbotAI* botAI) { return new ToCEadricTrigger(botAI); }
+        static Trigger* toc_paletress_shield(PlayerbotAI* botAI) { return new ToCPaletressShieldTrigger(botAI); }
 };
 
 #endif

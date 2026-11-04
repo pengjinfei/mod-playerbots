@@ -62,7 +62,7 @@ std::string DescribeIngvarMovementState(PlayerbotAI* botAI, Player* bot)
 }
 }
 
-bool AttackFrostTombAction::isUseful() { return !botAI->IsHeal(bot); }
+bool AttackFrostTombAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool AttackFrostTombAction::Execute(Event /*event*/)
 {
     Unit* frostTomb = nullptr;
@@ -332,7 +332,7 @@ bool IngvarSpreadAction::Execute(Event /*event*/)
         // not allowed to buy safety by dropping out of the fight. A bot already beyond
         // that range keeps its current distance as the ceiling instead of being pulled in.
         float const rangeCeiling = std::max(bot->GetExactDist2d(boss),
-            (botAI->IsHeal(bot) ? sPlayerbotAIConfig.healDistance : sPlayerbotAIConfig.spellDistance) - 2.0f);
+            (botAI->IsHeal(bot) ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f);
         if (crowdDistance <= distance || bossDistance < kIngvarRangedClearance || bossDistance > rangeCeiling)
             continue;
 
@@ -596,4 +596,3 @@ bool IngvarAvoidShadowAxeAction::isUseful()
 
     return useful;
 }
-

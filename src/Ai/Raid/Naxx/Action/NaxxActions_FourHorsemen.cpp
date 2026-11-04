@@ -81,7 +81,7 @@ bool FourHorsemenAttackInOrderAction::Execute(Event /*event*/)
         fourth = bot->FindNearestCreature(16062, 200.0f, true);
 
     std::vector<Unit*> attack_order;
-    if (botAI->IsAssistTank(bot))
+    if (PlayerbotAI::IsAssistTank(bot))
         attack_order = {fourth, thane, lady, sir};
     else
         attack_order = {thane, fourth, lady, sir};

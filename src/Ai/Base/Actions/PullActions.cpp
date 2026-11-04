@@ -44,7 +44,7 @@ bool PullRequestAction::Execute(Event event)
     if (!strategy)
         return false;
 
-    if (!botAI->IsTank(bot))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
 
     Unit* target = GetPullTarget(event);
@@ -56,7 +56,7 @@ bool PullRequestAction::Execute(Event event)
         return false;
     }
 
-    float const maxPullDistance = sPlayerbotAIConfig.reactDistance * 3.0f;
+    float const maxPullDistance = sPlayerbotAIConfig.ReactDistance * 3.0f;
     if (target->GetMapId() != bot->GetMapId() || bot->GetDistance(target) > maxPullDistance)
     {
         std::string const text = PlayerbotTextMgr::instance().GetBotTextOrDefault(
@@ -92,7 +92,7 @@ bool PullRequestAction::Execute(Event event)
     strategy->RequestPull(target);
     context->GetValue<Unit*>("current target")->Set(target);
     botAI->ChangeEngine(BOT_STATE_COMBAT);
-    botAI->SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
+    botAI->SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
     return true;
 }
 
@@ -294,7 +294,7 @@ bool ReturnToPullPositionAction::isUseful()
     if (!pullPosition.isSet() || pullPosition.mapId != bot->GetMapId())
         return false;
     float const distance = bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z);
-    return distance > sPlayerbotAIConfig.followDistance && distance <= PULL_BACK_MAX_DISTANCE;
+    return distance > sPlayerbotAIConfig.FollowDistance && distance <= PULL_BACK_MAX_DISTANCE;
 }
 
 bool ReachPullAction::Execute(Event /*event*/)

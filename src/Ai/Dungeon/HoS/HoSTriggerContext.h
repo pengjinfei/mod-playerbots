@@ -23,12 +23,12 @@ class WotlkDungeonHoSTriggerContext : public NamedObjectContext<Trigger>
             creators["tribunal ranged idle probe"] = &WotlkDungeonHoSTriggerContext::tribunal_ranged_idle_probe;
         }
     private:
-        static Trigger* ground_slam(PlayerbotAI* ai) { return new KrystallusGroundSlamTrigger(ai); }
-        static Trigger* lightning_ring(PlayerbotAI* ai) { return new SjonnirLightningRingTrigger(ai); }
-        static Trigger* tribunal_los_reacquire(PlayerbotAI* ai) { return new TribunalLosReacquireTrigger(ai); }
-        static Trigger* tribunal_searing_gaze(PlayerbotAI* ai) { return new TribunalSearingGazeTrigger(ai); }
-        static Trigger* tribunal_ranged_los_regain(PlayerbotAI* ai) { return new TribunalRangedLosRegainTrigger(ai); }
-        static Trigger* tribunal_ranged_idle_probe(PlayerbotAI* ai) { return new TribunalRangedIdleProbeTrigger(ai); }
+        static Trigger* ground_slam(PlayerbotAI* botAI) { return new KrystallusGroundSlamTrigger(botAI); }
+        static Trigger* lightning_ring(PlayerbotAI* botAI) { return new SjonnirLightningRingTrigger(botAI); }
+        static Trigger* tribunal_los_reacquire(PlayerbotAI* botAI) { return new TribunalLosReacquireTrigger(botAI); }
+        static Trigger* tribunal_searing_gaze(PlayerbotAI* botAI) { return new TribunalSearingGazeTrigger(botAI); }
+        static Trigger* tribunal_ranged_los_regain(PlayerbotAI* botAI) { return new TribunalRangedLosRegainTrigger(botAI); }
+        static Trigger* tribunal_ranged_idle_probe(PlayerbotAI* botAI) { return new TribunalRangedIdleProbeTrigger(botAI); }
 };
 
 #endif

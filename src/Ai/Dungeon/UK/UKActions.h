@@ -16,7 +16,7 @@
 class AttackFrostTombAction : public AttackAction
 {
 public:
-    AttackFrostTombAction(PlayerbotAI* ai) : AttackAction(ai, "attack frost tomb") {}
+    AttackFrostTombAction(PlayerbotAI* botAI) : AttackAction(botAI, "attack frost tomb") {}
     bool Execute(Event event) override;
     bool isUseful() override;
 };
@@ -24,14 +24,14 @@ public:
 class AttackDalronnAction : public AttackAction
 {
 public:
-    AttackDalronnAction(PlayerbotAI* ai) : AttackAction(ai, "attack dalronn") {}
+    AttackDalronnAction(PlayerbotAI* botAI) : AttackAction(botAI, "attack dalronn") {}
     bool Execute(Event event) override;
 };
 
 class IngvarGetBehindAction : public MovementAction
 {
 public:
-    IngvarGetBehindAction(PlayerbotAI* ai, std::string const& name = "ingvar get behind") : MovementAction(ai, name) {}
+    IngvarGetBehindAction(PlayerbotAI* botAI, std::string const& name = "ingvar get behind") : MovementAction(botAI, name) {}
     bool Execute(Event event) override;
 
 protected:
@@ -41,7 +41,7 @@ protected:
 class IngvarDodgeSmashAction : public IngvarGetBehindAction
 {
 public:
-    IngvarDodgeSmashAction(PlayerbotAI* ai) : IngvarGetBehindAction(ai, "ingvar dodge smash") {}
+    IngvarDodgeSmashAction(PlayerbotAI* botAI) : IngvarGetBehindAction(botAI, "ingvar dodge smash") {}
     bool Execute(Event event) override;
     bool isUseful() override;
 };
@@ -49,7 +49,7 @@ public:
 class IngvarEvadeDarkSmashAction : public IngvarGetBehindAction
 {
 public:
-    IngvarEvadeDarkSmashAction(PlayerbotAI* ai) : IngvarGetBehindAction(ai, "ingvar evade dark smash") {}
+    IngvarEvadeDarkSmashAction(PlayerbotAI* botAI) : IngvarGetBehindAction(botAI, "ingvar evade dark smash") {}
     bool Execute(Event event) override;
     bool isUseful() override;
     bool isPossible() override;

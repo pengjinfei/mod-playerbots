@@ -28,17 +28,17 @@ class WotlkDungeonUKTriggerContext : public NamedObjectContext<Trigger>
             creators["ingvar los lost"] = &WotlkDungeonUKTriggerContext::ingvar_los_lost;
         }
     private:
-        static Trigger* keleseth_frost_tomb(PlayerbotAI* ai) { return new KelesethFrostTombTrigger(ai); }
-        static Trigger* dalronn_priority_target(PlayerbotAI* ai) { return new DalronnDpsTrigger(ai); }
-        static Trigger* ingvar_dreadful_roar(PlayerbotAI* ai) { return new IngvarDreadfulRoarTrigger(ai); }
-        static Trigger* ingvar_smash_tank(PlayerbotAI* ai) { return new IngvarSmashTankTrigger(ai); }
-        static Trigger* ingvar_dark_smash_non_tank(PlayerbotAI* ai) { return new IngvarDarkSmashNonTankTrigger(ai); }
-        static Trigger* ingvar_contact_clearance(PlayerbotAI* ai) { return new IngvarContactClearanceTrigger(ai); }
-        static Trigger* not_behind_ingvar(PlayerbotAI* ai) { return new NotBehindIngvarTrigger(ai); }
-        static Trigger* ingvar_shadow_axe(PlayerbotAI* ai) { return new IngvarShadowAxeTrigger(ai); }
-        static Trigger* ingvar_spread(PlayerbotAI* ai) { return new IngvarSpreadTrigger(ai); }
-        static Trigger* ingvar_ranged_clearance(PlayerbotAI* ai) { return new IngvarRangedClearanceTrigger(ai); }
-        static Trigger* ingvar_los_lost(PlayerbotAI* ai) { return new IngvarLosLostTrigger(ai); }
+        static Trigger* keleseth_frost_tomb(PlayerbotAI* botAI) { return new KelesethFrostTombTrigger(botAI); }
+        static Trigger* dalronn_priority_target(PlayerbotAI* botAI) { return new DalronnDpsTrigger(botAI); }
+        static Trigger* ingvar_dreadful_roar(PlayerbotAI* botAI) { return new IngvarDreadfulRoarTrigger(botAI); }
+        static Trigger* ingvar_smash_tank(PlayerbotAI* botAI) { return new IngvarSmashTankTrigger(botAI); }
+        static Trigger* ingvar_dark_smash_non_tank(PlayerbotAI* botAI) { return new IngvarDarkSmashNonTankTrigger(botAI); }
+        static Trigger* ingvar_contact_clearance(PlayerbotAI* botAI) { return new IngvarContactClearanceTrigger(botAI); }
+        static Trigger* not_behind_ingvar(PlayerbotAI* botAI) { return new NotBehindIngvarTrigger(botAI); }
+        static Trigger* ingvar_shadow_axe(PlayerbotAI* botAI) { return new IngvarShadowAxeTrigger(botAI); }
+        static Trigger* ingvar_spread(PlayerbotAI* botAI) { return new IngvarSpreadTrigger(botAI); }
+        static Trigger* ingvar_ranged_clearance(PlayerbotAI* botAI) { return new IngvarRangedClearanceTrigger(botAI); }
+        static Trigger* ingvar_los_lost(PlayerbotAI* botAI) { return new IngvarLosLostTrigger(botAI); }
 };
 
 #endif

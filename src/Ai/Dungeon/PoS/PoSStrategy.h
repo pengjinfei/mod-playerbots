@@ -14,7 +14,7 @@
 class WotlkDungeonPoSStrategy : public TrashCcPullStrategy
 {
 public:
-    WotlkDungeonPoSStrategy(PlayerbotAI* ai) : TrashCcPullStrategy(ai) {}
+    WotlkDungeonPoSStrategy(PlayerbotAI* botAI) : TrashCcPullStrategy(botAI) {}
     std::string const getName() override { return "wotlk-pos"; }
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
     void InitMultipliers(std::vector<Multiplier*>& multipliers) override;

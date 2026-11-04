@@ -43,7 +43,7 @@ bool PullEndTrigger::IsActive()
 
     float distanceToPullTarget = bot->GetDistance(target);
     if (distanceToPullTarget > ATTACK_DISTANCE && !target->IsNonMeleeSpellCast(false, false, true) &&
-        (!botAI->IsRanged(bot) || distanceToPullTarget > botAI->GetRange("spell")))
+        (!PlayerbotAI::IsRanged(bot) || distanceToPullTarget > botAI->GetRange("spell")))
         return false;
 
     if (!botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
@@ -72,5 +72,5 @@ bool ReturnToPullPositionTrigger::IsActive()
     // A pull back is a few steps from where the pull was cast. A pull position far away is from a pull long over whose
     // target never left combat: the tank on Volkhan's ring ran 340 yd back to the entrance, through the side packs
     // there, and the group followed it to a wipe (Halls of Lightning, my-mac run 100154).
-    return distance > sPlayerbotAIConfig.followDistance && distance <= PULL_BACK_MAX_DISTANCE;
+    return distance > sPlayerbotAIConfig.FollowDistance && distance <= PULL_BACK_MAX_DISTANCE;
 }

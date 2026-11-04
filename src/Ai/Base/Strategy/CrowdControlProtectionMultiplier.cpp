@@ -160,7 +160,7 @@ float CrowdControlProtectionMultiplier::GetValue(Action* action)
         if (IsCrowdControlIconTarget(unit) || HasFriendlyCrowdControl(unit))
         {
             // 与上游 CanCastSpell 的失败日志同一开关（AiPlayerbot.LogInGroupOnly = 0 时可见）。
-            if (!sPlayerbotAIConfig.logInGroupOnly)
+            if (!sPlayerbotAIConfig.LogInGroupOnly)
                 LOG_DEBUG("playerbots", "cc protection: {} holds {} because {} is crowd controlled",
                           bot->GetName(), cast->getSpell(), unit->GetName());
             return 0.0f;

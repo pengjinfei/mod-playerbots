@@ -34,7 +34,7 @@ float PatchwerkMeleeWaitMultiplier::GetValue(Action* action)
     // Only what closes the distance: movement (melee/attack chase included) and charge-like spells.
     if (!dynamic_cast<MovementAction*>(action) && !dynamic_cast<CastReachTargetSpellAction*>(action))
         return 1.0f;
-    if (botAI->IsTank(bot) || botAI->IsHeal(bot) || !botAI->IsMelee(bot))
+    if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot) || !PlayerbotAI::IsMelee(bot))
         return 1.0f;
 
     Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
@@ -68,7 +68,7 @@ float GrobbulusMultiplier::GetValue(Action* action)
         return 1.0f;
 
     if (dynamic_cast<AvoidAoeAction*>(action))
-        return botAI->IsMainTank(bot) ? 0.0f : 1.0f;
+        return PlayerbotAI::IsMainTank(bot) ? 0.0f : 1.0f;
 
     if (dynamic_cast<CombatFormationMoveAction*>(action))
         return 0.0f;
@@ -166,7 +166,7 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     // (reach melee) walked it down the ramp towards that pet, dragging its new pet 28+ yd from home: the tesla coil
     // then shocks the raid (raid 10 runs 1634-1637, 32-48 shocks each, the one clean run had none). Until the
     // Thaddius action has switched it to the nearest pet, a tank does not move on its own.
-    if (helper.IsPhasePet() && botAI->IsTank(bot) && dynamic_cast<MovementAction*>(action) &&
+    if (helper.IsPhasePet() && PlayerbotAI::IsTank(bot) && dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<ThaddiusAttackNearestPetAction*>(action) && !dynamic_cast<ThaddiusMoveToPlatformAction*>(action))
     {
         // Nor while in the air: at the moment of the throw the old pet is still the nearest, and a taunt spent in
@@ -180,7 +180,7 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     // old pet as current target and taunted it straight back (raid 10 run 1660: Stalagg's threat on the main tank
     // went 0 -> equal to the DK a second after the pull; the pets then chased the old tanks off their platforms and
     // the coils shocked the raid). A tank only taunts the pet nearest to it.
-    if (helper.IsPhasePet() && botAI->IsTank(bot) &&
+    if (helper.IsPhasePet() && PlayerbotAI::IsTank(bot) &&
         (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
          dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action) ||
          dynamic_cast<CastRighteousDefenseAction*>(action)))
@@ -206,7 +206,7 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     Unit* stalagg = AI_VALUE2(Unit*, "find target", "stalagg");
     // Hold damage on a pet until a tank has it: ranged opened on Feugen before the DK had threat and he killed the
     // balance druid 7 s in (raid 10 run 1558). Healing is unaffected; with no tank left there is nobody to wait for.
-    if (helper.IsPhasePet() && !botAI->IsTank(bot) && target && (target == feugen || target == stalagg) &&
+    if (helper.IsPhasePet() && !PlayerbotAI::IsTank(bot) && target && (target == feugen || target == stalagg) &&
         target->GetHealthPct() > 20.0f &&
         ((dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action)) ||
          dynamic_cast<AttackAction*>(action)))
@@ -411,7 +411,7 @@ float GluthGenericMultiplier::GetValue(Action* action)
     }
 
     // A tank carrying 5+ Mortal Wound stacks does not take Gluth back (Righteous Defense is a taunt too).
-    if (botAI->IsTank(bot) && GluthBossHelper::MortalWoundStacks(bot) >= 5)
+    if (PlayerbotAI::IsTank(bot) && GluthBossHelper::MortalWoundStacks(bot) >= 5)
     {
         if (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
             dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action) ||

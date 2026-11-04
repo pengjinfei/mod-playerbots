@@ -55,7 +55,7 @@ bool GluthChooseTargetAction::Execute(Event /*event*/)
         for (Unit* t : target_zombies)
         {
             if (t->GetHealthPct() > helper.decimatedZombiePct && t->GetVictim() == target_boss &&
-                t->GetDistance2d(bot) <= sPlayerbotAIConfig.spellDistance)
+                t->GetDistance2d(bot) <= sPlayerbotAIConfig.SpellDistance)
             {
                 if (!target || t->GetDistance2d(bot) < target->GetDistance2d(bot))
                     target = t;
@@ -152,7 +152,7 @@ bool GluthPositionAction::Execute(Event /*event*/)
             }
         }
     }
-    else if (botAI->IsRangedDps(bot))
+    else if (PlayerbotAI::IsRangedDps(bot))
     {
         if (raid25)
         {
@@ -167,7 +167,7 @@ bool GluthPositionAction::Execute(Event /*event*/)
         return MoveInside(NAXX_MAP_ID, helper.rangedPos.first, helper.rangedPos.second, bot->GetPositionZ(), 3.0f,
                           MovementPriority::MOVEMENT_COMBAT);
     }
-    else if (botAI->IsHeal(bot))
+    else if (PlayerbotAI::IsHeal(bot))
         return MoveInside(NAXX_MAP_ID, helper.healPos.first, helper.healPos.second, bot->GetPositionZ(), 0.0f,
                           MovementPriority::MOVEMENT_COMBAT);
     return false;

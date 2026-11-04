@@ -35,7 +35,7 @@
 class WotlkDungeonGDStrategy : public TrashCcPullStrategy
 {
 public:
-    WotlkDungeonGDStrategy(PlayerbotAI* ai) : TrashCcPullStrategy(ai)
+    WotlkDungeonGDStrategy(PlayerbotAI* botAI) : TrashCcPullStrategy(botAI)
     {
         // 莫拉比西侧包的安全控制点到十字目标约 27 码且初始无 LOS；盗贼必须潜行贴到
         // 11 码，途中普通接近会先使本人成为战斗状态，闷棍动作随后被硬拒绝（run673）。

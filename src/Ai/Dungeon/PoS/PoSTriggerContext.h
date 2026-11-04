@@ -22,10 +22,10 @@ public:
     }
 
 private:
-    static Trigger* ick_and_krick(PlayerbotAI* ai) { return new IckAndKrickTrigger(ai); }
-    static Trigger* tyrannus(PlayerbotAI* ai) { return new TyrannusTrigger(ai); }
-    static Trigger* garfrost_permafrost(PlayerbotAI* ai) { return new GarfrostPermafrostTrigger(ai); }
-    static Trigger* freezing_circle(PlayerbotAI* ai) { return new FreezingCircleTrigger(ai); }
+    static Trigger* ick_and_krick(PlayerbotAI* botAI) { return new IckAndKrickTrigger(botAI); }
+    static Trigger* tyrannus(PlayerbotAI* botAI) { return new TyrannusTrigger(botAI); }
+    static Trigger* garfrost_permafrost(PlayerbotAI* botAI) { return new GarfrostPermafrostTrigger(botAI); }
+    static Trigger* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleTrigger(botAI); }
 };
 
 #endif

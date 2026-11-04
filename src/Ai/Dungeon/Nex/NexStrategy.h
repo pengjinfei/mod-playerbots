@@ -15,7 +15,7 @@
 class WotlkDungeonNexStrategy : public TrashCcPullStrategy
 {
 public:
-    WotlkDungeonNexStrategy(PlayerbotAI* ai);
+    WotlkDungeonNexStrategy(PlayerbotAI* botAI);
     std::string const getName() override { return "wotlk-nex"; }
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
     void InitMultipliers(std::vector<Multiplier*>& multipliers) override;

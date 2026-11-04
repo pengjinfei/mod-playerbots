@@ -37,7 +37,7 @@ float MoveStraightNoPath(Player* bot, float x, float y, float z)
 
 void LogArenaMove(PlayerbotAI* botAI, Player* bot, char const* action, char const* result, float x, float y, float z)
 {
-    if (!sPlayerbotAIConfig.logInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
+    if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
         LOG_DEBUG("playerbots", "an-move bot={} action={} result={} from=({:.1f},{:.1f},{:.1f}) to=({:.1f},{:.1f},{:.1f})",
                   bot->GetName(), action, result, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), x, y, z);
 }
@@ -68,7 +68,7 @@ float OffAxisAngle(Unit* boss, Player* bot)
 // 给 ANTriggers 用的公开包装：bot 相对 boss 朝向的偏轴角（0 = 正前，π = 正后）。
 float AnubarakOffAxisAngle(Unit* boss, Player* bot) { return OffAxisAngle(boss, bot); }
 
-bool AttackWebWrapAction::isUseful() { return !botAI->IsHeal(bot); }
+bool AttackWebWrapAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool AttackWebWrapAction::Execute(Event /*event*/)
 {
     Unit* webWrap = nullptr;
@@ -94,7 +94,7 @@ bool AttackWebWrapAction::Execute(Event /*event*/)
     return Attack(webWrap);
 }
 
-bool WatchersTargetAction::isUseful() { return !botAI->IsHeal(bot); }
+bool WatchersTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool WatchersTargetAction::Execute(Event /*event*/)
 {
     // Always prioritise web wraps
@@ -511,13 +511,13 @@ bool AnubarakFocusVenomancerAction::Execute(Event /*event*/)
     if (Unit* want = FindVenomancerToFocus(botAI, bot))
     {
         prioritized->Set({want->GetGUID()});
-        if (!sPlayerbotAIConfig.logInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
+        if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
             LOG_DEBUG("playerbots", "an-focus bot={} venomancer={} dist={:.1f}", bot->GetName(),
                       want->GetGUID().GetCounter(), bot->GetExactDist(want));
         return true;
     }
     prioritized->Reset();
-    if (!sPlayerbotAIConfig.logInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
+    if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
         LOG_DEBUG("playerbots", "an-focus bot={} cleared", bot->GetName());
     return true;
 }

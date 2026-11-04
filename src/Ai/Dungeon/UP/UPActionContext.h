@@ -24,14 +24,14 @@ class WotlkDungeonUPActionContext : public NamedObjectContext<Action>
             creators["skadi harpoon launch"] = &WotlkDungeonUPActionContext::skadi_harpoon_launch;
         }
     private:
-        static Action* skadi_tank_pull_next(PlayerbotAI* ai) { return new SkadiTankPullNextAction(ai); }
-        static Action* skadi_tank_landed(PlayerbotAI* ai) { return new SkadiTankLandedAction(ai); }
-        static Action* skadi_harpoon_pickup(PlayerbotAI* ai) { return new SkadiHarpoonPickupAction(ai); }
-        static Action* skadi_harpoon_launch(PlayerbotAI* ai) { return new SkadiHarpoonLaunchAction(ai); }
-        static Action* skadi_breath_side(PlayerbotAI* ai) { return new SkadiBreathSideAction(ai); }
-        static Action* avoid_freezing_cloud(PlayerbotAI* ai) { return new AvoidFreezingCloudAction(ai); }
-        static Action* avoid_whirlwind(PlayerbotAI* ai) { return new AvoidSkadiWhirlwindAction(ai); }
-        static Action* ymiron_bane_stop_attack(PlayerbotAI* ai) { return new YmironBaneStopAttackAction(ai); }
+        static Action* skadi_tank_pull_next(PlayerbotAI* botAI) { return new SkadiTankPullNextAction(botAI); }
+        static Action* skadi_tank_landed(PlayerbotAI* botAI) { return new SkadiTankLandedAction(botAI); }
+        static Action* skadi_harpoon_pickup(PlayerbotAI* botAI) { return new SkadiHarpoonPickupAction(botAI); }
+        static Action* skadi_harpoon_launch(PlayerbotAI* botAI) { return new SkadiHarpoonLaunchAction(botAI); }
+        static Action* skadi_breath_side(PlayerbotAI* botAI) { return new SkadiBreathSideAction(botAI); }
+        static Action* avoid_freezing_cloud(PlayerbotAI* botAI) { return new AvoidFreezingCloudAction(botAI); }
+        static Action* avoid_whirlwind(PlayerbotAI* botAI) { return new AvoidSkadiWhirlwindAction(botAI); }
+        static Action* ymiron_bane_stop_attack(PlayerbotAI* botAI) { return new YmironBaneStopAttackAction(botAI); }
 };
 
 #endif

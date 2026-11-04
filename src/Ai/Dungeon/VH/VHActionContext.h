@@ -21,10 +21,10 @@ class WotlkDungeonVHActionContext : public NamedObjectContext<Action>
             creators["attack portal keeper"] = &WotlkDungeonVHActionContext::attack_portal_keeper;
         }
     private:
-        static Action* attack_erekem(PlayerbotAI* ai) { return new AttackErekemAction(ai); }
-        static Action* attack_ichor_globule(PlayerbotAI* ai) { return new AttackIchorGlobuleAction(ai); }
-        static Action* attack_void_sentry(PlayerbotAI* ai) { return new AttackVoidSentryAction(ai); }
-        static Action* attack_portal_keeper(PlayerbotAI* ai) { return new AttackPortalKeeperAction(ai); }
+        static Action* attack_erekem(PlayerbotAI* botAI) { return new AttackErekemAction(botAI); }
+        static Action* attack_ichor_globule(PlayerbotAI* botAI) { return new AttackIchorGlobuleAction(botAI); }
+        static Action* attack_void_sentry(PlayerbotAI* botAI) { return new AttackVoidSentryAction(botAI); }
+        static Action* attack_portal_keeper(PlayerbotAI* botAI) { return new AttackPortalKeeperAction(botAI); }
 };
 
 #endif

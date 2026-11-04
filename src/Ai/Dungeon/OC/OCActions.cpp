@@ -82,7 +82,7 @@ bool MountDrakeAction::Execute(Event /*event*/)
             continue;
 
         WorldSession* session = player->GetSession();
-        if (!session || !session->IsBot())
+        if (!session || !session->IsHeadless())
             continue;
 
         int slot = botAI->GetGroupSlotIndex(player);
@@ -235,7 +235,7 @@ bool AvoidPlanarAnomalyAction::Execute(Event /*event*/)
     vehicleBase->SetCanFly(true);
     mm->MovePoint(0, x, y, vehicleBase->GetPositionZ(), FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
     vehicleBase->SendMovementFlagUpdate();
-    if (!sPlayerbotAIConfig.logInGroupOnly)
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "eregos-anomaly bot={} anomalies={} flee=({:.1f},{:.1f})", bot->GetName(),
                   anomalies.size(), x, y);
     return true;
@@ -285,7 +285,7 @@ bool OccDrakeAttackAction::CastDrakeSpellAction(Unit* target, uint32 spellId, ui
         if (botAI->CastVehicleSpell(spellId, target))
         {
             vehicleBase->AddSpellCooldown(spellId, 0, cooldown);
-            if (!sPlayerbotAIConfig.logInGroupOnly)
+            if (!sPlayerbotAIConfig.LogInGroupOnly)
                 LOG_DEBUG("playerbots", "drake-cast bot={} drake={} spell={} target={}", bot->GetName(),
                           vehicleBase->GetEntry(), spellId, target->GetName());
             return true;

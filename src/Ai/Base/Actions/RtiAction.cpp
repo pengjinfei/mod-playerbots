@@ -11,6 +11,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
+#include "Strategy.h"
 
 #include <algorithm>
 #include <cmath>
@@ -73,8 +74,12 @@ bool MarkRtiAction::Execute(Event /*event*/)
 
     Unit* target = nullptr;
     GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     for (ObjectGuid const guid : attackers)
     {
+        if (exclusions.find(guid) != exclusions.end())
+            continue;
+
         Unit* unit = botAI->GetUnit(guid);
         if (!unit)
             continue;
@@ -235,7 +240,7 @@ bool TrashCcMarkAction::AssignPrePull(Group* group)
         assigned.insert(pick->GetGUID());
         if (PlayerbotAI* casterAI = GET_PLAYERBOT_AI(caster))
             casterAI->GetAiObjectContext()->GetValue<std::string>("rti cc")->Set(role->iconName);
-        if (!sPlayerbotAIConfig.logInGroupOnly)
+        if (!sPlayerbotAIConfig.LogInGroupOnly)
             LOG_DEBUG("playerbots", "trash cc mark: {} -> {} on {} ({}) for {} dist={:.1f}", bot->GetName(),
                       role->iconName, pick->GetName(), pick->GetGUID().GetCounter(), caster->GetName(),
                       caster->GetDistance(pick));

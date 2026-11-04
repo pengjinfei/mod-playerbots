@@ -12,7 +12,7 @@
 class ElderNadoxMultiplier : public Multiplier
 {
     public:
-        ElderNadoxMultiplier(PlayerbotAI* ai) : Multiplier(ai, "elder nadox") {}
+        ElderNadoxMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "elder nadox") {}
 
     public:
         float GetValue(Action* action) override;
@@ -21,7 +21,7 @@ class ElderNadoxMultiplier : public Multiplier
 class JedogaShadowseekerMultiplier : public Multiplier
 {
     public:
-        JedogaShadowseekerMultiplier(PlayerbotAI* ai) : Multiplier(ai, "jedoga shadowseeker") {}
+        JedogaShadowseekerMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "jedoga shadowseeker") {}
 
     public:
         float GetValue(Action* action) override;
@@ -48,7 +48,7 @@ class TwilightLedgeMultiplier : public Multiplier
 class ForgottenOneMultiplier : public Multiplier
 {
     public:
-        ForgottenOneMultiplier(PlayerbotAI* ai) : Multiplier(ai, "forgotten one") {}
+        ForgottenOneMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "forgotten one") {}
 
     public:
         float GetValue(Action* action) override;
