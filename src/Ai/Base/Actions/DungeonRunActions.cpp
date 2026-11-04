@@ -348,8 +348,9 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // 拉脱了、怪还在的包：不用 target 也要走到集合点守着（下面的 StuckWithoutProgress 给出等待上限）。
     // 没有这条，「等它回来」的 item 会落到函数末尾的 `!target && ...` 早返回，人站在原地、
     // 既不守集合点也没有看门狗 —— 位置对但没有任何机制把它拉出来。
-    bool const waitingForPack = !target && item && item->hold &&
-                                (_pullAttempts.count(index) || !_held.empty()) && AnySpawnAlive(*item);
+    // Only a pack this item itself pulled: "anyone held" let it pick Drak'Tharon's scenery corpses (unselectable,
+    // never pulled) next to a held pack and wait on them forever (DTK pack 302, runs after 2026-11-04).
+    bool const waitingForPack = !target && item && item->hold && _pullAttempts.count(index) && AnySpawnAlive(*item);
     if (item && item->hold && (target || waitingForPack) && !GroupFighting())
     {
         bool const heldHere =
@@ -1658,7 +1659,7 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
             // ws-V 当初漏了这一条，把「已清的包」也扣成等待 —— pack 的 item 在清掉后并不会自动退休
             // （只有 _pullAttempts 到 MAX_PULL_ATTEMPTS 才关），于是领队抱着一个空包原地不动：
             // realm1 run2430 在 466.4,-1027.0,30.3（pack 199/221 的集合点）站了 455 秒后 aborted。
-            if (item.hold && (_pullAttempts.count(i) || !_held.empty()) && AnySpawnAlive(item))
+            if (item.hold && _pullAttempts.count(i) && AnySpawnAlive(item))
             {
                 target = nullptr;
                 index = i;
