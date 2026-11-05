@@ -3997,7 +3997,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         Item* item = itemTarget ? itemTarget : aiObjectContext->GetValue<Item*>("item for spell", spellId)->Get();
         targets.SetItemTarget(item);
 
-        if (bot->GetTradeData())
+        // A trade window must not defer an imbue on our own weapon.
+        if (bot->GetTradeData() && (!item || item->GetOwnerGUID() != bot->GetGUID()))
         {
             bot->GetTradeData()->SetSpell(spellId);
             delete spell;
@@ -4267,7 +4268,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         Item* item = itemTarget ? itemTarget : aiObjectContext->GetValue<Item*>("item for spell", spellId)->Get();
         targets.SetItemTarget(item);
 
-        if (bot->GetTradeData())
+        // A trade window must not defer an imbue on our own weapon.
+        if (bot->GetTradeData() && (!item || item->GetOwnerGUID() != bot->GetGUID()))
         {
             bot->GetTradeData()->SetSpell(spellId);
             delete spell;
