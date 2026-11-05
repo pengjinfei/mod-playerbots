@@ -17,7 +17,15 @@ bool KrystallusGroundSlamTrigger::IsActive()
 
     // Check both of these... the spell is applied first, debuff later.
     // Neither is active for the full duration so we need to trigger off both
-    return bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
+    return bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM) ||
+           (boss->IsInCombat() && boss->GetVictim() != bot && (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot)));
+}
+
+std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
+{
+    bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
+    // Establish spacing before the slowing stacks, without taking priority over normal healing.
+    return {NextAction("shatter spread", slammed ? ACTION_RAID + 5 : ACTION_NORMAL + 1)};
 }
 
 bool SjonnirLightningRingTrigger::IsActive()

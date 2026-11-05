@@ -37,6 +37,7 @@ class KrystallusGroundSlamTrigger : public Trigger
 public:
     KrystallusGroundSlamTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krystallus ground slam") {}
     bool IsActive() override;
+    std::vector<NextAction> getHandlers() override;
 };
 
 class SjonnirLightningRingTrigger : public Trigger

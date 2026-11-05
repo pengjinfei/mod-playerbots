@@ -24,7 +24,10 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     if (boss->GetVictim() == bot)
         return false;
 
-    float radius = 40.0f;
+    bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
+    if (!slammed && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
+        return false;
+    float const radius = slammed ? 40.0f : 20.0f;
     Unit* closestMember = nullptr;
 
     GuidVector members = AI_VALUE(GuidVector, "group members");
@@ -107,9 +110,10 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     LOG_INFO("playerbots",
              "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
-             "dest=({:.2f},{:.2f}) moved={}",
+             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={}",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
-             nearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved);
+             nearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved, slammed, bot->GetSpeed(MOVE_RUN),
+             botAI->CanMove());
     return moved;
 }
 

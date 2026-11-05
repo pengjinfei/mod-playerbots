@@ -14,8 +14,7 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // Krystallus
     // TODO: I think bots need to dismiss pets on this, or they nuke players they are standing close to
-    triggers.push_back(new TriggerNode("ground slam",
-        { NextAction("shatter spread", ACTION_RAID + 5) }));
+    triggers.push_back(new TriggerNode("ground slam"));
 
     // Tribunal of Ages
     // Ranged DPS whose attacker list was emptied by LOS filtering walks back toward
