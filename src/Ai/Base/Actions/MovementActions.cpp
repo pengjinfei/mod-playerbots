@@ -101,12 +101,23 @@ bool MovementAction::StepTowardsNavmesh(float x, float y, float z)
         back.CalculatePath(x, y, z, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), false);
         if (back.GetPath().empty())
             return false;
-        G3D::Vector3 const& reach = back.GetPath().back();
+        G3D::Vector3 reach = back.GetPath().back();
+        static constexpr float MIN_RECOVERY_STEP = 2.0f;
+        if (back.GetPathType() == PATHFIND_NORMAL && bot->GetExactDist2d(reach.x, reach.y) < MIN_RECOVERY_STEP)
+        {
+            // An asymmetric path can end at our own position; retrace its first nearby waypoint.
+            auto const step = std::find_if(back.GetPath().rbegin(), back.GetPath().rend(), [this](auto const& point)
+                                           { return bot->GetExactDist2d(point.x, point.y) >= MIN_RECOVERY_STEP; });
+            if (step == back.GetPath().rend() || bot->GetExactDist2d(step->x, step->y) > OFF_NAVMESH_STEP ||
+                !bot->IsWithinLOS(step->x, step->y, step->z))
+                return false;
+            reach = *step;
+        }
         float const across = bot->GetExactDist2d(reach.x, reach.y);
         // Down a drop a player would jump: the floor under Taldaram's platform rim lies 9 yd below it, and four of the
         // group stood on the rim ten minutes for want of a way at their own height (run 2100).
         float const rise = reach.z - bot->GetPositionZ();
-        if (across < 2.0f || across > OFF_NAVMESH_SEARCH || rise >= OFF_NAVMESH_STEP_HEIGHT ||
+        if (across < MIN_RECOVERY_STEP || across > OFF_NAVMESH_SEARCH || rise >= OFF_NAVMESH_STEP_HEIGHT ||
             rise <= -OFF_NAVMESH_DROP)
             return false;
         bot->GetMotionMaster()->MovePoint(0, reach.x, reach.y, reach.z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
