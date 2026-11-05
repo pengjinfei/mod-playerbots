@@ -51,6 +51,9 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     constexpr float SPREAD_BOSS_RANGE = 35.0f;
     constexpr float SPREAD_MAX_DROP = 1.0f;
     constexpr float SPREAD_MAX_CLIMB = 2.0f;
+    float const bossDistance = bot->GetExactDist2d(boss);
+    uint32 rangeRejected = 0;
+    uint32 groundRejected = 0;
     float bestScore = -1.0f;
     float bestX = 0.0f;
     float bestY = 0.0f;
@@ -60,14 +63,20 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         float const x = bot->GetPositionX() + SPREAD_STEP * std::cos(angle);
         float const y = bot->GetPositionY() + SPREAD_STEP * std::sin(angle);
         if (boss->GetExactDist2d(x, y) > SPREAD_BOSS_RANGE)
+        {
+            ++rangeRejected;
             continue;
+        }
         float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 2.0f, true, 6.0f);
         // Never lower than where the bot stands: step by step down the slope leads to the Shardlings below. Nor up:
         // climbing the rocks round his room the tank reached ground the collision model lacks and fell from z 221
         // through the map (runs 2334, 2343, 2350).
         if (ground <= INVALID_HEIGHT || ground < std::min(bot->GetPositionZ(), boss->GetPositionZ()) - SPREAD_MAX_DROP ||
             ground > bot->GetPositionZ() + SPREAD_MAX_CLIMB)
+        {
+            ++groundRejected;
             continue;
+        }
         float nearest = std::numeric_limits<float>::max();
         for (auto& member : members)
             if (Unit* unit = botAI->GetUnit(member))
@@ -80,10 +89,16 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
             bestY = y;
         }
     }
-    if (bestScore <= bot->GetExactDist2d(closestMember))
-        return false;
-    return MoveTo(bot->GetMapId(), bestX, bestY, bot->GetPositionZ(), false, false, false, false,
-                  MovementPriority::MOVEMENT_COMBAT);
+    float const nearest = bot->GetExactDist2d(closestMember);
+    bool const moved = bestScore > nearest && MoveTo(bot->GetMapId(), bestX, bestY, bot->GetPositionZ(), false, false,
+                                                     false, false, MovementPriority::MOVEMENT_COMBAT);
+    LOG_INFO("playerbots",
+             "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
+             "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
+             "dest=({:.2f},{:.2f}) moved={}",
+             getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
+             nearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved);
+    return moved;
 }
 
 bool AvoidLightningRingAction::Execute(Event /*event*/)
