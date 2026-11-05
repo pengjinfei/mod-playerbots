@@ -1999,7 +1999,8 @@ const Movement::PointsArray MovementAction::SearchForBestPath(float x, float y, 
         direct.CalculatePath(x, y, z);
         Movement::PointsArray const& points = direct.GetPath();
         uint32 const type = direct.GetPathType();
-        if ((type & PATHFIND_NORMAL) && !(type & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH)) && !points.empty())
+        if ((type & PATHFIND_NORMAL) && !(type & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH | PATHFIND_NOT_USING_PATH)) &&
+            !points.empty())
         {
             G3D::Vector3 const& end = points.back();
             if (std::hypot(end.x - x, end.y - y) < 3.0f && std::abs(end.z - z) < 5.0f)
