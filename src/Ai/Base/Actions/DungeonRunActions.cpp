@@ -13,11 +13,12 @@
 #include "DungeonRouteMgr.h"
 #include "LastMovementValue.h"
 #include "PathGenerator.h"
+#include "Playerbots.h"
 #include "PositionValue.h"
 #include "PullStrategy.h"
 #include "RtiTargetValue.h"
 #include "ScriptMgr.h"
-#include "Playerbots.h"
+#include "SpellDefines.h"
 
 bool DungeonRunAdvanceAction::isUseful()
 {
@@ -122,7 +123,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                     continue;
                 }
                 canRegroup = canRegroup && !member->IsInCombat();
-                if ((member->IsSitState() &&
+                if ((member->IsSitState() && (member->GetInterruptMask() & AURA_INTERRUPT_FLAG_NOT_SEATED) &&
                      (member->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || member->HasAuraType(SPELL_AURA_MOD_REGEN))) ||
                     member->GetHealthPct() < READY_HEALTH_PCT ||
                     (member->getPowerType() == POWER_MANA && member->GetMaxPower(POWER_MANA) > 0 &&
@@ -1501,9 +1502,8 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
             else
                 fighting = member;
         }
-        // Sitting to eat or drink: a healer still drinking at 72% mana was left 36 yd behind and the tank fought the
-        // next pack alone (run 1927).
-        else if (member->IsSitState() &&
+        // Require the standing interrupt flag so passive MP5 buffs cannot hold the group.
+        else if (member->IsSitState() && (member->GetInterruptMask() & AURA_INTERRUPT_FLAG_NOT_SEATED) &&
                  (member->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || member->HasAuraType(SPELL_AURA_MOD_REGEN)))
             reason = Acore::StringFormat("{} eating or drinking", member->GetName());
         else if (member != bot && _held.count(member->GetGUID()))
