@@ -24,7 +24,7 @@ bool KrystallusGroundSlamTrigger::IsActive()
 std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
 {
     bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
-    // Establish spacing before the slowing stacks, without taking priority over normal healing.
+    // Establish spacing before the slowing stacks, below medium and critical healing.
     return {NextAction("shatter spread", slammed ? ACTION_RAID + 5 : ACTION_NORMAL + 1)};
 }
 

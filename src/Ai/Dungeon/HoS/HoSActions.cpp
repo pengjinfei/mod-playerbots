@@ -21,14 +21,20 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
     if (!boss) { return false; }
     // The tank keeps him where he is; the others spread round them.
-    if (boss->GetVictim() == bot)
+    bool const tank = PlayerbotAI::IsTank(bot);
+    if (tank || boss->GetVictim() == bot)
+    {
+        LOG_INFO("playerbots", "krystallus-tank-hold app_ms={} bot={} role_tank={} victim_is_self={}", getMSTime(),
+                 bot->GetName(), tank, boss->GetVictim() == bot);
         return false;
+    }
 
     bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
     if (!slammed && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
     float const radius = slammed ? 40.0f : 20.0f;
     Unit* closestMember = nullptr;
+    float currentScore = std::numeric_limits<float>::max();
 
     GuidVector members = AI_VALUE(GuidVector, "group members");
     for (auto& member : members)
@@ -38,6 +44,13 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         {
             continue;
         }
+        currentScore = std::min(currentScore, bot->GetExactDist2d(unit));
+        if (!unit->movespline->Finalized())
+        {
+            G3D::Vector3 const destination = unit->movespline->FinalDestination();
+            currentScore = std::min(
+                currentScore, std::hypot(destination.x - bot->GetPositionX(), destination.y - bot->GetPositionY()));
+        }
         if (!closestMember || bot->GetExactDist2d(unit) < bot->GetExactDist2d(closestMember))
         {
             closestMember = unit;
@@ -46,6 +59,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
 
     if (!closestMember || bot->GetExactDist2d(closestMember) >= radius)
         return false;
+    float const currentNearest = bot->GetExactDist2d(closestMember);
 
     // Spread on Krystallus' platform only: stepping away from the nearest member without bounds took bots over its
     // edge, they fell among the Crystalline Shardlings below and died where the group could not reach them (full
@@ -85,11 +99,14 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
             continue;
         }
         float nearest = std::numeric_limits<float>::max();
+        float nearestCurrent = std::numeric_limits<float>::max();
         for (auto& member : members)
             if (Unit* unit = botAI->GetUnit(member))
                 if (unit != bot)
                 {
-                    nearest = std::min(nearest, unit->GetExactDist2d(x, y));
+                    float const distance = unit->GetExactDist2d(x, y);
+                    nearestCurrent = std::min(nearestCurrent, distance);
+                    nearest = std::min(nearest, distance);
                     // Do not chase a teammate to the same point while both are still moving.
                     if (!unit->movespline->Finalized())
                     {
@@ -97,23 +114,23 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
                         nearest = std::min(nearest, std::hypot(destination.x - x, destination.y - y));
                     }
                 }
-        if (nearest > bestScore)
+        if (nearestCurrent > currentNearest && nearest > bestScore)
         {
             bestScore = nearest;
             bestX = x;
             bestY = y;
         }
     }
-    float const nearest = bot->GetExactDist2d(closestMember);
-    bool const moved = bestScore > nearest && MoveTo(bot->GetMapId(), bestX, bestY, bot->GetPositionZ(), false, false,
-                                                     false, false, MovementPriority::MOVEMENT_COMBAT);
+    // Compare like scores, while still requiring an improvement in current spacing.
+    bool const moved = bestScore > currentScore && MoveTo(bot->GetMapId(), bestX, bestY, bot->GetPositionZ(), false,
+                                                          false, false, false, MovementPriority::MOVEMENT_COMBAT);
     LOG_INFO("playerbots",
              "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
-             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={}",
+             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f}",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
-             nearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved, slammed, bot->GetSpeed(MOVE_RUN),
-             botAI->CanMove());
+             currentNearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved, slammed,
+             bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore);
     return moved;
 }
 
