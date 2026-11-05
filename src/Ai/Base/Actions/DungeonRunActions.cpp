@@ -24,9 +24,8 @@ bool DungeonRunAdvanceAction::isUseful()
 {
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
         ReleaseGroup();
-    // A combat flag with nobody attacking does not hold the leader: Hadronox's gauntlet left the tank flagged in
-    // combat for minutes with no attacker, and the run stood still on the ramp (run 1857).
-    return bot->IsAlive() && (!bot->IsInCombat() || bot->getAttackers().empty()) &&
+    // Let the existing recovery approach combat holders excluded by the target selector's LOS check.
+    return bot->IsAlive() && (!bot->IsInCombat() || AI_VALUE(GuidVector, "attackers").empty()) &&
            DungeonRouteMgr::instance().Get(bot->GetMapId());
 }
 
