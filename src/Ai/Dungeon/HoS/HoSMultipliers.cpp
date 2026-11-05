@@ -8,17 +8,20 @@
 
 #include <set>
 #include <string>
+
 #include "Action.h"
 #include "ChooseTargetActions.h"
 #include "GenericSpellActions.h"
 #include "HoSActions.h"
 #include "HoSTriggers.h"
+#include "Log.h"
 #include "MovementActions.h"
+#include "ThreatManager.h"
+#include "Timer.h"
 
 float KrystallusMultiplier::GetValue(Action* action)
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
-    if (!boss) { return 1.0f; }
 
     // No elemental beside the group: a Greater Fire Elemental is stoned by Ground Slam like a player and its Shatter
     // hit every member for 8-12k on top of theirs - three died to one Shatter that they would have lived through
@@ -26,6 +29,19 @@ float KrystallusMultiplier::GetValue(Action* action)
     // 2352). No summoned helpers at all.
     static std::set<std::string> const summons = {"fire elemental totem", "earth elemental totem", "mirror image",
                                                   "shadowfiend", "feral spirit", "army of the dead", "summon gargoyle"};
+    if (summons.count(action->getName()))
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        LOG_INFO("playerbots",
+                 "krystallus-summon-gate app_ms={} bot={} action={} boss_found={} target_entry={} "
+                 "own_threatened={} combat={} engine={} multiplier={}",
+                 getMSTime(), bot->GetName(), action->getName(), boss != nullptr, target ? target->GetEntry() : 0,
+                 bot->GetThreatMgr().GetThreatenedByMeList().size(), bot->IsInCombat(), uint32(botAI->GetState()),
+                 boss ? 0.0f : 1.0f);
+    }
+    if (!boss)
+        return 1.0f;
+
     if (summons.count(action->getName()))
         return 0.0f;
 
