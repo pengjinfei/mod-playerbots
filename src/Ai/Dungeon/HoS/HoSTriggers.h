@@ -15,6 +15,7 @@
 enum HallsOfStoneIDs
 {
     // Krystallus
+    NPC_KRYSTALLUS = 27977,
     SPELL_GROUND_SLAM               = 50827,
     DEBUFF_GROUND_SLAM              = 50833,
 

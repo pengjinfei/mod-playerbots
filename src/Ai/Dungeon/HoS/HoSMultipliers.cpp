@@ -32,18 +32,19 @@ float KrystallusMultiplier::GetValue(Action* action)
     if (summons.count(action->getName()))
     {
         Unit* target = AI_VALUE(Unit*, "current target");
+        // Self-targeted summons can run before the caster has earned any threat on the selected boss.
+        bool const blocked = boss || (target && target->IsAlive() && target->GetEntry() == NPC_KRYSTALLUS);
         LOG_INFO("playerbots",
                  "krystallus-summon-gate app_ms={} bot={} action={} boss_found={} target_entry={} "
                  "own_threatened={} combat={} engine={} multiplier={}",
                  getMSTime(), bot->GetName(), action->getName(), boss != nullptr, target ? target->GetEntry() : 0,
                  bot->GetThreatMgr().GetThreatenedByMeList().size(), bot->IsInCombat(), uint32(botAI->GetState()),
-                 boss ? 0.0f : 1.0f);
+                 blocked ? 0.0f : 1.0f);
+        if (blocked)
+            return 0.0f;
     }
     if (!boss)
         return 1.0f;
-
-    if (summons.count(action->getName()))
-        return 0.0f;
 
     // Check both of these... the spell is applied first, debuff later.
     // Neither is active for the full duration so we need to trigger off both
