@@ -67,6 +67,8 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     // on the bot's own level (no drop). Bound to his level instead, bots standing 30 yd down the slope had no point to
     // go to, stood together and four died to one Shatter (run 2341).
     constexpr float SPREAD_STEP = 5.0f;
+    constexpr int SPREAD_DIRECTIONS = 12;
+    constexpr float SPREAD_BOUNDARY_INSET = 0.01f;
     constexpr float SPREAD_BOSS_RANGE = 35.0f;
     constexpr float SPREAD_MAX_DROP = 1.0f;
     constexpr float SPREAD_MAX_CLIMB = 2.0f;
@@ -78,14 +80,30 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     float bestScore = -1.0f;
     float bestX = 0.0f;
     float bestY = 0.0f;
-    for (int i = 0; i < 12; ++i)
+    bool bestArc = false;
+    for (int i = 0; i < 2 * SPREAD_DIRECTIONS; ++i)
     {
-        float const angle = i * float(M_PI) / 6.0f;
-        float const x = bot->GetPositionX() + SPREAD_STEP * std::cos(angle);
-        float const y = bot->GetPositionY() + SPREAD_STEP * std::sin(angle);
-        if (boss->GetExactDist2d(x, y) > bossRange)
+        if (i == SPREAD_DIRECTIONS && bestScore > currentScore)
+            break;
+        bool const arc = i >= SPREAD_DIRECTIONS;
+        float const angle = (i % SPREAD_DIRECTIONS) * float(M_PI) / 6.0f;
+        float x = bot->GetPositionX() + SPREAD_STEP * std::cos(angle);
+        float y = bot->GetPositionY() + SPREAD_STEP * std::sin(angle);
+        float const candidateDistance = boss->GetExactDist2d(x, y);
+        if (candidateDistance > bossRange)
         {
-            ++rangeRejected;
+            if (!arc)
+            {
+                ++rangeRejected;
+                continue;
+            }
+            // At the ring, a straight step can approach the tank; try sliding along the same boundary instead.
+            float const scale = (bossRange - SPREAD_BOUNDARY_INSET) / candidateDistance;
+            x = boss->GetPositionX() + (x - boss->GetPositionX()) * scale;
+            y = boss->GetPositionY() + (y - boss->GetPositionY()) * scale;
+        }
+        else if (arc)
+        {
             continue;
         }
         float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 2.0f, true, 6.0f);
@@ -119,6 +137,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
             bestScore = nearest;
             bestX = x;
             bestY = y;
+            bestArc = arc;
         }
     }
     // Compare like scores, while still requiring an improvement in current spacing.
@@ -127,10 +146,12 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     LOG_INFO("playerbots",
              "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
-             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f}",
+             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
+             "arc={} boss_pos=({:.2f},{:.2f},{:.2f})",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
              currentNearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved, slammed,
-             bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore);
+             bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
+             boss->GetPositionY(), boss->GetPositionZ());
     return moved;
 }
 
