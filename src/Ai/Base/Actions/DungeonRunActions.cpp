@@ -25,7 +25,7 @@ bool DungeonRunAdvanceAction::isUseful()
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
         ReleaseGroup();
     // Let the existing recovery approach combat holders excluded by the target selector's LOS check.
-    return bot->IsAlive() && (!bot->IsInCombat() || AI_VALUE(GuidVector, "attackers").empty()) &&
+    return bot->IsAlive() && (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty()) &&
            DungeonRouteMgr::instance().Get(bot->GetMapId());
 }
 

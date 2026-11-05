@@ -15,7 +15,7 @@ bool DungeonRunTrigger::IsActive()
     DungeonRoute const* route = DungeonRouteMgr::instance().Get(bot->GetMapId());
     if (!route)
         return false;
-    if (!bot->IsInCombat() || AI_VALUE(GuidVector, "attackers").empty())
+    if (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty())
         return true;
     // Walking on through a pass stretch, fighting on the way: what attacks there keeps coming back.
     DungeonRoutePass const* pass = route->PassAt(AI_VALUE(float, "dungeon run progress"));
