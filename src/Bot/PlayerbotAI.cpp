@@ -788,6 +788,8 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
 
         ChatReplyAction::ChatReplyDo(bot, it->m_type, it->m_guid1, it->m_msg, it->m_chanName, it->m_name);
         it = chatReplies.erase(it);
+        // Yield to combat and movement even if replies keep queuing more chat.
+        break;
     }
 
     HandleCommands();
@@ -1522,20 +1524,22 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
                 {
                     time_t lastChat = GetAiObjectContext()->GetValue<time_t>("last said", "chat")->Get();
                     bool isPaused = time(0) < lastChat;
-                    bool isFromFreeBot = false;
                     sCharacterCache->GetCharacterNameByGuid(guid1, name);
                     uint32 accountId = sCharacterCache->GetCharacterAccountIdByGuid(guid1);
-                    isFromFreeBot = sPlayerbotAIConfig.IsInRandomAccountList(accountId);
+                    Player* sender = ObjectAccessor::FindPlayer(guid1);
+                    // Owned and headless bots need the same chat cooldown as random bots.
+                    bool const isFromBot = sPlayerbotAIConfig.IsInRandomAccountList(accountId) ||
+                                           (sender && !IsRealPlayer(sender) && !IsSelfBot(sender));
                     bool isMentioned = message.find(bot->GetName()) != std::string::npos;
 
                     // ChatChannelSource chatChannelSource = GetChatChannelSource(bot, msgtype, chanName);
 
-                    // random bot speaks, chat CD
-                    if (isFromFreeBot && isPaused)
+                    // Bot messages share a chat cooldown.
+                    if (isFromBot && isPaused)
                         return;
 
                     // BG: react only if mentioned or if not channel and real player spoke
-                    if (bot->InBattleground() && !(isMentioned || (msgtype != CHAT_MSG_CHANNEL && !isFromFreeBot)))
+                    if (bot->InBattleground() && !(isMentioned || (msgtype != CHAT_MSG_CHANNEL && !isFromBot)))
                         return;
 
                     if (HasGameClientMaster() && guid1 != GetMaster()->GetGUID())
@@ -1556,13 +1560,13 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
                     }
                     else
                     {
-                        if (isFromFreeBot && urand(0, 20))
+                        if (isFromBot && urand(0, 20))
                             return;
 
                         // if (msgtype == CHAT_MSG_GUILD && (!sPlayerbotAIConfig.GuildRepliesRate || urand(1, 100) >=
                         // sPlayerbotAIConfig.GuildRepliesRate)) return;
 
-                        if (!isFromFreeBot)
+                        if (!isFromBot)
                         {
                             if (!isMentioned && urand(0, 4))
                                 return;
