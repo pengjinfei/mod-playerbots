@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+
 #include "Group.h"
 #include "Log.h"
+#include "MoveSpline.h"
 #include "Playerbots.h"
 #include "Timer.h"
 
@@ -52,6 +54,8 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     constexpr float SPREAD_MAX_DROP = 1.0f;
     constexpr float SPREAD_MAX_CLIMB = 2.0f;
     float const bossDistance = bot->GetExactDist2d(boss);
+    // A knockback can put us outside the ring; spread without moving any farther from the boss.
+    float const bossRange = std::max(SPREAD_BOSS_RANGE, bossDistance);
     uint32 rangeRejected = 0;
     uint32 groundRejected = 0;
     float bestScore = -1.0f;
@@ -62,7 +66,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         float const angle = i * float(M_PI) / 6.0f;
         float const x = bot->GetPositionX() + SPREAD_STEP * std::cos(angle);
         float const y = bot->GetPositionY() + SPREAD_STEP * std::sin(angle);
-        if (boss->GetExactDist2d(x, y) > SPREAD_BOSS_RANGE)
+        if (boss->GetExactDist2d(x, y) > bossRange)
         {
             ++rangeRejected;
             continue;
@@ -81,7 +85,15 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         for (auto& member : members)
             if (Unit* unit = botAI->GetUnit(member))
                 if (unit != bot)
+                {
                     nearest = std::min(nearest, unit->GetExactDist2d(x, y));
+                    // Do not chase a teammate to the same point while both are still moving.
+                    if (!unit->movespline->Finalized())
+                    {
+                        G3D::Vector3 const destination = unit->movespline->FinalDestination();
+                        nearest = std::min(nearest, std::hypot(destination.x - x, destination.y - y));
+                    }
+                }
         if (nearest > bestScore)
         {
             bestScore = nearest;
