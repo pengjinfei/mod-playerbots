@@ -75,6 +75,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     // on the bot's own level (no drop). Bound to his level instead, bots standing 30 yd down the slope had no point to
     // go to, stood together and four died to one Shatter (run 2341).
     constexpr float SPREAD_STEP = 5.0f;
+    constexpr float SPREAD_SHORT_STEP = 2.5f;
     constexpr int SPREAD_DIRECTIONS = 12;
     constexpr float SPREAD_BOUNDARY_INSET = 0.01f;
     constexpr float SPREAD_BOSS_RANGE = 35.0f;
@@ -90,18 +91,21 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     uint32 groundRejected = 0;
     uint32 pathRejected = 0;
     float bestScore = -1.0f;
+    float bestStep = 0.0f;
     G3D::Vector3 bestEnd(0.0f, 0.0f, 0.0f);
     G3D::Vector3 bestRequest(0.0f, 0.0f, 0.0f);
     Movement::PointsArray bestPath;
     bool bestArc = false;
-    for (int i = 0; i < 2 * SPREAD_DIRECTIONS; ++i)
+    for (int i = 0; i < 4 * SPREAD_DIRECTIONS; ++i)
     {
-        if (i == SPREAD_DIRECTIONS && bestScore > currentScore)
+        if (i % SPREAD_DIRECTIONS == 0 && !bestPath.empty())
             break;
-        bool const arc = i >= SPREAD_DIRECTIONS;
+        // A shorter step can stay on the platform when both full-length passes fail on the slope.
+        float const step = i < 2 * SPREAD_DIRECTIONS ? SPREAD_STEP : SPREAD_SHORT_STEP;
+        bool const arc = (i / SPREAD_DIRECTIONS) % 2 != 0;
         float const angle = (i % SPREAD_DIRECTIONS) * float(M_PI) / 6.0f;
-        float x = bot->GetPositionX() + SPREAD_STEP * std::cos(angle);
-        float y = bot->GetPositionY() + SPREAD_STEP * std::sin(angle);
+        float x = bot->GetPositionX() + step * std::cos(angle);
+        float y = bot->GetPositionY() + step * std::sin(angle);
         float const candidateDistance = boss->GetExactDist2d(x, y);
         if (candidateDistance > bossRange)
         {
@@ -139,7 +143,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         auto const& end = points.back();
         // Even a NORMAL path can end on a different polygon from the requested point.
         if (boss->GetExactDist2d(end.x, end.y) > bossRange ||
-            bot->GetExactDist2d(end.x, end.y) > SPREAD_STEP + SPREAD_BOUNDARY_INSET ||
+            bot->GetExactDist2d(end.x, end.y) > step + SPREAD_BOUNDARY_INSET ||
             !std::all_of(points.begin(), points.end(),
                          [&](G3D::Vector3 const& point) { return validGround(point.z); }) ||
             !validGround(bot->GetMap()->GetHeight(bot->GetPhaseMask(), end.x, end.y, maxZ, true, 6.0f)) ||
@@ -167,6 +171,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         if (nearestCurrent > currentNearest && nearest > currentScore && nearest > bestScore)
         {
             bestScore = nearest;
+            bestStep = step;
             bestEnd = end;
             bestRequest = G3D::Vector3(x, y, ground);
             bestPath = points;
@@ -202,12 +207,12 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
              "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
              "arc={} boss_pos=({:.2f},{:.2f},{:.2f}) path_rejected={} "
-             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f})",
+             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f}) step={:.1f}",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
              currentNearest, rangeRejected, groundRejected, bestScore, bestEnd.x, bestEnd.y, moved, slammed,
              bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
              boss->GetPositionY(), boss->GetPositionZ(), pathRejected, bestRequest.x, bestRequest.y, bestRequest.z,
-             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z);
+             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z, bestStep);
     return moved;
 }
 
