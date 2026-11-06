@@ -16,7 +16,85 @@
 #include "MoveSpline.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
+#include "SpellAuraEffects.h"
 #include "Timer.h"
+
+namespace
+{
+constexpr uint32 SPELL_PETRIFYING_GRIP = 50836;
+constexpr int32 STONED_STACKS = 5;
+
+struct PetrificationWindow
+{
+    int32 nextTick = 0;
+    int32 period = 0;
+    int32 stacks = 0;
+
+    int32 TimeLeft() const { return stacks < STONED_STACKS ? nextTick + (STONED_STACKS - 1 - stacks) * period : 0; }
+
+    float Distance(float speed, int32 time) const
+    {
+        if (period <= 0)
+            return speed * time / IN_MILLISECONDS;
+
+        float distance = 0.0f;
+        int32 untilTick = nextTick;
+        for (int32 stack = stacks; stack < STONED_STACKS && time > 0; ++stack)
+        {
+            int32 const elapsed = std::min(untilTick, time);
+            // Grip reduces run speed by another 20% of the unaffected speed each tick.
+            distance += speed * (STONED_STACKS - stack) * elapsed / (STONED_STACKS - stacks);
+            time -= elapsed;
+            untilTick = period;
+        }
+        return distance / IN_MILLISECONDS;
+    }
+};
+
+PetrificationWindow GetPetrificationWindow(Unit const* unit)
+{
+    if (AuraEffect const* effect = unit->GetAuraEffect(DEBUFF_GROUND_SLAM, EFFECT_0))
+    {
+        Aura const* grip = unit->GetAura(SPELL_PETRIFYING_GRIP);
+        return {std::max(0, effect->GetPeriodicTimer()), effect->GetAmplitude(), grip ? grip->GetStackAmount() : 0};
+    }
+    return {};
+}
+
+G3D::Vector3 ReachableSpreadPoint(Movement::PointsArray const& points, G3D::Vector3 start, float distance)
+{
+    for (size_t i = 1; i < points.size(); ++i)
+    {
+        G3D::Vector3 const segment = points[i] - start;
+        float const length = segment.length();
+        if (distance < length)
+            return start + segment * (distance / length);
+        distance -= length;
+        start = points[i];
+    }
+    return points.back();
+}
+
+G3D::Vector3 SpreadPeerPosition(Unit const* unit, int32 window)
+{
+    Movement::MoveSpline const& spline = *unit->movespline;
+    if (spline.Finalized() || spline.onTransport || spline.isCyclic() || unit->HasUnitState(UNIT_STATE_NOT_MOVE))
+        return {unit->GetPositionX(), unit->GetPositionY(), unit->GetPositionZ()};
+    if (window < 0)
+        return spline.FinalDestination();
+
+    // shortcut: extrapolate the active spline without predicting future path changes.
+    float const velocity = spline.Velocity();
+    if (velocity <= 0.0f)
+        return {unit->GetPositionX(), unit->GetPositionY(), unit->GetPositionZ()};
+    float const distance = GetPetrificationWindow(unit).Distance(std::min(velocity, unit->GetSpeed(MOVE_RUN)), window);
+    int32 const elapsed =
+        static_cast<int32>(std::min(distance * IN_MILLISECONDS / velocity, static_cast<float>(spline.timeElapsed())));
+    Movement::MoveSpline projected = spline;
+    projected.updateState(elapsed);
+    return projected.ComputePosition();
+}
+}  // namespace
 
 bool ShatterSpreadAction::Execute(Event /*event*/)
 {
@@ -35,39 +113,40 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     if (!slammed && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
     float const radius = slammed ? 40.0f : 20.0f;
-    Unit* closestMember = nullptr;
-    float currentScore = std::numeric_limits<float>::max();
-
-    GuidVector members = AI_VALUE(GuidVector, "group members");
-    for (auto& member : members)
+    float currentNearest = std::numeric_limits<float>::max();
+    GuidVector const members = AI_VALUE(GuidVector, "group members");
+    for (auto const& member : members)
     {
         Unit* unit = botAI->GetUnit(member);
-        if (!unit || bot->GetGUID() == member)
-        {
-            continue;
-        }
-        currentScore = std::min(currentScore, bot->GetExactDist2d(unit));
-        if (!unit->movespline->Finalized())
-        {
-            G3D::Vector3 const destination = unit->movespline->FinalDestination();
-            currentScore = std::min(
-                currentScore, std::hypot(destination.x - bot->GetPositionX(), destination.y - bot->GetPositionY()));
-        }
-        if (!closestMember || bot->GetExactDist2d(unit) < bot->GetExactDist2d(closestMember))
-        {
-            closestMember = unit;
-        }
+        if (unit && unit != bot)
+            currentNearest = std::min(currentNearest, bot->GetExactDist2d(unit));
     }
 
-    if (!closestMember || bot->GetExactDist2d(closestMember) >= radius)
+    if (currentNearest >= radius)
         return false;
-    float const currentNearest = bot->GetExactDist2d(closestMember);
     auto const priority = MovementPriority::MOVEMENT_COMBAT;
     UpdateMovementState();
     if (!IsMovingAllowed() || bot->HasUnitState(UNIT_STATE_NOT_MOVE) || bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) ||
         bot->IsMovementPreventedByCasting() || bot->GetVehicle() || bot->GetDirectTransport() ||
         IsWaitingForLastMove(priority))
         return false;
+
+    PetrificationWindow const petrification = GetPetrificationWindow(bot);
+    int32 const window = petrification.period > 0 ? petrification.TimeLeft() : -1;
+    float const budget = window >= 0 ? petrification.Distance(bot->GetSpeed(MOVE_RUN), window) : 0.0f;
+    G3D::Vector3 const start(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+    std::vector<std::pair<Unit*, G3D::Vector3>> peers;
+    peers.reserve(members.size());
+    float currentScore = currentNearest;
+    for (auto const& member : members)
+    {
+        Unit* unit = botAI->GetUnit(member);
+        if (!unit || unit == bot)
+            continue;
+        G3D::Vector3 const position = SpreadPeerPosition(unit, window);
+        peers.emplace_back(unit, position);
+        currentScore = std::min(currentScore, std::hypot(position.x - start.x, position.y - start.y));
+    }
 
     // Spread on Krystallus' platform only: stepping away from the nearest member without bounds took bots over its
     // edge, they fell among the Crystalline Shardlings below and died where the group could not reach them (full
@@ -92,13 +171,14 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     uint32 pathRejected = 0;
     float bestScore = -1.0f;
     float bestStep = 0.0f;
+    G3D::Vector3 bestReachable(0.0f, 0.0f, 0.0f);
     G3D::Vector3 bestEnd(0.0f, 0.0f, 0.0f);
     G3D::Vector3 bestRequest(0.0f, 0.0f, 0.0f);
     Movement::PointsArray bestPath;
     bool bestArc = false;
     for (int i = 0; i < 4 * SPREAD_DIRECTIONS; ++i)
     {
-        if (i % SPREAD_DIRECTIONS == 0 && !bestPath.empty())
+        if (i % SPREAD_DIRECTIONS == 0 && !bestPath.empty() && bestReachable == bestEnd)
             break;
         // A shorter step can stay on the platform when both full-length passes fail on the slope.
         float const step = i < 2 * SPREAD_DIRECTIONS ? SPREAD_STEP : SPREAD_SHORT_STEP;
@@ -152,26 +232,20 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
             ++pathRejected;
             continue;
         }
+        G3D::Vector3 const reachable = window >= 0 ? ReachableSpreadPoint(points, start, budget) : end;
         float nearest = std::numeric_limits<float>::max();
         float nearestCurrent = std::numeric_limits<float>::max();
-        for (auto& member : members)
-            if (Unit* unit = botAI->GetUnit(member))
-                if (unit != bot)
-                {
-                    float const distance = unit->GetExactDist2d(end.x, end.y);
-                    nearestCurrent = std::min(nearestCurrent, distance);
-                    nearest = std::min(nearest, distance);
-                    // Do not chase a teammate to the same point while both are still moving.
-                    if (!unit->movespline->Finalized())
-                    {
-                        G3D::Vector3 const destination = unit->movespline->FinalDestination();
-                        nearest = std::min(nearest, std::hypot(destination.x - end.x, destination.y - end.y));
-                    }
-                }
+        for (auto const& [unit, position] : peers)
+        {
+            nearestCurrent = std::min(nearestCurrent, unit->GetExactDist2d(reachable.x, reachable.y));
+            nearest = std::min(nearest, std::hypot(position.x - reachable.x, position.y - reachable.y));
+        }
+        nearest = std::min(nearest, nearestCurrent);
         if (nearestCurrent > currentNearest && nearest > currentScore && nearest > bestScore)
         {
             bestScore = nearest;
             bestStep = step;
+            bestReachable = reachable;
             bestEnd = end;
             bestRequest = G3D::Vector3(x, y, ground);
             bestPath = points;
@@ -207,12 +281,14 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
              "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
              "arc={} boss_pos=({:.2f},{:.2f},{:.2f}) path_rejected={} "
-             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f}) step={:.1f}",
+             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f}) "
+             "stone_ms={} budget={:.2f} reachable=({:.2f},{:.2f},{:.2f}) step={:.1f}",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
              currentNearest, rangeRejected, groundRejected, bestScore, bestEnd.x, bestEnd.y, moved, slammed,
              bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
              boss->GetPositionY(), boss->GetPositionZ(), pathRejected, bestRequest.x, bestRequest.y, bestRequest.z,
-             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z, bestStep);
+             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z, window, budget, bestReachable.x, bestReachable.y,
+             bestReachable.z, bestStep);
     return moved;
 }
 
