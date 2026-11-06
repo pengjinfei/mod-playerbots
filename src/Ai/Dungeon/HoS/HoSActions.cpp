@@ -12,7 +12,9 @@
 
 #include "Group.h"
 #include "Log.h"
+#include "MotionMaster.h"
 #include "MoveSpline.h"
+#include "PathGenerator.h"
 #include "Playerbots.h"
 #include "Timer.h"
 
@@ -60,6 +62,12 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     if (!closestMember || bot->GetExactDist2d(closestMember) >= radius)
         return false;
     float const currentNearest = bot->GetExactDist2d(closestMember);
+    auto const priority = MovementPriority::MOVEMENT_COMBAT;
+    UpdateMovementState();
+    if (!IsMovingAllowed() || bot->HasUnitState(UNIT_STATE_NOT_MOVE) || bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) ||
+        bot->IsMovementPreventedByCasting() || bot->GetVehicle() || bot->GetDirectTransport() ||
+        IsWaitingForLastMove(priority))
+        return false;
 
     // Spread on Krystallus' platform only: stepping away from the nearest member without bounds took bots over its
     // edge, they fell among the Crystalline Shardlings below and died where the group could not reach them (full
@@ -72,14 +80,19 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     constexpr float SPREAD_BOSS_RANGE = 35.0f;
     constexpr float SPREAD_MAX_DROP = 1.0f;
     constexpr float SPREAD_MAX_CLIMB = 2.0f;
+    float const minZ = std::min(bot->GetPositionZ(), boss->GetPositionZ()) - SPREAD_MAX_DROP;
+    float const maxZ = bot->GetPositionZ() + SPREAD_MAX_CLIMB;
+    auto const validGround = [&](float z) { return z > INVALID_HEIGHT && z >= minZ && z <= maxZ; };
     float const bossDistance = bot->GetExactDist2d(boss);
     // A knockback can put us outside the ring; spread without moving any farther from the boss.
     float const bossRange = std::max(SPREAD_BOSS_RANGE, bossDistance);
     uint32 rangeRejected = 0;
     uint32 groundRejected = 0;
+    uint32 pathRejected = 0;
     float bestScore = -1.0f;
-    float bestX = 0.0f;
-    float bestY = 0.0f;
+    G3D::Vector3 bestEnd(0.0f, 0.0f, 0.0f);
+    G3D::Vector3 bestRequest(0.0f, 0.0f, 0.0f);
+    Movement::PointsArray bestPath;
     bool bestArc = false;
     for (int i = 0; i < 2 * SPREAD_DIRECTIONS; ++i)
     {
@@ -110,10 +123,29 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         // Never lower than where the bot stands: step by step down the slope leads to the Shardlings below. Nor up:
         // climbing the rocks round his room the tank reached ground the collision model lacks and fell from z 221
         // through the map (runs 2334, 2343, 2350).
-        if (ground <= INVALID_HEIGHT || ground < std::min(bot->GetPositionZ(), boss->GetPositionZ()) - SPREAD_MAX_DROP ||
-            ground > bot->GetPositionZ() + SPREAD_MAX_CLIMB)
+        if (!validGround(ground))
         {
             ++groundRejected;
+            continue;
+        }
+
+        PathGenerator path(bot);
+        if (!path.CalculatePath(x, y, ground) || path.GetPathType() != PATHFIND_NORMAL || path.GetPath().size() < 2)
+        {
+            ++pathRejected;
+            continue;
+        }
+        auto const& points = path.GetPath();
+        auto const& end = points.back();
+        // Even a NORMAL path can end on a different polygon from the requested point.
+        if (boss->GetExactDist2d(end.x, end.y) > bossRange ||
+            bot->GetExactDist2d(end.x, end.y) > SPREAD_STEP + SPREAD_BOUNDARY_INSET ||
+            !std::all_of(points.begin(), points.end(),
+                         [&](G3D::Vector3 const& point) { return validGround(point.z); }) ||
+            !validGround(bot->GetMap()->GetHeight(bot->GetPhaseMask(), end.x, end.y, maxZ, true, 6.0f)) ||
+            IsDuplicateMove(end.x, end.y, end.z))
+        {
+            ++pathRejected;
             continue;
         }
         float nearest = std::numeric_limits<float>::max();
@@ -122,36 +154,60 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
             if (Unit* unit = botAI->GetUnit(member))
                 if (unit != bot)
                 {
-                    float const distance = unit->GetExactDist2d(x, y);
+                    float const distance = unit->GetExactDist2d(end.x, end.y);
                     nearestCurrent = std::min(nearestCurrent, distance);
                     nearest = std::min(nearest, distance);
                     // Do not chase a teammate to the same point while both are still moving.
                     if (!unit->movespline->Finalized())
                     {
                         G3D::Vector3 const destination = unit->movespline->FinalDestination();
-                        nearest = std::min(nearest, std::hypot(destination.x - x, destination.y - y));
+                        nearest = std::min(nearest, std::hypot(destination.x - end.x, destination.y - end.y));
                     }
                 }
-        if (nearestCurrent > currentNearest && nearest > bestScore)
+        if (nearestCurrent > currentNearest && nearest > currentScore && nearest > bestScore)
         {
             bestScore = nearest;
-            bestX = x;
-            bestY = y;
+            bestEnd = end;
+            bestRequest = G3D::Vector3(x, y, ground);
+            bestPath = points;
             bestArc = arc;
         }
     }
-    // Compare like scores, while still requiring an improvement in current spacing.
-    bool const moved = bestScore > currentScore && MoveTo(bot->GetMapId(), bestX, bestY, bot->GetPositionZ(), false,
-                                                          false, false, false, MovementPriority::MOVEMENT_COMBAT);
+    bool moved = false;
+    G3D::Vector3 splineEnd(0.0f, 0.0f, 0.0f);
+    if (!bestPath.empty())
+    {
+        // MoveSplinePath pathfinds again for two points. Split the existing segment to keep the scored endpoint.
+        if (bestPath.size() == 2)
+            bestPath.insert(bestPath.begin() + 1, (bestPath.front() + bestEnd) * 0.5f);
+        float length = 0.0f;
+        for (size_t i = 1; i < bestPath.size(); ++i)
+            length += (bestPath[i] - bestPath[i - 1]).length();
+        if (bot->IsSitState())
+            bot->SetStandState(UNIT_STAND_STATE_STAND);
+        uint32 const previousSpline = bot->movespline->GetId();
+        bot->GetMotionMaster()->Clear();
+        bot->GetMotionMaster()->MoveSplinePath(&bestPath);
+        moved = bot->movespline->GetId() != previousSpline && !bot->movespline->Finalized();
+        if (moved)
+        {
+            splineEnd = bot->movespline->FinalDestination();
+            float const delay = std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f,
+                                           static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
+            RecordLastMovement(bot->GetMapId(), bestEnd.x, bestEnd.y, bestEnd.z, delay, priority);
+        }
+    }
     LOG_INFO("playerbots",
              "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
              "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
              "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
-             "arc={} boss_pos=({:.2f},{:.2f},{:.2f})",
+             "arc={} boss_pos=({:.2f},{:.2f},{:.2f}) path_rejected={} "
+             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f})",
              getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
-             currentNearest, rangeRejected, groundRejected, bestScore, bestX, bestY, moved, slammed,
+             currentNearest, rangeRejected, groundRejected, bestScore, bestEnd.x, bestEnd.y, moved, slammed,
              bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
-             boss->GetPositionY(), boss->GetPositionZ());
+             boss->GetPositionY(), boss->GetPositionZ(), pathRejected, bestRequest.x, bestRequest.y, bestRequest.z,
+             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z);
     return moved;
 }
 
