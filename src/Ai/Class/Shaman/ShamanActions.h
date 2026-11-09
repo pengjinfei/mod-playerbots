@@ -413,6 +413,8 @@ class CastTotemicRecallAction : public CastSpellAction
 public:
     CastTotemicRecallAction(PlayerbotAI* botAI) :
         CastSpellAction(botAI, "totemic recall") {}
+
+    std::string const GetTargetName() override { return "self target"; }
 };
 
 class CastStrengthOfEarthTotemAction : public CastTotemAction
