@@ -14,6 +14,7 @@
 #include "PullActions.h"
 #include "AttackersValue.h"
 #include "CreatureAI.h"
+#include "MoveSpline.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
@@ -318,7 +319,19 @@ bool ReachPullAction::isUseful()
 
     PullStrategy* strategy = PullStrategy::Get(botAI);
     Unit* target = strategy ? strategy->GetTarget() : nullptr;
-    return target && !IsWithinPullRange(bot, target, strategy);
+    if (!target || IsWithinPullRange(bot, target, strategy))
+        return false;
+
+    // A patrol walking off is not chased: pulled as it turned at the end of its walk, it was out of range by the
+    // cast and the tank followed it between the two squads it passes (Halls of Stone pack 200, runs 2505, 2506,
+    // 2470). It comes back on its loop; the pull runs out and the pack is pulled again from where the tank stands.
+    if (!target->IsInCombat() && target->movespline && !target->movespline->Finalized())
+    {
+        G3D::Vector3 const end = target->movespline->FinalDestination();
+        if (bot->GetExactDist(end.x, end.y, end.z) > bot->GetExactDist(target))
+            return false;
+    }
+    return true;
 }
 
 Unit* ReachPullAction::GetTarget()
