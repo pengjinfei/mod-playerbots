@@ -14,6 +14,7 @@
 #include "GenericSpellActions.h"
 #include "HoSActions.h"
 #include "HoSTriggers.h"
+#include "InstanceScript.h"
 #include "Log.h"
 #include "MovementActions.h"
 #include "ThreatManager.h"
@@ -56,6 +57,21 @@ float KrystallusMultiplier::GetValue(Action* action)
         }
     }
     return 1.0f;
+}
+
+float TribunalMultiplier::GetValue(Action* action)
+{
+    // Righteous Defense is kept for the protector waves: as the fallback of a Hand of Reckoning that could not be cast
+    // it went on a golem or a stormcaller, and the next wave of three protectors reached the priest (run 2473) or the
+    // mage (run 2510) with both taunts on cooldown. "righteous defense on party" is a different action and stays.
+    constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
+    if (action->getName() != "righteous defense")
+        return 1.0f;
+    InstanceScript const* instance = bot->GetInstanceScript();
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && instance &&
+                   instance->GetBossState(TRIBUNAL_BOSS_INDEX) == IN_PROGRESS
+               ? 0.0f
+               : 1.0f;
 }
 
 float SjonnirMultiplier::GetValue(Action* action)

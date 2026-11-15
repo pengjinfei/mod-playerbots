@@ -18,6 +18,13 @@ class KrystallusMultiplier : public Multiplier
         float GetValue(Action* action) override;
 };
 
+class TribunalMultiplier : public Multiplier
+{
+public:
+    TribunalMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "tribunal of ages") {}
+    float GetValue(Action* action) override;
+};
+
 class SjonnirMultiplier : public Multiplier
 {
     public:
