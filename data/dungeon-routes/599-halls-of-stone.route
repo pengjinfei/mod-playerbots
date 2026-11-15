@@ -12,7 +12,7 @@ pack 64 1135.3 743.4 195.3 radius=0.0 side=0 elite=1 spawns=126710 # 1xDark Rune
 node 64 1146.5 742.5 196.0
 pack 72 1153.4 730.7 196.3 radius=8.5 side=0 elite=2 spawns=126740,126741 # 2xUnrelenting Construct
 node 80 1144.8 726.6 196.9
-pack 96 1160.9 693.2 196.2 radius=15.7 side=0 elite=3 spawns=126687,126700,126705 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist
+pack 96 1160.9 693.2 196.2 radius=15.7 side=0 elite=3 spawns=126687,126700,126705 pull=26 from=1144.0,718.6,196.9 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist
 node 96 1143.2 710.7 196.9
 node 112 1133.2 698.2 197.1
 node 128 1123.2 685.7 196.9
