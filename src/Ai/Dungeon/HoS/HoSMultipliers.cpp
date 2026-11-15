@@ -34,13 +34,17 @@ float KrystallusMultiplier::GetValue(Action* action)
     {
         Unit* target = AI_VALUE(Unit*, "current target");
         // Self-targeted summons can run before the caster has earned any threat on the selected boss.
-        bool const blocked = boss || (target && target->IsAlive() && target->GetEntry() == NPC_KRYSTALLUS);
+        // Nor on the pack before him: a fire elemental put down there still lived 27-43 s later when he was pulled and
+        // its Shatter killed two (runs 2480, 2517). He is not found by "find target" from that pack.
+        constexpr float KRYSTALLUS_SUMMON_RANGE = 100.0f;
+        Creature const* nearby = bot->FindNearestCreature(NPC_KRYSTALLUS, KRYSTALLUS_SUMMON_RANGE);
+        bool const blocked = boss || nearby || (target && target->IsAlive() && target->GetEntry() == NPC_KRYSTALLUS);
         LOG_INFO("playerbots",
-                 "krystallus-summon-gate app_ms={} bot={} action={} boss_found={} target_entry={} "
+                 "krystallus-summon-gate app_ms={} bot={} action={} boss_found={} nearby={} target_entry={} "
                  "own_threatened={} combat={} engine={} multiplier={}",
-                 getMSTime(), bot->GetName(), action->getName(), boss != nullptr, target ? target->GetEntry() : 0,
-                 bot->GetThreatMgr().GetThreatenedByMeList().size(), bot->IsInCombat(), uint32(botAI->GetState()),
-                 blocked ? 0.0f : 1.0f);
+                 getMSTime(), bot->GetName(), action->getName(), boss != nullptr, nearby != nullptr,
+                 target ? target->GetEntry() : 0, bot->GetThreatMgr().GetThreatenedByMeList().size(), bot->IsInCombat(),
+                 uint32(botAI->GetState()), blocked ? 0.0f : 1.0f);
         if (blocked)
             return 0.0f;
     }
