@@ -139,13 +139,13 @@ node 1596 500.9 -202.8 -16.3
 node 1612 485.3 -205.9 -12.6
 node 1628 469.6 -209.0 -13.4
 pack 1636 456.0 -176.2 -14.1 radius=3.7 side=1 elite=3 spawns=126443,126603,126604 # 1xCrystalline Tender, 2xCrystalline Keeper
+pack 1640 434.9 -271.6 -14.1 radius=8.4 side=0 elite=4 spawns=126447,126609,126618,1266090 pull=25 from=465.0,-212.0,-14.1 # 1xCrystalline Tender, 2xCrystalline Keeper, 1xCrystalline Protector; a patrol (path 1264470) that walks the corridor below: met on its west leg (x 410) it brought Protector 126610 with it and wiped (nexus1190-1119 realm2/4), met at its north turn (446,-218) it came alone; so it is pulled first, from the corridor mouth, as it turns north
 node 1644 453.9 -212.2 -13.4
 node 1660 439.2 -217.9 -13.3
 node 1676 425.6 -226.3 -13.4
 node 1692 415.5 -238.4 -13.4
 node 1708 407.5 -252.3 -13.4
 node 1728 405.2 -263.3 -13.4
-pack 1736 434.9 -271.6 -14.1 radius=8.4 side=0 elite=4 spawns=126447,126609,126618,1266090 # 1xCrystalline Tender, 2xCrystalline Keeper, 1xCrystalline Protector
 node 1744 406.9 -279.2 -13.4
 node 1760 408.5 -295.1 -13.5
 pack 1772 420.9 -324.5 -14.0 radius=0.0 side=0 elite=1 spawns=126615 # 1xCrystalline Protector
