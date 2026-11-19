@@ -30,7 +30,8 @@ float GetPullReachDistance(Player* bot, Unit* target, PullStrategy const* strate
         return 0.0f;
 
     float const combatDistance = bot->GetCombatReach() + target->GetCombatReach();
-    return std::max(0.0f, strategy->GetRange() - combatDistance);
+    // Stop 1 yd inside the range: landing exactly on the edge (29.501 vs 29.5) fails IsWithinPullRange forever.
+    return std::max(0.0f, strategy->GetRange() - combatDistance - 1.0f);
 }
 
 bool IsWithinPullRange(Player* bot, Unit* target, PullStrategy const* strategy)
