@@ -62,7 +62,7 @@ pack 549 1300.0 -214.8 23.3 radius=0.0 side=1 elite=1 spawns=126965 # 1xUnbound 
 node 549 1340.7 -212.4 30.0
 node 567 1340.8 -228.4 38.7
 pack 571 1299.8 -238.0 37.9 radius=7.0 side=1 elite=3 spawns=126956,126957,126966 # 2xBlistering Steamrager, 1xUnbound Firestorm
-pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 # 2xBlistering Steamrager, 1xUnbound Firestorm
+pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 hold=1340.7,-212.4,30.0 pull=30 from=1340.8,-228.4,38.7 # 2xBlistering Steamrager, 1xUnbound Firestorm; the group gathers below the ramp and the tank pulls from its top: walked into at node 567 with the healer 14-48 yd behind on the ramp, the tank fell in 9 s and two of five wiped (pullmargin-hol-1118)
 node 583 1348.6 -226.0 39.6
 node 602 1349.2 -210.0 48.8
 node 619 1349.8 -194.0 52.7
