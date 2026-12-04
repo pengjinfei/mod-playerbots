@@ -196,6 +196,21 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
                 LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: gossip without entry=", path, lineNumber);
                 return false;
             }
+            constexpr std::string_view waitBossActiveKey = "wait_boss_active=";
+            for (std::string_view token : tokens)
+            {
+                if (!token.starts_with(waitBossActiveKey))
+                    continue;
+
+                item.gossipWaitBossActive = Acore::StringTo<uint32>(token.substr(waitBossActiveKey.size()));
+                if (!item.gossipWaitBossActive)
+                {
+                    LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: invalid wait_boss_active", path,
+                              lineNumber);
+                    return false;
+                }
+                break;
+            }
             route.items.push_back(std::move(item));
             continue;
         }

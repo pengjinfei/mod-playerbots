@@ -11,6 +11,7 @@
 
 #include "DetourNavMeshQuery.h"
 #include "DungeonRouteMgr.h"
+#include "InstanceScript.h"
 #include "LastMovementValue.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
@@ -466,6 +467,27 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // Talk to an event's starter, as a player clicks the gossip option: Lieutenant Sinclari opens the Violet Hold.
     if (item->gossipEntry)
     {
+        if (item->gossipWaitBossActive)
+        {
+            uint32 const bossId = *item->gossipWaitBossActive;
+            InstanceScript const* instance = bot->GetInstanceScript();
+            if (!instance || bossId >= instance->GetEncounterCount())
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} invalid wait_boss_active={}",
+                              bot->GetName(), index, bossId);
+            }
+            else if (instance->GetBossState(bossId) == IN_PROGRESS)
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots",
+                              "dungeon-run bot={} gossip item={} along={:.0f} waiting for boss={} state=IN_PROGRESS "
+                              "app_ms={}",
+                              bot->GetName(), index, item->along, bossId, getMSTime());
+                return false;
+            }
+        }
+
         Creature* npc = bot->FindNearestCreature(item->gossipEntry, SUMMON_SIGHT);
         if (!npc && TraceDue())
             LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} entry={} not within {:.0f} yd (alive)",

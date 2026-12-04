@@ -7,15 +7,15 @@
 #ifndef PLAYERBOTS_DUNGEONROUTEMGR_H
 #define PLAYERBOTS_DUNGEONROUTEMGR_H
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include "Define.h"
+#include "Optional.h"
 #include "Unit.h"
-
-#include <algorithm>
 
 // A dungeon route drafted by tools/route-gen (management repo) and hand-tuned: skeleton nodes in walking order and
 // the packs / boss encounters met along them. Loaded once at startup on the world thread; read-only afterwards, so
@@ -43,6 +43,7 @@ struct DungeonRouteItem
     uint32 gossipEntry = 0;            // gossip: the creature the leader talks to once (an event's starter)...
     uint32 gossipMenu = 0;             // ...menu=<id> and...
     uint32 gossipOption = 0;           // ...option=<n> it picks
+    Optional<uint32> gossipWaitBossActive;  // wait_boss_active=<id>: defer while this encounter is in progress
     bool repeat = false;               // repeat=1 (summoned): waves - never done; none there, wait at hold= or go on
     float pullDistance = 0.0f;         // pull=<yd>: engage from this far instead of the default
     bool noCc = false;                 // cc=0: no crowd control before the pull (a stealthed sapper is seen first)

@@ -5,27 +5,175 @@
  */
 
 #include "HoSTriggers.h"
+
+#include <algorithm>
+#include <list>
+
 #include "AiObjectContext.h"
+#include "AreaDefines.h"
+#include "Creature.h"
 #include "Group.h"
+#include "InstanceScript.h"
+#include "Log.h"
+#include "Map.h"
+#include "MotionMaster.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "ThreatManager.h"
+#include "Timer.h"
+
+Unit* HoSTribunal::FindPickupProtectorTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
+    constexpr uint32 PROTECTOR_ENTRY = 27983;
+    InstanceScript const* instance = bot->GetInstanceScript();
+    Group const* group = bot->GetGroup();
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->GetMap()->IsHeroic() || !bot->IsAlive() || !bot->IsInCombat() ||
+        bot->getClass() != CLASS_PALADIN || !PlayerbotAI::IsTank(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !instance || instance->GetBossState(TRIBUNAL_BOSS_INDEX) != IN_PROGRESS || !group)
+        return nullptr;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || target->GetEntry() != PROTECTOR_ENTRY || !target->IsAlive() || !target->IsInWorld() ||
+        !bot->IsInMap(target) || !bot->InSamePhase(target) || !bot->IsValidAttackTarget(target) ||
+        !bot->IsWithinMeleeRange(target))
+        return nullptr;
+
+    Unit* holder = target->GetVictim();
+    Player* victim = holder ? holder->ToPlayer() : nullptr;
+    if (!victim || !victim->IsAlive() || !victim->IsInWorld() || !group->IsMember(victim->GetGUID()) ||
+        !bot->IsInMap(victim) || !bot->InSamePhase(victim) || PlayerbotAI::IsTank(victim))
+        return nullptr;
+
+    return target;
+}
+
+bool TribunalPickupProtectorTrigger::IsActive()
+{
+    Unit* target = HoSTribunal::FindPickupProtectorTarget(botAI);
+    return target && botAI->CanCastSpell("hand of reckoning", target);
+}
+
+bool HoSTribunal::IsHealerActive(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    InstanceScript const* instance = bot->GetInstanceScript();
+    constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && bot->GetMap()->IsHeroic() && bot->IsAlive() && bot->IsInCombat() &&
+           PlayerbotAI::IsHeal(bot) && instance && instance->GetBossState(TRIBUNAL_BOSS_INDEX) == IN_PROGRESS;
+}
+
+bool HoSTribunal::IsSmashSource(Player const* bot, Creature const* source)
+{
+    return source && source->GetEntry() == NPC_CUSTODIAN && source->IsAlive() && source->IsInCombat() &&
+           bot->IsInMap(source) && bot->InSamePhase(source);
+}
+
+bool HoSTribunal::CalculateHealerSmashExposure(PlayerbotAI* botAI)
+{
+    if (!IsHealerActive(botAI))
+        return false;
+
+    Player* bot = botAI->GetBot();
+    std::list<Creature*> sources;
+    bot->GetCreatureListWithEntryInGrid(sources, NPC_CUSTODIAN, SMASH_EXPOSURE_DISTANCE);
+    return std::any_of(
+        sources.begin(), sources.end(), [bot](Creature const* source)
+        { return IsSmashSource(bot, source) && bot->GetExactDist2d(source) <= SMASH_EXPOSURE_DISTANCE; });
+}
+
+bool TribunalHealerAvoidSmashTrigger::IsActive()
+{
+    return HoSTribunal::IsHealerActive(botAI) && AI_VALUE(bool, "tribunal healer smash exposure");
+}
+
+namespace
+{
+void TraceKrystallusSpreadTrigger(PlayerbotAI* botAI, Unit const* boss, bool active)
+{
+    Player* bot = botAI->GetBot();
+    InstanceScript const* instance = bot->GetInstanceScript();
+    // HoS stores Krystallus's encounter state in GetData(BOSS_KRYSTALLUS).
+    constexpr uint32 DATA_KRYSTALLUS = 0;
+    if (!instance || instance->GetData(DATA_KRYSTALLUS) != IN_PROGRESS)
+        return;
+
+    Group const* group = bot->GetGroup();
+    if (!group || group->GetMembersCount() > MAXGROUPSIZE)
+        return;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    float nearest = -1.0f;
+    for (ObjectGuid const& guid : context->GetValue<GuidVector>("group members")->Get())
+    {
+        Unit* member = botAI->GetUnit(guid);
+        if (!member || member == bot || !bot->IsInMap(member))
+            continue;
+
+        float const distance = bot->GetExactDist2d(member);
+        if (nearest < 0.0f || distance < nearest)
+            nearest = distance;
+    }
+
+    Unit const* current = context->GetValue<Unit*>("current target")->Get();
+    LOG_TRACE("playerbots.krystallus",
+              "krystallus-spread-trigger app_ms={} instance={} bot={} engine={} combat={} boss_found={} "
+              "boss_combat={} boss_victim_self={} own_threatened={} current_guid={} current_entry={} "
+              "slam_aura={} slow_aura={} mgen={} nearest={:.2f} active={}",
+              getMSTime(), bot->GetInstanceId(), bot->GetName(), uint32(botAI->GetState()), bot->IsInCombat(),
+              boss != nullptr, boss && boss->IsInCombat(), boss && boss->GetVictim() == bot,
+              bot->GetThreatMgr().GetThreatenedByMeList().size(), current ? current->GetGUID().GetCounter() : 0,
+              current ? current->GetEntry() : 0, bot->HasAura(SPELL_GROUND_SLAM), bot->HasAura(DEBUFF_GROUND_SLAM),
+              uint32(bot->GetMotionMaster()->GetCurrentMovementGeneratorType()), nearest, active);
+}
+}  // namespace
 
 bool KrystallusGroundSlamTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
-    if (!boss) { return false; }
 
     // Check both of these... the spell is applied first, debuff later.
     // Neither is active for the full duration so we need to trigger off both
-    return bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM) ||
-           (boss->IsInCombat() && boss->GetVictim() != bot && (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot)));
+    bool const active =
+        boss &&
+        (bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM) ||
+         (boss->IsInCombat() && boss->GetVictim() != bot && (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))));
+    if (bot->getClass() == CLASS_SHAMAN && bot->GetMapId() == MAP_HALLS_OF_STONE &&
+        sLog->ShouldLog("playerbots.krystallus", LOG_LEVEL_TRACE) && PlayerbotAI::IsRangedDps(bot) &&
+        !PlayerbotAI::IsHeal(bot))
+        TraceKrystallusSpreadTrigger(botAI, boss, active);
+
+    return active;
 }
 
 std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
 {
     bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
-    // Establish spacing before the slowing stacks, below medium and critical healing.
-    return {NextAction("shatter spread", slammed ? ACTION_RAID + 5 : ACTION_NORMAL + 1)};
+    if (slammed)
+        return {NextAction("shatter spread", ACTION_RAID + 5)};
+
+    // A ranged DPS shaman between targets can use the preparation tick before routine totems.
+    if (bot->getClass() == CLASS_SHAMAN && PlayerbotAI::IsRangedDps(bot) && !PlayerbotAI::IsHeal(bot) &&
+        !AI_VALUE(Unit*, "current target"))
+        return {NextAction("shatter spread", ACTION_RAID - 4)};
+
+    return {NextAction("shatter spread", ACTION_NORMAL + 1)};
+}
+
+bool KrystallusHealerReachTankTrigger::IsActive()
+{
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsHeal(bot) ||
+        bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!boss || !boss->IsInCombat() || !tank || tank == bot || !tank->IsAlive() || !bot->IsInMap(tank))
+        return false;
+
+    return !bot->IsWithinCombatRange(tank, botAI->GetRange("heal")) || !bot->IsWithinLOSInMap(tank);
 }
 
 bool SjonnirLightningRingTrigger::IsActive()
@@ -118,6 +266,30 @@ Unit* FindTribunalRangedLosRegainTarget(PlayerbotAI* botAI)
 bool TribunalRangedLosRegainTrigger::IsActive() { return FindTribunalRangedLosRegainTarget(botAI) != nullptr; }
 
 bool TribunalLosReacquireTrigger::IsActive() { return FindTribunalLosReacquireTarget(botAI) != nullptr; }
+
+bool TribunalHealerReachTankTrigger::IsActive()
+{
+    if (bot->GetMapId() != 599 || botAI->GetState() != BOT_STATE_NON_COMBAT || !bot->IsAlive() || !bot->IsInCombat() ||
+        !PlayerbotAI::IsHeal(bot) || !bot->GetGroup())
+        return false;
+
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank || tank == bot || !tank->IsAlive() || !bot->IsInMap(tank) ||
+        tank->GetHealthPct() > sPlayerbotAIConfig.LowHealth || AI_VALUE(Unit*, "party member to heal no los") != tank)
+        return false;
+
+    if (bot->IsWithinCombatRange(tank, botAI->GetRange("heal")) && bot->IsWithinLOSInMap(tank))
+        return false;
+
+    for (Unit const* attacker : tank->getAttackers())
+    {
+        uint32 const entry = attacker->GetEntry();
+        if (attacker->IsAlive() && attacker->GetVictim() == tank &&
+            (entry == 27983 || entry == 27984 || entry == 27985))
+            return true;
+    }
+    return false;
+}
 
 bool TribunalRangedIdleProbeTrigger::IsActive()
 {

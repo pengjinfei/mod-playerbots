@@ -10,13 +10,52 @@
 #include "Action.h"
 #include "AttackAction.h"
 #include "HoSTriggers.h"
+#include "PaladinActions.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
+
+class TribunalPickupProtectorAction : public CastHandOfReckoningAction
+{
+public:
+    TribunalPickupProtectorAction(PlayerbotAI* ai) : CastHandOfReckoningAction(ai) {}
+    std::string const getName() override { return "tribunal pickup protector"; }
+    Unit* GetTarget() override;
+    bool Execute(Event event) override;
+};
+
+class TribunalHealerFleeAction : public FleeAction
+{
+public:
+    TribunalHealerFleeAction(PlayerbotAI* ai) : FleeAction(ai) {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 _lastCandidateTraceMs = 0;
+};
+
+class TribunalHealerReachToHealAction : public ReachPartyMemberToHealAction
+{
+public:
+    TribunalHealerReachToHealAction(PlayerbotAI* ai) : ReachPartyMemberToHealAction(ai) {}
+    bool Execute(Event event) override;
+
+private:
+    uint32 _lastCandidateTraceMs = 0;
+};
 
 class ShatterSpreadAction : public MovementAction
 {
 public:
     ShatterSpreadAction(PlayerbotAI* botAI) : MovementAction(botAI, "shatter spread") {}
+    bool Execute(Event event) override;
+};
+
+class KrystallusHealerReachTankAction : public MovementAction
+{
+public:
+    KrystallusHealerReachTankAction(PlayerbotAI* botAI) : MovementAction(botAI, "krystallus healer reach tank") {}
     bool Execute(Event event) override;
 };
 
@@ -46,6 +85,9 @@ class TribunalFleeSearingGazeAction : public MovementAction
 public:
     TribunalFleeSearingGazeAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal flee searing gaze") {}
     bool Execute(Event event) override;
+
+private:
+    uint32 _lastCandidateTraceMs = 0;
 };
 
 #endif

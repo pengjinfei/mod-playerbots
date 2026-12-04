@@ -7,6 +7,7 @@
 #include "AiObjectContext.h"
 #include "GDValueContext.h"
 #include "GruulValueContext.h"
+#include "HoSValueContext.h"
 #include "HyjalValueContext.h"
 #include "MagValueContext.h"
 #include "MechValueContext.h"
@@ -14,8 +15,8 @@
 #include "SSCValueContext.h"
 #include "TKValueContext.h"
 #include "UBValueContext.h"
-#include "ZAValueContext.h"
 #include "ValueContext.h"
+#include "ZAValueContext.h"
 
 void AiObjectContext::BuildSharedValueContexts(
     SharedNamedObjectContextList<UntypedValue>& valueContexts)
@@ -31,4 +32,5 @@ void AiObjectContext::BuildSharedValueContexts(
     valueContexts.Add(new TbcDungeonMgTValueContext());
     valueContexts.Add(new TbcDungeonUnderbogValueContext());
     valueContexts.Add(new WotlkDungeonGDValueContext());
+    valueContexts.Add(new WotlkDungeonHoSValueContext());
 }

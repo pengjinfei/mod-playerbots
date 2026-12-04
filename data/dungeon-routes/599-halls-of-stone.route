@@ -161,5 +161,5 @@ boss 1072 842.6 666.0 190.1 radius=0 entry=27975 spawns=126789  # Maiden of Grie
 gossip 1645 1077.4 474.2 207.8 entry=28070 menu=0 option=0  # Brann: escort to the Tribunal
 gossip 1660 939.6 375.5 207.4 entry=28070 menu=0 option=0  # Brann: start the Tribunal of Ages
 summoned 1665 897.2 331.8 203.7 radius=50 repeat=1 entry=27983,27984,27985  # Tribunal of Ages waves
-gossip 1670 897.2 331.8 203.7 entry=28070 menu=0 option=0  # Brann: leave the Tribunal
+gossip 1670 897.2 331.8 203.7 entry=28070 menu=0 option=0 wait_boss_active=2  # Brann: leave the Tribunal
 gossip 2230 1202.9 667.0 196.2 entry=28070 menu=0 option=0  # Brann at Sjonnir's door: open it

@@ -39,7 +39,14 @@ BUFF_ACTION(CastSanctityAuraAction, "sanctity aura");
 SPELL_ACTION(CastHolyShockAction, "holy shock");
 
 // consecration
-MELEE_ACTION(CastConsecrationAction, "consecration");
+// Keep the melee classification used by encounter multipliers, with caster-centered usefulness.
+class CastConsecrationAction : public CastMeleeSpellAction
+{
+public:
+    CastConsecrationAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "consecration") {}
+    std::string const GetTargetName() override { return "self target"; }
+    bool isUseful() override;
+};
 
 // repentance
 SNARE_ACTION(CastRepentanceSnareAction, "repentance");
@@ -264,6 +271,8 @@ class CastHandOfReckoningAction : public CastSpellAction
 {
 public:
     CastHandOfReckoningAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hand of reckoning") {}
+    bool isUseful() override;
+    bool isPossible() override;
 };
 
 class CastRighteousDefenseAction : public CastSpellAction
@@ -451,7 +460,9 @@ namespace ai::paladin
 // 返回最该被正义防御接走的队友：身上贴着近战小怪、且那些小怪不是坦克当前目标的队友；
 // 多个候选时取身上小怪最多的（正义防御一次能拉 3 只），再取血量低的。没有则 nullptr。
 // 只认近战怪：远程施法者（毒疗者的毒箭齐射一类）被嘲讽 3 秒后照样转回去，伤害又是 AOE，嘲讽接不走。
-Unit* SelectMeleeAggroedPartyMember(PlayerbotAI* botAI);
+Unit* SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 traceTime = 0);
+bool IsTribunalTauntTraceEnabled(Player* bot);
+void TraceTribunalTauntCast(Player* bot, Unit* target, uint32 spellId, bool possible, uint32 traceTime);
 }
 
 #endif

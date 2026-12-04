@@ -5,11 +5,13 @@
  */
 
 #include "PaladinTriggers.h"
+
 #include "GenericBuffUtils.h"
 #include "PaladinActions.h"
 #include "PaladinGreaterBlessingAction.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
+#include "Timer.h"
 
 bool SealTrigger::IsActive()
 {
@@ -92,8 +94,15 @@ Unit* PartyMemberMeleeAggroTrigger::GetTarget()
 
 bool PartyMemberMeleeAggroTrigger::IsActive()
 {
-    Unit* target = GetTarget();
-    return target && botAI->CanCastSpell("righteous defense", target);
+    uint32 const traceTime = ai::paladin::IsTribunalTauntTraceEnabled(bot) ? getMSTime() : 0;
+    Unit* target = traceTime ? ai::paladin::SelectMeleeAggroedPartyMember(botAI, traceTime) : GetTarget();
+    bool const possible = target && botAI->CanCastSpell("righteous defense", target);
+    if (traceTime)
+    {
+        constexpr uint32 SPELL_RIGHTEOUS_DEFENSE = 31789;
+        ai::paladin::TraceTribunalTauntCast(bot, target, SPELL_RIGHTEOUS_DEFENSE, possible, traceTime);
+    }
+    return possible;
 }
 
 bool NotSensingUndeadTrigger::IsActive()

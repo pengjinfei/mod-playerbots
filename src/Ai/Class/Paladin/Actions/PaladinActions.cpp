@@ -5,13 +5,64 @@
  */
 
 #include "PaladinActions.h"
+
+#include <algorithm>
+#include <optional>
+#include <string_view>
+
 #include "AiFactory.h"
+#include "Creature.h"
 #include "Event.h"
 #include "GenericBuffUtils.h"
+#include "Log.h"
+#include "MoveSpline.h"
 #include "PaladinGreaterBlessingAction.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
+#include "ServerFacade.h"
 #include "SharedDefines.h"
+#include "Spell.h"
+#include "SpellMgr.h"
+#include "Timer.h"
+
+bool CastConsecrationAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+    if (!spellInfo)
+        return false;
+    float const radius = spellInfo->Effects[EFFECT_0].CalcRadius(bot);
+    if (radius <= 0.0f)
+        return false;
+
+    Unit* currentTarget = AI_VALUE(Unit*, "current target");
+    auto const canHit = [this, radius, currentTarget](Unit* enemy)
+    {
+        return enemy && enemy->IsAlive() && bot->IsInMap(enemy) && bot->InSamePhase(enemy) &&
+               (enemy == currentTarget || enemy->IsInCombat()) && bot->GetExactDist(enemy) <= radius &&
+               bot->IsValidAttackTarget(enemy) && bot->IsWithinLOSInMap(enemy) && CanStartAttack(enemy);
+    };
+    auto const finish = [this, radius, currentTarget](Unit const* enemy)
+    {
+        if (ai::paladin::IsTribunalTauntTraceEnabled(bot))
+            LOG_TRACE("playerbots.tribunaltaunt",
+                      "tribunal-consecration-range app_ms={} instance={} paladin={} useful={} radius={:.3f} "
+                      "enemy={} current={} target_value=\"{}\"",
+                      getMSTime(), bot->GetInstanceId(), bot->GetGUID().ToString(), enemy != nullptr, radius,
+                      enemy ? enemy->GetGUID().ToString() : "none",
+                      currentTarget ? currentTarget->GetGUID().ToString() : "none", GetTargetName());
+        return enemy != nullptr;
+    };
+
+    if (canHit(currentTarget))
+        return finish(currentTarget);
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        if (Unit* enemy = botAI->GetUnit(guid); canHit(enemy))
+            return finish(enemy);
+    return finish(nullptr);
+}
 
 static bool IsBlessingTargetCandidate(Player* bot, Player* player)
 {
@@ -593,9 +644,135 @@ namespace
 {
     // 正义防御 31789 的施法距离
     constexpr float RIGHTEOUS_DEFENSE_RANGE = 30.0f;
+    constexpr uint32 NPC_TRIBUNAL_PROTECTOR = 27983;
+    constexpr uint32 SPELL_RIGHTEOUS_DEFENSE = 31789;
+    constexpr uint32 SPELL_RIGHTEOUS_DEFENSE_EFFECT = 31790;
+    constexpr uint32 SPELL_HAND_OF_RECKONING = 62124;
+    constexpr uint32 TRIBUNAL_PICKUP_LOOKAHEAD_MS = 500;
+
+    std::optional<Position> PositionAfter(Unit const* unit, int32 windowMs)
+    {
+        Movement::MoveSpline const& spline = *unit->movespline;
+        if (unit->GetTransGUID())
+            return std::nullopt;
+        if (spline.Finalized())
+            return unit->isMoving() ? std::nullopt : std::optional{unit->GetPosition()};
+        if (!spline.Initialized() || spline.onTransport || spline.isCyclic() || spline.isFalling() ||
+            unit->HasUnitState(UNIT_STATE_NOT_MOVE))
+            return std::nullopt;
+
+        Movement::MoveSpline projected = spline;
+        projected.updateState(std::min(windowMs, spline.timeElapsed()));
+        Movement::Location const point = projected.ComputePosition();
+        return Position(point.x, point.y, point.z);
+    }
+
+    bool CanTauntApproachingProtector(Player* bot, Unit* guard, Unit* victim, int32 windowMs)
+    {
+        if (guard->GetEntry() != NPC_TRIBUNAL_PROTECTOR || !guard->isAttackReady() ||
+            !guard->HasUnitState(UNIT_STATE_CHASE_MOVE) || guard->movespline->Finalized() ||
+            ServerFacade::instance().GetChaseTarget(guard) != victim || !guard->IsInMap(victim) ||
+            !guard->InSamePhase(victim) || guard->HasAura(SPELL_RIGHTEOUS_DEFENSE_EFFECT) ||
+            guard->HasAura(SPELL_HAND_OF_RECKONING))
+            return false;
+
+        auto const guardNext = PositionAfter(guard, windowMs);
+        auto const victimNext = PositionAfter(victim, windowMs);
+        if (!guardNext || !victimNext)
+            return false;
+
+        // shortcut: project the active paths for one decision without predicting replans or movement leeway.
+        float const nextDistance = guardNext->GetExactDist(*victimNext);
+        if (nextDistance >= guard->GetMeleeRange(victim) || nextDistance >= guard->GetExactDist(victim))
+            return false;
+
+        auto const& attackers = victim->getAttackers();
+        return attackers.contains(guard) && bot->IsValidAttackTarget(guard) &&
+               std::count_if(attackers.begin(), attackers.end(),
+                             [bot](Unit const* attacker) { return bot->IsValidAttackTarget(attacker); }) <= 3;
+    }
+
+    class RighteousDefenseProbe : public Spell
+    {
+    public:
+        using Spell::Spell;
+
+        SpellCastResult Check(Unit* victim)
+        {
+            SpellCastTargets targets;
+            targets.SetUnitTarget(victim);
+            InitExplicitTargets(targets);
+            if (m_targets.GetUnitTarget() != victim)
+                return SPELL_FAILED_BAD_TARGETS;
+
+            // Run the real validation without prepare(), which schedules and may execute the cast.
+            LoadScripts();
+            m_powerCost = GetSpellInfo()->CalcPowerCost(GetCaster(), GetSpellSchoolMask(), this);
+            return CheckCast(true);
+        }
+    };
+
+    void TraceRighteousDefensePrehit(Player* bot, Creature* guard, Unit* victim, uint32 traceTime)
+    {
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_RIGHTEOUS_DEFENSE);
+        if (!spellInfo || bot->m_spellModTakingSpell)
+            return;
+
+        auto const& attackers = victim->getAttackers();
+        auto const canTaunt = [bot](Unit const* attacker) { return bot->IsValidAttackTarget(attacker); };
+        RighteousDefenseProbe probe(bot, spellInfo, TRIGGERED_NONE);
+        SpellCastResult const result = probe.Check(victim);
+        LOG_TRACE("playerbots.tribunaltaunt",
+                  "tribunal-rd-prehit app_ms={} instance={} tank={} guard={} victim={} "
+                  "center_dist={:.3f} melee_limit={:.3f} swing_ms={} strict_result={} known={} "
+                  "lost_control={} channeling={} cd_ms={} gcd_ms={} effect_candidate={} effect_pool={}",
+                  traceTime, bot->GetInstanceId(), bot->GetGUID().GetCounter(), guard->GetGUID().GetCounter(),
+                  victim->GetGUID().GetCounter(), guard->GetExactDist(victim),
+                  guard->GetMeleeRange(victim) + guard->GetLeewayBonusRange(victim), guard->getAttackTimer(BASE_ATTACK),
+                  static_cast<uint32>(result), bot->HasSpell(SPELL_RIGHTEOUS_DEFENSE),
+                  bot->HasUnitState(UNIT_STATE_LOST_CONTROL), bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) != nullptr,
+                  bot->GetSpellCooldownDelay(SPELL_RIGHTEOUS_DEFENSE),
+                  bot->GetGlobalCooldownMgr().GetGlobalCooldown(spellInfo),
+                  attackers.contains(guard) && canTaunt(guard),
+                  std::count_if(attackers.begin(), attackers.end(), canTaunt));
+    }
 }
 
-Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI)
+bool ai::paladin::IsTribunalTauntTraceEnabled(Player* bot)
+{
+    return bot->GetMapId() == 599 && bot->IsInCombat() &&
+           sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) && PlayerbotAI::IsTank(bot);
+}
+
+void ai::paladin::TraceTribunalTauntCast(Player* bot, Unit* target, uint32 spellId, bool possible, uint32 traceTime)
+{
+    LOG_TRACE("playerbots.tribunaltaunt",
+              "tribunal-taunt-cast app_ms={} instance={} tank={} spell={} target={} possible={} "
+              "cd_ms={} gcd_ms={} hor_cd_ms={} hor_gcd_ms={}",
+              traceTime, bot->GetInstanceId(), bot->GetGUID().GetCounter(), spellId,
+              target ? target->GetGUID().GetCounter() : 0, possible, bot->GetSpellCooldownDelay(spellId),
+              bot->GetGlobalCooldownMgr().GetGlobalCooldown(sSpellMgr->GetSpellInfo(spellId)),
+              bot->GetSpellCooldownDelay(SPELL_HAND_OF_RECKONING),
+              bot->GetGlobalCooldownMgr().GetGlobalCooldown(sSpellMgr->GetSpellInfo(SPELL_HAND_OF_RECKONING)));
+}
+
+bool CastHandOfReckoningAction::isUseful()
+{
+    Unit* target = GetTarget();
+    return target && target->GetVictim() != bot && CastSpellAction::isUseful();
+}
+
+bool CastHandOfReckoningAction::isPossible()
+{
+    bool const possible = CastSpellAction::isPossible();
+    if (ai::paladin::IsTribunalTauntTraceEnabled(bot))
+        if (Unit* target = GetTarget(); target && target->GetEntry() == NPC_TRIBUNAL_PROTECTOR)
+            ai::paladin::TraceTribunalTauntCast(bot, target, SPELL_HAND_OF_RECKONING, possible, getMSTime());
+
+    return possible;
+}
+
+Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 traceTime)
 {
     Player* bot = botAI->GetBot();
     if (!bot || !bot->IsInCombat())
@@ -609,39 +786,70 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI)
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
 
     std::unordered_map<Unit*, uint32> pressure;
+    int32 earlyWindowMs = 0;
 
-    GuidVector attackers = AI_VALUE(GuidVector, "attackers");
-    for (ObjectGuid const& guid : attackers)
+    auto const reject = [&](Unit* attacker, Unit* victim) -> char const*
     {
-        Unit* attacker = botAI->GetUnit(guid);
         if (!attacker || !attacker->IsAlive())
-            continue;
+            return "unavailable";
 
         // 当前目标掉仇恨由 "lose aggro" → 制裁之手 那条路管，这里不重复占冷却
         if (attacker == currentTarget)
-            continue;
+            return "current_target";
 
-        Unit* victim = attacker->GetVictim();
         if (!victim || victim == bot || !victim->IsAlive())
-            continue;
+            return "no_living_teammate";
 
         Player* member = victim->ToPlayer();
         if (!member || !group->IsMember(member->GetGUID()))
-            continue;
+            return "outside_group";
 
         // 另一个坦克挨打是分工，不是需要救的队友：天启四骑士副坦每 8 秒嘲讽里文戴尔，主坦防骑约 1 秒后
         // 就对副坦放正义防御把他拽回来（run 1730 连续 5 次），全团因此一起吃两个前排的印记。
         if (PlayerbotAI::IsTank(member))
-            continue;
+            return "other_tank";
 
-        // 只认贴身打人的近战怪，远程施法者接不走
-        if (!attacker->IsWithinMeleeRange(victim))
-            continue;
+        if (!attacker->IsWithinMeleeRange(victim) &&
+            (!earlyWindowMs || !CanTauntApproachingProtector(bot, attacker, victim, earlyWindowMs)))
+            return "outside_melee";
 
-        if (!bot->IsWithinDistInMap(member, RIGHTEOUS_DEFENSE_RANGE) || !bot->IsWithinLOSInMap(member))
-            continue;
+        if (!bot->IsWithinDistInMap(member, RIGHTEOUS_DEFENSE_RANGE))
+            return "teammate_range";
+        if (!bot->IsWithinLOSInMap(member))
+            return "teammate_los";
 
-        ++pressure[member];
+        return nullptr;
+    };
+
+    GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
+    GuidVector candidates = attackers;
+    // A new Tribunal protector wave picks a teammate before it reaches the tank's attackers list: three of them took
+    // the shaman's 16k in two swings while listed as not attacking, Righteous Defense ready (run 2514).
+    if (bot->GetMapId() == 599 && PlayerbotAI::IsTank(bot))
+    {
+        std::list<Creature*> guards;
+        bot->GetCreatureListWithEntryInGrid(guards, NPC_TRIBUNAL_PROTECTOR, RIGHTEOUS_DEFENSE_RANGE + 10.0f);
+        for (Creature* guard : guards)
+            if (guard->IsAlive() && guard->IsInCombat() &&
+                std::find(candidates.begin(), candidates.end(), guard->GetGUID()) == candidates.end())
+                candidates.push_back(guard->GetGUID());
+    }
+    auto const countPressure = [&]
+    {
+        for (ObjectGuid const& guid : candidates)
+        {
+            Unit* attacker = botAI->GetUnit(guid);
+            Unit* victim = attacker ? attacker->GetVictim() : nullptr;
+            if (!reject(attacker, victim))
+                ++pressure[victim];
+        }
+    };
+    countPressure();
+    if (pressure.empty() && !candidates.empty() && bot->GetMapId() == 599 && PlayerbotAI::IsTank(bot))
+    {
+        earlyWindowMs = static_cast<int32>(std::min(botAI->GetReactDelay(), TRIBUNAL_PICKUP_LOOKAHEAD_MS));
+        if (earlyWindowMs)
+            countPressure();
     }
 
     Unit* best = nullptr;
@@ -654,6 +862,36 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI)
         {
             best = member;
             bestCount = count;
+        }
+    }
+
+    if (traceTime)
+    {
+        std::list<Creature*> guards;
+        bot->GetCreatureListWithEntryInGrid(guards, NPC_TRIBUNAL_PROTECTOR, sPlayerbotAIConfig.SightDistance);
+        for (Creature* guard : guards)
+        {
+            Unit* victim = guard->GetVictim();
+            if (!guard->IsAlive() || !victim || !group->IsMember(victim->GetGUID()))
+                continue;
+
+            bool const listed = std::find(attackers.begin(), attackers.end(), guard->GetGUID()) != attackers.end();
+            char const* reason = reject(guard, victim);
+            bool const early = !reason && !guard->IsWithinMeleeRange(victim);
+            auto const votes = pressure.find(victim);
+            LOG_TRACE("playerbots.tribunaltaunt",
+                      "tribunal-taunt-candidate app_ms={} instance={} tank={} guard={} victim={} current={} "
+                      "listed={} gate={} pressure={} hp_pct={:.1f} chosen={} chosen_pressure={} chosen_hp_pct={:.1f} "
+                      "guard_dist={:.2f} guard_los={} victim_dist={:.2f} victim_los={} rd_aura={} hor_aura={} early={}",
+                      traceTime, bot->GetInstanceId(), bot->GetGUID().GetCounter(), guard->GetGUID().GetCounter(),
+                      victim->GetGUID().GetCounter(), currentTarget ? currentTarget->GetGUID().GetCounter() : 0, listed,
+                      reason ? reason : "eligible", votes == pressure.end() ? 0 : votes->second, victim->GetHealthPct(),
+                      best ? best->GetGUID().GetCounter() : 0, bestCount, best ? best->GetHealthPct() : 0.0f,
+                      bot->GetDistance(guard), bot->IsWithinLOSInMap(guard), bot->GetDistance(victim),
+                      bot->IsWithinLOSInMap(victim), guard->HasAura(SPELL_RIGHTEOUS_DEFENSE_EFFECT, bot->GetGUID()),
+                      guard->HasAura(SPELL_HAND_OF_RECKONING, bot->GetGUID()), early);
+            if (early || (reason && std::string_view(reason) == "outside_melee"))
+                TraceRighteousDefensePrehit(bot, guard, victim, traceTime);
         }
     }
 

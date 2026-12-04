@@ -15,8 +15,20 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Krystallus
     // TODO: I think bots need to dismiss pets on this, or they nuke players they are standing close to
     triggers.push_back(new TriggerNode("ground slam"));
+    // Ground Slam knocked the priest below the ledge, out of sight of the tank; spread never climbed back and the
+    // tank died unhealed while the priest stood at full mana (run 2523). Walk back into sight between slams.
+    triggers.push_back(new TriggerNode("krystallus healer reach tank",
+        { NextAction("krystallus healer reach tank", ACTION_RAID + 4) }));
 
     // Tribunal of Ages
+    triggers.push_back(new TriggerNode("tribunal pickup protector", {NextAction("tribunal pickup protector", 54.0f)}));
+
+    triggers.push_back(new TriggerNode("tribunal healer avoid smash", {NextAction("flee", ACTION_MOVE + 9)}));
+
+    // Keep the heal approach available when dropping a DPS target leaves the healer in the non-combat engine.
+    triggers.push_back(
+        new TriggerNode("tribunal healer reach tank", {NextAction("reach party member to heal", ACTION_RAID + 4)}));
+
     // Ranged DPS whose attacker list was emptied by LOS filtering walks back toward
     // the main tank; it does not pick a target or change threat.
     triggers.push_back(new TriggerNode("tribunal ranged los regain",

@@ -5,22 +5,33 @@
  */
 
 #include "GenericSpellActions.h"
+
+#include <cmath>
+#include <ctime>
+#include <list>
+#include <unordered_set>
+#include <vector>
+
+#include "AreaDefines.h"
 #include "Chat.h"
+#include "Creature.h"
 #include "DungeonRunStrategy.h"
 #include "Event.h"
 #include "GenericBuffUtils.h"
 #include "Group.h"
+#include "HealthTriggers.h"
 #include "ItemTemplate.h"
+#include "Log.h"
+#include "MoveSpline.h"
 #include "ObjectDefines.h"
 #include "Opcodes.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include "SpellMgr.h"
+#include "Timer.h"
 #include "WorldPacket.h"
-#include <ctime>
-#include <unordered_set>
-#include "HealthTriggers.h"
 
 using ai::buff::BuffBelowRefreshTarget;
 using ai::buff::MakeAuraQualifierForBuff;
@@ -28,6 +39,63 @@ using ai::spell::HasSpellOrCategoryCooldown;
 
 namespace
 {
+void TraceTribunalConsecration(PlayerbotAI* botAI, Unit const* target, char const* phase, char const* reason,
+                               bool result)
+{
+    Player* bot = botAI->GetBot();
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsInCombat() ||
+        !sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) || !PlayerbotAI::IsTank(bot))
+        return;
+
+    constexpr float CONSECRATION_RADIUS = 8.0f;
+    constexpr float OBSERVATION_RANGE = 20.0f;
+    constexpr uint32 NPC_DARK_RUNE_PROTECTOR = 27983;
+    constexpr uint32 NPC_DARK_RUNE_STORMCALLER = 27984;
+    constexpr uint32 NPC_DARK_RUNE_CUSTODIAN = 27985;
+    uint32 const traceTime = getMSTime();
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "consecration")->Get();
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    auto const end = bot->movespline->Initialized()
+                         ? bot->movespline->FinalDestination()
+                         : G3D::Vector3(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+    LOG_TRACE("playerbots.tribunaltaunt",
+              "tribunal-consecration app_ms={} instance={} tank={} phase={} reason={} result={} spell={} "
+              "target={} target_entry={} target_in_world={} target_same_map={} target_dist3d={:.3f} "
+              "target_melee={} melee_limit={:.3f} cd_ms={} cd_active={} gcd_ms={} mana={} base_cost={} cost_pct={} "
+              "pos={:.3f},{:.3f},{:.3f} moving={} spline={} spline_active={} end={:.3f},{:.3f},{:.3f}",
+              traceTime, bot->GetInstanceId(), bot->GetGUID().ToString(), phase, reason, result, spellId,
+              target ? target->GetGUID().ToString() : "none", target ? target->GetEntry() : 0,
+              target && target->IsInWorld(), target && bot->IsInMap(target), target ? bot->GetExactDist(target) : -1.0f,
+              target && bot->IsWithinMeleeRange(target),
+              target ? bot->GetMeleeRange(target) + bot->GetLeewayBonusRange(target) : 0.0f,
+              bot->GetSpellCooldownDelay(spellId), spellInfo && HasSpellOrCategoryCooldown(bot, spellId),
+              spellInfo ? bot->GetGlobalCooldownMgr().GetGlobalCooldown(spellInfo) : 0, bot->GetPower(POWER_MANA),
+              spellInfo ? spellInfo->ManaCost : 0, spellInfo ? spellInfo->ManaCostPercentage : 0, bot->GetPositionX(),
+              bot->GetPositionY(), bot->GetPositionZ(), bot->isMoving(), bot->movespline->GetId(),
+              !bot->movespline->Finalized(), end.x, end.y, end.z);
+
+    // Observe all three Tribunal add types, including enemies absent from the cached attackers value.
+    std::list<Creature*> enemies;
+    bot->GetCreatureListWithEntryInGrid(
+        enemies, std::vector<uint32>{NPC_DARK_RUNE_PROTECTOR, NPC_DARK_RUNE_STORMCALLER, NPC_DARK_RUNE_CUSTODIAN},
+        OBSERVATION_RANGE);
+    for (Creature const* enemy : enemies)
+    {
+        if (!enemy->IsAlive() || !bot->IsInMap(enemy))
+            continue;
+        Unit const* victim = enemy->GetVictim();
+        LOG_TRACE("playerbots.tribunaltaunt",
+                  "tribunal-consecration-enemy app_ms={} instance={} tank={} phase={} enemy={} entry={} "
+                  "victim={} valid_attack={} center_within8={} dist3d={:.3f} tank_melee={} tank_in_front={} "
+                  "pos={:.3f},{:.3f},{:.3f} facing={:.5f}",
+                  traceTime, bot->GetInstanceId(), bot->GetGUID().ToString(), phase, enemy->GetGUID().ToString(),
+                  enemy->GetEntry(), victim ? victim->GetGUID().ToString() : "none", bot->IsValidAttackTarget(enemy),
+                  bot->GetExactDist(enemy) <= CONSECRATION_RADIUS, bot->GetExactDist(enemy),
+                  bot->IsWithinMeleeRange(enemy), enemy->HasInArc(float(M_PI), bot), enemy->GetPositionX(),
+                  enemy->GetPositionY(), enemy->GetPositionZ(), enemy->GetOrientation());
+    }
+}
+
     std::unordered_set<uint32> const& GetMixedTriggerTrinketSpellIds()
     {
         static std::unordered_set<uint32> const mixedTriggerSpellIds = []()
@@ -203,8 +271,22 @@ bool CastSpellAction::CanStartAttack(Unit* target)
 
 bool CastSpellAction::isUseful()
 {
+    auto const traceDecision = [this](bool useful, Unit const* target, char const* reason)
+    {
+        if (spell == "consecration")
+            TraceTribunalConsecration(botAI, target, "useful", reason, useful);
+        if (spell == "totemic recall" && bot->GetMapId() == MAP_HALLS_OF_STONE &&
+            sLog->ShouldLog("playerbots.krystallus", LOG_LEVEL_TRACE))
+            LOG_TRACE("playerbots.krystallus",
+                      "krystallus-recall-action app_ms={} instance={} shaman={} combat={} useful={} reason={} "
+                      "target_value=\"{}\" target_guid={} target_entry={}",
+                      getMSTime(), bot->GetInstanceId(), bot->GetGUID().GetCounter(), bot->IsInCombat(), useful, reason,
+                      GetTargetName(), target ? target->GetGUID().GetCounter() : 0, target ? target->GetEntry() : 0);
+        return useful;
+    };
+
     if (botAI->IsInVehicle() && !botAI->IsInVehicle(false, false, true))
-        return false;
+        return traceDecision(false, nullptr, "vehicle");
 
     if (spell == "mount" && !bot->IsMounted() && !bot->IsInCombat())
         return true;
@@ -216,18 +298,23 @@ bool CastSpellAction::isUseful()
     }
 
     Unit* spellTarget = GetTarget();
-    if (!spellTarget || !spellTarget->IsInWorld() || spellTarget->GetMapId() != bot->GetMapId())
-        return false;
+    if (!spellTarget)
+        return traceDecision(false, nullptr, "no_target");
+    if (!spellTarget->IsInWorld())
+        return traceDecision(false, spellTarget, "target_not_in_world");
+    if (spellTarget->GetMapId() != bot->GetMapId())
+        return traceDecision(false, spellTarget, "target_other_map");
 
     if (!CanStartAttack(spellTarget))
-        return false;
+        return traceDecision(false, spellTarget, "assist_gate");
 
     // float combatReach = bot->GetCombatReach() + target->GetCombatReach();
     // if (!PlayerbotAI::IsRanged(bot))
     //     combatReach += 4.0f / 3.0f;
 
-    return AI_VALUE2(bool, "spell cast useful", spell);
-           // && ServerFacade::instance().GetDistance2d(bot, target) <= (range + combatReach);
+    bool const useful = AI_VALUE2(bool, "spell cast useful", spell);
+    return traceDecision(useful, spellTarget, useful ? "passed" : "spell_cast_useful");
+    // && ServerFacade::instance().GetDistance2d(bot, target) <= (range + combatReach);
 }
 
 // A body out of sight is still to be raised: the cast check fails on sight, and an impossible action never pushes its
@@ -245,6 +332,8 @@ bool CastSpellAction::isPossible()
 {
     if (botAI->IsInVehicle() && !botAI->IsInVehicle(false, false, true))
     {
+        if (spell == "consecration")
+            TraceTribunalConsecration(botAI, GetTarget(), "possible", "vehicle", false);
         if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
             LOG_DEBUG("playerbots", "Can cast spell failed. Vehicle. - bot name: {}", bot->GetName());
 
@@ -264,7 +353,10 @@ bool CastSpellAction::isPossible()
     }
 
     // Spell* currentSpell = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL); //not used, line marked for removal.
-    return botAI->CanCastSpell(spell, GetTarget());
+    bool const possible = botAI->CanCastSpell(spell, GetTarget());
+    if (spell == "consecration")
+        TraceTribunalConsecration(botAI, GetTarget(), "possible", possible ? "passed" : "cast_check", possible);
+    return possible;
 }
 
 CastMeleeSpellAction::CastMeleeSpellAction(
@@ -277,7 +369,11 @@ bool CastMeleeSpellAction::isUseful()
 {
     Unit* target = GetTarget();
     if (!target || !bot->IsWithinMeleeRange(target))
+    {
+        if (spell == "consecration")
+            TraceTribunalConsecration(botAI, target, "useful", target ? "target_outside_melee" : "no_target", false);
         return false;
+    }
 
     return CastSpellAction::isUseful();
 }

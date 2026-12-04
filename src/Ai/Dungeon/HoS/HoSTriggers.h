@@ -12,6 +12,9 @@
 #include "PlayerbotAIConfig.h"
 #include "Trigger.h"
 
+class Creature;
+class Player;
+
 enum HallsOfStoneIDs
 {
     // Krystallus
@@ -32,12 +35,46 @@ enum HallsOfStoneIDs
 Unit* FindTribunalLosReacquireTarget(PlayerbotAI* botAI);
 Unit* FindTribunalRangedLosRegainTarget(PlayerbotAI* botAI);
 
+namespace HoSTribunal
+{
+constexpr uint32 NPC_CUSTODIAN = 27985;
+constexpr float SMASH_EXPOSURE_DISTANCE = 12.0f;
+constexpr float SMASH_CLEARANCE = 14.0f;
+constexpr float LOCAL_SCAN_RANGE = 45.0f;
+
+bool IsHealerActive(PlayerbotAI* botAI);
+bool IsSmashSource(Player const* bot, Creature const* source);
+bool CalculateHealerSmashExposure(PlayerbotAI* botAI);
+Unit* FindPickupProtectorTarget(PlayerbotAI* botAI);
+}  // namespace HoSTribunal
+
+class TribunalPickupProtectorTrigger : public Trigger
+{
+public:
+    TribunalPickupProtectorTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal pickup protector") {}
+    bool IsActive() override;
+};
+
+class TribunalHealerAvoidSmashTrigger : public Trigger
+{
+public:
+    TribunalHealerAvoidSmashTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal healer avoid smash") {}
+    bool IsActive() override;
+};
+
 class KrystallusGroundSlamTrigger : public Trigger
 {
 public:
     KrystallusGroundSlamTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krystallus ground slam") {}
     bool IsActive() override;
     std::vector<NextAction> getHandlers() override;
+};
+
+class KrystallusHealerReachTankTrigger : public Trigger
+{
+public:
+    KrystallusHealerReachTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krystallus healer reach tank") {}
+    bool IsActive() override;
 };
 
 class SjonnirLightningRingTrigger : public Trigger
@@ -79,6 +116,13 @@ class TribunalSearingGazeTrigger : public Trigger
 {
 public:
     TribunalSearingGazeTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal searing gaze") {}
+    bool IsActive() override;
+};
+
+class TribunalHealerReachTankTrigger : public Trigger
+{
+public:
+    TribunalHealerReachTankTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal healer reach tank", 1) {}
     bool IsActive() override;
 };
 
