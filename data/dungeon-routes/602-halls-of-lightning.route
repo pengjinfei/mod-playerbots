@@ -68,9 +68,9 @@ node 602 1349.2 -210.0 48.8
 node 619 1349.8 -194.0 52.7
 pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,126964 hold=1349.2,-210.0,48.0 pull=35 from=1349.2,-210.0,48.0 # 1xBlistering Steamrager, 2xUnbound Firestorm
 node 635 1350.3 -178.0 52.7
-pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 # 2xBlistering Steamrager
+pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1349.2,-210.0,48.0 pull=35 from=1349.8,-194.0,52.7 # 2xBlistering Steamrager; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
 node 655 1350.6 -158.1 52.7
-pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 # 2xBlistering Steamrager, 1xUnbound Firestorm
+pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1349.2,-210.0,48.0 pull=30 from=1350.6,-158.1,52.7 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
 node 671 1345.7 -142.8 52.9
 node 688 1340.7 -127.6 57.5
 pack 700 1299.6 -140.5 53.0 radius=6.7 side=0 elite=3 spawns=126947,126948,126959 hold=1350.6,-158.1,52.7 pull=42 from=1340.7,-127.6,57.5 # 2xBlistering Steamrager, 1xUnbound Firestorm
@@ -129,7 +129,7 @@ node 1205 1062.2 -147.7 61.6
 pack 1213 1102.6 -140.3 61.3 radius=9.8 side=1 elite=3 spawns=126912,126930,126931 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xStormforged Tactician
 pack 1221 1049.8 -134.0 61.3 radius=0.0 side=0 elite=1 spawns=126932 # 1xStormforged Sentinel
 node 1221 1062.3 -131.7 61.9
-pack 1230 1048.2 -103.6 60.3 radius=4.5 side=0 elite=2 spawns=126935,126936 pull=14 from=1062.3,-131.7,61.9 # 2xTitanium Vanguard
+pack 1230 1048.2 -103.6 60.3 radius=4.5 side=0 elite=2 spawns=126935,126936 hold=1062.2,-147.7,61.6 pull=14 from=1062.3,-131.7,61.9 # 2xTitanium Vanguard patrol; it aggroes whoever stands at the pull spot and both open with Poison Tipped Spear (2x~5k each), killing a non-tank in 1 s, so only the tank waits there (hol655-1120 realm2, hol579-1120 realm2)
 pack 1237 1033.0 -115.8 61.3 radius=8.8 side=0 elite=3 spawns=126902,126920,126934 clear=126935:20 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xTitanium Vanguard
 pack 1237 1113.8 -116.2 61.3 radius=6.2 side=1 elite=3 spawns=126909,126910,126943 # 2xStormforged Runeshaper, 1xTitanium Vanguard
 node 1237 1062.3 -115.7 61.7
