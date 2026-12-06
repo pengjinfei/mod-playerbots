@@ -13,24 +13,24 @@
 class WotlkDungeonGDTriggerContext : public NamedObjectContext<Trigger>
 {
 public:
-        WotlkDungeonGDTriggerContext()
-        {
-            creators["poison nova"] = &WotlkDungeonGDTriggerContext::poison_nova;
-            creators["snake wrap"] = &WotlkDungeonGDTriggerContext::snake_wrap;
-            creators["slad'ran stack on tank"] = &WotlkDungeonGDTriggerContext::sladran_stack_on_tank;
-            creators["slad'ran tank hold"] = &WotlkDungeonGDTriggerContext::sladran_tank_hold;
-            creators["whirling slash"] = &WotlkDungeonGDTriggerContext::whirling_slash;
-            creators["slad'ran focus boss"] = &WotlkDungeonGDTriggerContext::sladran_focus_boss;
-            creators["moorabi lancer retaliation"] = &WotlkDungeonGDTriggerContext::moorabi_lancer_retaliation;
-        }
+    WotlkDungeonGDTriggerContext()
+    {
+        creators["poison nova"] = &WotlkDungeonGDTriggerContext::poison_nova;
+        creators["snake wrap"] = &WotlkDungeonGDTriggerContext::snake_wrap;
+        creators["slad'ran stack on tank"] = &WotlkDungeonGDTriggerContext::sladran_stack_on_tank;
+        creators["slad'ran tank hold"] = &WotlkDungeonGDTriggerContext::sladran_tank_hold;
+        creators["whirling slash"] = &WotlkDungeonGDTriggerContext::whirling_slash;
+        creators["slad'ran focus boss"] = &WotlkDungeonGDTriggerContext::sladran_focus_boss;
+        creators["moorabi lancer retaliation"] = &WotlkDungeonGDTriggerContext::moorabi_lancer_retaliation;
+    }
 private:
-        static Trigger* poison_nova(PlayerbotAI* botAI) { return new SladranPoisonNovaTrigger(botAI); }
-        static Trigger* snake_wrap(PlayerbotAI* botAI) { return new SladranSnakeWrapTrigger(botAI); }
-        static Trigger* sladran_stack_on_tank(PlayerbotAI* botAI) { return new SladranStackOnTankTrigger(botAI); }
-        static Trigger* sladran_tank_hold(PlayerbotAI* botAI) { return new SladranTankHoldTrigger(botAI); }
-        static Trigger* whirling_slash(PlayerbotAI* botAI) { return new GaldarahWhirlingSlashTrigger(botAI); }
-        static Trigger* sladran_focus_boss(PlayerbotAI* botAI) { return new SladranFocusBossTrigger(botAI); }
-        static Trigger* moorabi_lancer_retaliation(PlayerbotAI* botAI) { return new MoorabiLancerRetaliationTrigger(botAI); }
+    static Trigger* poison_nova(PlayerbotAI* botAI) { return new SladranPoisonNovaTrigger(botAI); }
+    static Trigger* snake_wrap(PlayerbotAI* botAI) { return new SladranSnakeWrapTrigger(botAI); }
+    static Trigger* sladran_stack_on_tank(PlayerbotAI* botAI) { return new SladranStackOnTankTrigger(botAI); }
+    static Trigger* sladran_tank_hold(PlayerbotAI* botAI) { return new SladranTankHoldTrigger(botAI); }
+    static Trigger* whirling_slash(PlayerbotAI* botAI) { return new GaldarahWhirlingSlashTrigger(botAI); }
+    static Trigger* sladran_focus_boss(PlayerbotAI* botAI) { return new SladranFocusBossTrigger(botAI); }
+    static Trigger* moorabi_lancer_retaliation(PlayerbotAI* botAI) { return new MoorabiLancerRetaliationTrigger(botAI); }
 };
 
 #endif

@@ -39,20 +39,20 @@ bool AttackCorruptedSoulFragmentAction::Execute(Event /*event*/)
 
         if (unit->GetEntry() == NPC_CORRUPTED_SOUL_FRAGMENT)
         {
-                // Mark corrupted soul fragment with skull if in group and not already marked
-                if (Group* group = bot->GetGroup())
+            // Mark corrupted soul fragment with skull if in group and not already marked
+            if (Group* group = bot->GetGroup())
+            {
+                ObjectGuid currentSkullGuid = group->GetTargetIcon(7);
+                if (currentSkullGuid.IsEmpty() || currentSkullGuid != unit->GetGUID())
                 {
-                    ObjectGuid currentSkullGuid = group->GetTargetIcon(7);
-                    if (currentSkullGuid.IsEmpty() || currentSkullGuid != unit->GetGUID())
-                    {
-                        group->SetTargetIcon(7, bot->GetGUID(), unit->GetGUID());  // 7 = skull
-                    }
+                    group->SetTargetIcon(7, bot->GetGUID(), unit->GetGUID());  // 7 = skull
                 }
-                // The skull alone did not move everyone: in run1125 a fragment walked into Bronjahm with 40k damage
-                // on it. Damage dealers attack it directly; the tank keeps Bronjahm.
-                if (botAI->IsDps(bot) && AI_VALUE(Unit*, "current target") != unit)
-                    return Attack(unit);
-                break;
+            }
+            // The skull alone did not move everyone: in run1125 a fragment walked into Bronjahm with 40k damage
+            // on it. Damage dealers attack it directly; the tank keeps Bronjahm.
+            if (botAI->IsDps(bot) && AI_VALUE(Unit*, "current target") != unit)
+                return Attack(unit);
+            break;
         }
 
     }

@@ -207,7 +207,7 @@ bool AnubarakDodgePoundAction::isUseful()
     if (botAI->IsTank(bot))
         return false;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss)
         return false;
 
@@ -252,270 +252,270 @@ bool AnubarakDodgePoundAction::Execute(Event /*event*/)
         // 不再把 x 夹到 kArenaSafeMinX：run 488/3 boss 被拉到 x=533.7，盗贼在准备点 (527,248) 本来就在背后，背后点 (528.7,250) 被夹成 (533,250)
         // ——正好是 boss 脚下，盗贼跑上去吃了 33.8k。护栏同样用"不比现在更靠西"；不合法就退到径向分支。
         behindOk = x >= kArenaGuardX || x >= bot->GetPositionX();
-    }
-    if (!behindOk &&
-        !AnubarakKeepRangeAction::PickPointAwayFromBoss(boss, bot, kPoundConeRadius + 3.0f, x, y, z, /*keepDistance*/ true))
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", boss->GetPositionX(), boss->GetPositionY(), 0.f);
-        return false;
-    }
+}
+if (!behindOk &&
+    !AnubarakKeepRangeAction::PickPointAwayFromBoss(boss, bot, kPoundConeRadius + 3.0f, x, y, z, /*keepDistance*/ true))
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", boss->GetPositionX(), boss->GetPositionY(), 0.f);
+    return false;
+}
 
-    if (!botAI->CanMove())
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", x, y, 0.f);
-        return false;
-    }
-    if (!behindOk || ResolveGround(bot, x, y, z))
-    {
-        // 径向分支的点已在 PickPointAwayFromBoss 里校验过地面；背后分支在这里校验
-    }
-    else
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-        return false;
-    }
-    float const delay = MoveStraightNoPath(bot, x, y, z);
-    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-    LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-    return true;
+if (!botAI->CanMove())
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", x, y, 0.f);
+    return false;
+}
+if (!behindOk || ResolveGround(bot, x, y, z))
+{
+    // 径向分支的点已在 PickPointAwayFromBoss 里校验过地面；背后分支在这里校验
+}
+else
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
+    return false;
+}
+float const delay = MoveStraightNoPath(bot, x, y, z);
+RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
+LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
+return true;
 }
 
 bool AnubarakMeleeBehindAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
-    if (!boss)
-        return false;
+Unit* boss = FindThreatTarget(bot, "anub'arak");
+if (!boss)
+    return false;
 
-    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-        return false;  // 已经在绕过去了
+if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+    return false;  // 已经在绕过去了
 
-    if (!botAI->CanMove())
-        return false;
+if (!botAI->CanMove())
+    return false;
 
-    float const back = Position::NormalizeOrientation(boss->GetOrientation()) + float(M_PI);
-    float x = boss->GetPositionX() + std::cos(back) * kPoundMeleeBehindDistance;
-    float y = boss->GetPositionY() + std::sin(back) * kPoundMeleeBehindDistance;
-    float z = boss->GetPositionZ();
+float const back = Position::NormalizeOrientation(boss->GetOrientation()) + float(M_PI);
+float x = boss->GetPositionX() + std::cos(back) * kPoundMeleeBehindDistance;
+float y = boss->GetPositionY() + std::sin(back) * kPoundMeleeBehindDistance;
+float z = boss->GetPositionZ();
 
-    // 与躲踏同一条西沿护栏：不比现在更靠西（run 488/3 的教训，见 AnubarakDodgePoundAction）
-    if (!(x >= kArenaGuardX || x >= bot->GetPositionX()))
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "west_reject", x, y, z);
-        return false;
-    }
+// 与躲踏同一条西沿护栏：不比现在更靠西（run 488/3 的教训，见 AnubarakDodgePoundAction）
+if (!(x >= kArenaGuardX || x >= bot->GetPositionX()))
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "west_reject", x, y, z);
+    return false;
+}
 
-    if (!ResolveGround(bot, x, y, z))
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-        return false;
-    }
+if (!ResolveGround(bot, x, y, z))
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
+    return false;
+}
 
-    float const delay = MoveStraightNoPath(bot, x, y, z);
-    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-    LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-    return true;
+float const delay = MoveStraightNoPath(bot, x, y, z);
+RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
+LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
+return true;
 }
 
 bool AnubarakRimGuardAction::Execute(Event /*event*/)
 {
-    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-        return false;  // 已经在往回走
-    if (!botAI->CanMove())
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", 0.f, 0.f, 0.f);
-        return false;
-    }
-    // 沿"中心->自己"的半径拉回到 kArenaGuardRadius；那个点不合法就退而求其次只把 x 拉回西沿护栏线。
-    float dx = bot->GetPositionX() - kArenaCenterX;
-    float dy = bot->GetPositionY() - kArenaCenterY;
-    float const len = std::sqrt(dx * dx + dy * dy);
-    float x, y, z;
-    bool ok = false;
-    if (len > 0.5f)
-    {
-        x = kArenaCenterX + dx / len * kArenaGuardRadius;
-        y = kArenaCenterY + dy / len * kArenaGuardRadius;
-        ok = x >= kArenaGuardX && ResolveGround(bot, x, y, z);
-    }
-    if (!ok)
-    {
-        x = std::max(kArenaGuardX, bot->GetPositionX());
-        y = bot->GetPositionY();
-        ok = ResolveGround(bot, x, y, z);
-    }
-    if (!ok)
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-        return false;
-    }
-    float const delay = MoveStraightNoPath(bot, x, y, z);
-    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-    LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-    return true;
+if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+    return false;  // 已经在往回走
+if (!botAI->CanMove())
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", 0.f, 0.f, 0.f);
+    return false;
+}
+// 沿"中心->自己"的半径拉回到 kArenaGuardRadius；那个点不合法就退而求其次只把 x 拉回西沿护栏线。
+float dx = bot->GetPositionX() - kArenaCenterX;
+float dy = bot->GetPositionY() - kArenaCenterY;
+float const len = std::sqrt(dx * dx + dy * dy);
+float x, y, z;
+bool ok = false;
+if (len > 0.5f)
+{
+    x = kArenaCenterX + dx / len * kArenaGuardRadius;
+    y = kArenaCenterY + dy / len * kArenaGuardRadius;
+    ok = x >= kArenaGuardX && ResolveGround(bot, x, y, z);
+}
+if (!ok)
+{
+    x = std::max(kArenaGuardX, bot->GetPositionX());
+    y = bot->GetPositionY();
+    ok = ResolveGround(bot, x, y, z);
+}
+if (!ok)
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
+    return false;
+}
+float const delay = MoveStraightNoPath(bot, x, y, z);
+RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
+LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
+return true;
 }
 
 bool AnubarakKeepRangeAction::PickPointAwayFromBoss(Unit* boss, Player* bot, float radius, float& x, float& y, float& z,
-                                                     bool keepDistance)
+                                                 bool keepDistance)
 {
-    // keepDistance：走过去的直线不得比现在更靠近 boss（躲踏用；保距时 boss 没在读条，路过近处无妨）
-    float const nowDist = bot->GetExactDist2d(boss->GetPosition());
-    float const bx = boss->GetPositionX();
-    float const by = boss->GetPositionY();
-    float base = std::atan2(bot->GetPositionY() - by, bot->GetPositionX() - bx);
-    if (bot->GetExactDist2d(boss->GetPosition()) < 0.5f)  // 贴脸时沿 boss 背后方向退
-        base = boss->GetOrientation() + float(M_PI);
+// keepDistance：走过去的直线不得比现在更靠近 boss（躲踏用；保距时 boss 没在读条，路过近处无妨）
+float const nowDist = bot->GetExactDist2d(boss->GetPosition());
+float const bx = boss->GetPositionX();
+float const by = boss->GetPositionY();
+float base = std::atan2(bot->GetPositionY() - by, bot->GetPositionX() - bx);
+if (bot->GetExactDist2d(boss->GetPosition()) < 0.5f)  // 贴脸时沿 boss 背后方向退
+    base = boss->GetOrientation() + float(M_PI);
 
-    static constexpr int kSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6};
-    for (int k : kSteps)
-    {
-        float const ang = base + float(k) * 15.0f * float(M_PI) / 180.0f;
-        x = bx + std::cos(ang) * radius;
-        y = by + std::sin(ang) * radius;
-        if (x < kArenaGuardX && x < bot->GetPositionX())
-            continue;  // 同上：不比现在更靠西即可，否则 boss 被拉到西沿时保距/躲踏全是 no_candidate（run 483 47 次）
-        float const cx = x - kArenaCenterX;
-        float const cy = y - kArenaCenterY;
-        if (cx * cx + cy * cy > kArenaSafeRadius * kArenaSafeRadius)
-            continue;
-        if (keepDistance && PathMinDistToBoss(bot, boss, x, y) < std::min(nowDist, kPoundConeRadius + 1.0f) - 0.5f)
-            continue;
-        if (ResolveGround(bot, x, y, z))
-            return true;
-    }
-    return false;
+static constexpr int kSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6};
+for (int k : kSteps)
+{
+    float const ang = base + float(k) * 15.0f * float(M_PI) / 180.0f;
+    x = bx + std::cos(ang) * radius;
+    y = by + std::sin(ang) * radius;
+    if (x < kArenaGuardX && x < bot->GetPositionX())
+        continue;  // 同上：不比现在更靠西即可，否则 boss 被拉到西沿时保距/躲踏全是 no_candidate（run 483 47 次）
+    float const cx = x - kArenaCenterX;
+    float const cy = y - kArenaCenterY;
+    if (cx * cx + cy * cy > kArenaSafeRadius * kArenaSafeRadius)
+        continue;
+    if (keepDistance && PathMinDistToBoss(bot, boss, x, y) < std::min(nowDist, kPoundConeRadius + 1.0f) - 0.5f)
+        continue;
+    if (ResolveGround(bot, x, y, z))
+        return true;
+}
+return false;
 }
 
 bool HadronoxTankLeaveAcidAction::Execute(Event /*event*/)
 {
-    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-        return false;
-    if (!botAI->CanMove())
-        return false;
+if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+    return false;
+if (!botAI->CanMove())
+    return false;
 
-    // 酸液云为 5 码 dynobj；候选点距每片云中心 >= 7.5 码（半径 + 2.5 码余量），且同层有地面。
-    constexpr float kCloudClearance = 7.5f;
-    std::vector<Position> clouds = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 59419);
-    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 53400);
-    clouds.insert(clouds.end(), normal.begin(), normal.end());
+// 酸液云为 5 码 dynobj；候选点距每片云中心 >= 7.5 码（半径 + 2.5 码余量），且同层有地面。
+constexpr float kCloudClearance = 7.5f;
+std::vector<Position> clouds = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 59419);
+std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 53400);
+clouds.insert(clouds.end(), normal.begin(), normal.end());
 
-    constexpr uint32 kHadronox = 28921;
-    Creature* boss = bot->FindNearestCreature(kHadronox, 40.0f);
-    if (!boss)
-        return false;
-    float bestX = 0.f, bestY = 0.f, bestZ = 0.f;
-    bool found = false;
-    bool usedStraight = false;
-    uint32 noGround = 0;
-    uint32 inCloud = 0;
-    for (float step : { 8.0f, 12.0f, 16.0f, 20.0f })
+constexpr uint32 kHadronox = 28921;
+Creature* boss = bot->FindNearestCreature(kHadronox, 40.0f);
+if (!boss)
+    return false;
+float bestX = 0.f, bestY = 0.f, bestZ = 0.f;
+bool found = false;
+bool usedStraight = false;
+uint32 noGround = 0;
+uint32 inCloud = 0;
+for (float step : { 8.0f, 12.0f, 16.0f, 20.0f })
+{
+    for (int i = 0; i < 16 && !found; ++i)
     {
-        for (int i = 0; i < 16 && !found; ++i)
-        {
-            float const angle = float(i) * float(M_PI) / 8.0f;
-            float const x = bot->GetPositionX() + std::cos(angle) * step;
-            float const y = bot->GetPositionY() + std::sin(angle) * step;
-            bool clear = true;
-            for (Position const& cloud : clouds)
-                if (cloud.GetExactDist2d(x, y) < kCloudClearance)
-                {
-                    clear = false;
-                    break;
-                }
-            if (!clear)
+        float const angle = float(i) * float(M_PI) / 8.0f;
+        float const x = bot->GetPositionX() + std::cos(angle) * step;
+        float const y = bot->GetPositionY() + std::sin(angle) * step;
+        bool clear = true;
+        for (Position const& cloud : clouds)
+            if (cloud.GetExactDist2d(x, y) < kCloudClearance)
             {
-                ++inCloud;
+                clear = false;
+                break;
+            }
+        if (!clear)
+        {
+            ++inCloud;
+            continue;
+        }
+        // 平台地面在高度图里取不到（run904：808 次查找里 64/64 候选全部 no_ground），改用寻路判可达：
+        // 路径正常且终点落在候选点 2 码内才接受，z 取路径终点。
+        PathGenerator path(bot);
+        path.CalculatePath(x, y, bot->GetPositionZ(), false);
+        G3D::Vector3 const& end = path.GetActualEndPosition();
+        float z = end.z;
+        bool straight = false;
+        if ((path.GetPathType() & (PATHFIND_NOPATH | PATHFIND_INCOMPLETE | PATHFIND_SHORTCUT | PATHFIND_FARFROMPOLY)) ||
+            std::hypot(end.x - x, end.y - y) > 2.0f || std::fabs(end.z - bot->GetPositionZ()) > 4.0f)
+        {
+            // 坦克可能站在导航网格外（run906：整场悬在 boss 头顶 z=742.6，平台地面 733.5），寻路全失败。
+            // 退回：以 boss 脚下地面高度取点，vmap 有地面且坦克到点有视线则直线走过去。
+            float const floorZ = bot->GetMapHeight(x, y, boss->GetPositionZ() + 2.0f);
+            if (floorZ <= INVALID_HEIGHT || std::fabs(floorZ - boss->GetPositionZ()) > 3.0f ||
+                !bot->IsWithinLOS(x, y, floorZ + 1.5f))
+            {
+                ++noGround;
                 continue;
             }
-            // 平台地面在高度图里取不到（run904：808 次查找里 64/64 候选全部 no_ground），改用寻路判可达：
-            // 路径正常且终点落在候选点 2 码内才接受，z 取路径终点。
-            PathGenerator path(bot);
-            path.CalculatePath(x, y, bot->GetPositionZ(), false);
-            G3D::Vector3 const& end = path.GetActualEndPosition();
-            float z = end.z;
-            bool straight = false;
-            if ((path.GetPathType() & (PATHFIND_NOPATH | PATHFIND_INCOMPLETE | PATHFIND_SHORTCUT | PATHFIND_FARFROMPOLY)) ||
-                std::hypot(end.x - x, end.y - y) > 2.0f || std::fabs(end.z - bot->GetPositionZ()) > 4.0f)
-            {
-                // 坦克可能站在导航网格外（run906：整场悬在 boss 头顶 z=742.6，平台地面 733.5），寻路全失败。
-                // 退回：以 boss 脚下地面高度取点，vmap 有地面且坦克到点有视线则直线走过去。
-                float const floorZ = bot->GetMapHeight(x, y, boss->GetPositionZ() + 2.0f);
-                if (floorZ <= INVALID_HEIGHT || std::fabs(floorZ - boss->GetPositionZ()) > 3.0f ||
-                    !bot->IsWithinLOS(x, y, floorZ + 1.5f))
-                {
-                    ++noGround;
-                    continue;
-                }
-                z = floorZ;
-                straight = true;
-            }
-            usedStraight = straight;
-            bestX = x;
-            bestY = y;
-            bestZ = z;
-            found = true;
+            z = floorZ;
+            straight = true;
         }
-        if (found)
-            break;
+        usedStraight = straight;
+        bestX = x;
+        bestY = y;
+        bestZ = z;
+        found = true;
     }
-    if (!found)
-    {
-        LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} result=no_candidate no_ground={} in_cloud={} "
-                 "pos={:.1f},{:.1f},{:.1f}", bot->GetName(), clouds.size(), noGround, inCloud, bot->GetPositionX(),
-                 bot->GetPositionY(), bot->GetPositionZ());
-        return false;
-    }
+    if (found)
+        break;
+}
+if (!found)
+{
+    LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} result=no_candidate no_ground={} in_cloud={} "
+             "pos={:.1f},{:.1f},{:.1f}", bot->GetName(), clouds.size(), noGround, inCloud, bot->GetPositionX(),
+             bot->GetPositionY(), bot->GetPositionZ());
+    return false;
+}
 
-    MotionMaster* mm = bot->GetMotionMaster();
-    mm->Clear();
-    mm->MovePoint(0, bestX, bestY, bestZ, FORCED_MOVEMENT_NONE, 0.f, 0.f, /*generatePath*/ !usedStraight,
-                  /*forceDestination*/ false);
-    float const speed = bot->GetSpeed(MOVE_RUN);
-    float const delay = speed > 0.1f ? 1000.0f * bot->GetExactDist(bestX, bestY, bestZ) / speed : 1000.0f;
-    RecordLastMovement(bot->GetMapId(), bestX, bestY, bestZ, delay, MovementPriority::MOVEMENT_FORCED);
-    LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} from={:.1f},{:.1f},{:.1f} to={:.1f},{:.1f},{:.1f} "
-             "straight={}", bot->GetName(), clouds.size(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-             bestX, bestY, bestZ, usedStraight);
-    return true;
+MotionMaster* mm = bot->GetMotionMaster();
+mm->Clear();
+mm->MovePoint(0, bestX, bestY, bestZ, FORCED_MOVEMENT_NONE, 0.f, 0.f, /*generatePath*/ !usedStraight,
+              /*forceDestination*/ false);
+float const speed = bot->GetSpeed(MOVE_RUN);
+float const delay = speed > 0.1f ? 1000.0f * bot->GetExactDist(bestX, bestY, bestZ) / speed : 1000.0f;
+RecordLastMovement(bot->GetMapId(), bestX, bestY, bestZ, delay, MovementPriority::MOVEMENT_FORCED);
+LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} from={:.1f},{:.1f},{:.1f} to={:.1f},{:.1f},{:.1f} "
+         "straight={}", bot->GetName(), clouds.size(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+         bestX, bestY, bestZ, usedStraight);
+return true;
 }
 
 bool AnubarakKeepRangeAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
-    if (!boss)
-        return false;
-    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-        return false;  // 已经在退，别每 tick 重发一条新 spline（run 463 单场 31–36 次）
-    if (!botAI->CanMove())
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", 0.f, 0.f, 0.f);
-        return false;
-    }
-    float x, y, z;
-    float const keepTarget = botAI->IsHeal(bot) ? kHealerKeepTarget : kRangedKeepTarget;
-    if (!PickPointAwayFromBoss(boss, bot, keepTarget, x, y, z))
-    {
-        LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", boss->GetPositionX(), boss->GetPositionY(), 0.f);
-        return false;
-    }
-    float const delay = MoveStraightNoPath(bot, x, y, z);
-    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-    LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-    return true;
+Unit* boss = FindThreatTarget(bot, "anub'arak");
+if (!boss)
+    return false;
+if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+    return false;  // 已经在退，别每 tick 重发一条新 spline（run 463 单场 31–36 次）
+if (!botAI->CanMove())
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", 0.f, 0.f, 0.f);
+    return false;
+}
+float x, y, z;
+float const keepTarget = botAI->IsHeal(bot) ? kHealerKeepTarget : kRangedKeepTarget;
+if (!PickPointAwayFromBoss(boss, bot, keepTarget, x, y, z))
+{
+    LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", boss->GetPositionX(), boss->GetPositionY(), 0.f);
+    return false;
+}
+float const delay = MoveStraightNoPath(bot, x, y, z);
+RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
+LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
+return true;
 }
 
 bool AnubarakFocusVenomancerAction::Execute(Event /*event*/)
 {
-    auto* prioritized = botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets");
-    if (Unit* want = FindVenomancerToFocus(botAI, bot))
-    {
-        prioritized->Set({want->GetGUID()});
-        if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
-            LOG_DEBUG("playerbots", "an-focus bot={} venomancer={} dist={:.1f}", bot->GetName(),
-                      want->GetGUID().GetCounter(), bot->GetExactDist(want));
-        return true;
-    }
-    prioritized->Reset();
+auto* prioritized = botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets");
+if (Unit* want = FindVenomancerToFocus(botAI, bot))
+{
+    prioritized->Set({want->GetGUID()});
     if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
-        LOG_DEBUG("playerbots", "an-focus bot={} cleared", bot->GetName());
+        LOG_DEBUG("playerbots", "an-focus bot={} venomancer={} dist={:.1f}", bot->GetName(),
+                  want->GetGUID().GetCounter(), bot->GetExactDist(want));
     return true;
+}
+prioritized->Reset();
+if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
+    LOG_DEBUG("playerbots", "an-focus bot={} cleared", bot->GetName());
+return true;
 }

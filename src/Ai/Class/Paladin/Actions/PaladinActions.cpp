@@ -214,7 +214,7 @@ namespace
                   guard->GetMeleeRange(victim) + guard->GetLeewayBonusRange(victim), guard->getAttackTimer(BASE_ATTACK),
                   static_cast<uint32>(result), bot->HasSpell(SPELL_RIGHTEOUS_DEFENSE),
                   bot->HasUnitState(UNIT_STATE_LOST_CONTROL), bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) != nullptr,
-                  bot->GetSpellCooldownDelay(SPELL_RIGHTEOUS_DEFENSE),
+                  bot->GetSpellHistory()->GetRemainingCooldown(SPELL_RIGHTEOUS_DEFENSE),
                   bot->GetGlobalCooldownMgr().GetGlobalCooldown(spellInfo),
                   attackers.contains(guard) && canTaunt(guard),
                   std::count_if(attackers.begin(), attackers.end(), canTaunt));
@@ -233,9 +233,9 @@ void ai::paladin::TraceTribunalTauntCast(Player* bot, Unit* target, uint32 spell
               "tribunal-taunt-cast app_ms={} instance={} tank={} spell={} target={} possible={} "
               "cd_ms={} gcd_ms={} hor_cd_ms={} hor_gcd_ms={}",
               traceTime, bot->GetInstanceId(), bot->GetGUID().GetCounter(), spellId,
-              target ? target->GetGUID().GetCounter() : 0, possible, bot->GetSpellCooldownDelay(spellId),
+              target ? target->GetGUID().GetCounter() : 0, possible, bot->GetSpellHistory()->GetRemainingCooldown(spellId),
               bot->GetGlobalCooldownMgr().GetGlobalCooldown(sSpellMgr->GetSpellInfo(spellId)),
-              bot->GetSpellCooldownDelay(SPELL_HAND_OF_RECKONING),
+              bot->GetSpellHistory()->GetRemainingCooldown(SPELL_HAND_OF_RECKONING),
               bot->GetGlobalCooldownMgr().GetGlobalCooldown(sSpellMgr->GetSpellInfo(SPELL_HAND_OF_RECKONING)));
 }
 

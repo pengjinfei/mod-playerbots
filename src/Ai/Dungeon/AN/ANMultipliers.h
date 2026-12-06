@@ -12,8 +12,8 @@
 class KrikthirMultiplier : public Multiplier
 {
 public:
-        KrikthirMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "krik'thir the gatewatcher") {}
-        float GetValue(Action* action) override;
+    KrikthirMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "krik'thir the gatewatcher") {}
+    float GetValue(Action* action) override;
 };
 
 // Anub'arak: a fire mage at ilvl 187 (~13k mana) is out of mana by 90-120 s because it spreads Living Bomb

@@ -745,7 +745,7 @@ bool ToCEadricAction::Execute(Event /*event*/)
 
 bool ToCPaletressShieldAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "argent confessor paletress");
+    Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
     if (!boss)
         return false;
 
@@ -756,7 +756,7 @@ bool ToCPaletressShieldAction::isUseful()
 
 bool ToCPaletressShieldAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "argent confessor paletress");
+    Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
     if (!boss)
         return false;
 

@@ -14,20 +14,20 @@
 class WotlkDungeonDTKTriggerContext : public NamedObjectContext<Trigger>
 {
 public:
-        WotlkDungeonDTKTriggerContext()
-        {
-            creators["corpse explode"] = &WotlkDungeonDTKTriggerContext::corpse_explode;
-            creators["arcane field"] = &WotlkDungeonDTKTriggerContext::arcane_field;
-            creators["gift of tharon'ja"] = &WotlkDungeonDTKTriggerContext::gift_of_tharonja;
-            creators["grievous bite"] = &WotlkDungeonDTKTriggerContext::grievous_bite;
-            creators["tharon'ja out of melee"] = &WotlkDungeonDTKTriggerContext::tharonja_out_of_melee;
-        }
+    WotlkDungeonDTKTriggerContext()
+    {
+        creators["corpse explode"] = &WotlkDungeonDTKTriggerContext::corpse_explode;
+        creators["arcane field"] = &WotlkDungeonDTKTriggerContext::arcane_field;
+        creators["gift of tharon'ja"] = &WotlkDungeonDTKTriggerContext::gift_of_tharonja;
+        creators["grievous bite"] = &WotlkDungeonDTKTriggerContext::grievous_bite;
+        creators["tharon'ja out of melee"] = &WotlkDungeonDTKTriggerContext::tharonja_out_of_melee;
+    }
 private:
-        static Trigger* corpse_explode(PlayerbotAI* botAI) { return new CorpseExplodeTrigger(botAI); }
-        static Trigger* arcane_field(PlayerbotAI* botAI) { return new ArcaneFieldTrigger(botAI); }
-        static Trigger* gift_of_tharonja(PlayerbotAI* botAI) { return new GiftOfTharonjaTrigger(botAI); }
-        static Trigger* grievous_bite(PlayerbotAI* botAI) { return new GrievousBiteTrigger(botAI); }
-        static Trigger* tharonja_out_of_melee(PlayerbotAI* botAI) { return new TwoTriggers(botAI, "gift of tharon'ja", "enemy out of melee"); }
+    static Trigger* corpse_explode(PlayerbotAI* botAI) { return new CorpseExplodeTrigger(botAI); }
+    static Trigger* arcane_field(PlayerbotAI* botAI) { return new ArcaneFieldTrigger(botAI); }
+    static Trigger* gift_of_tharonja(PlayerbotAI* botAI) { return new GiftOfTharonjaTrigger(botAI); }
+    static Trigger* grievous_bite(PlayerbotAI* botAI) { return new GrievousBiteTrigger(botAI); }
+    static Trigger* tharonja_out_of_melee(PlayerbotAI* botAI) { return new TwoTriggers(botAI, "gift of tharon'ja", "enemy out of melee"); }
 };
 
 #endif

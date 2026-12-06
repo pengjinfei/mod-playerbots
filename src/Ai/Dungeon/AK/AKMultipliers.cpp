@@ -37,7 +37,7 @@ float JedogaKneelingWorshippersMultiplier::GetValue(Action* action)
 {
     if (!dynamic_cast<ReachTargetAction*>(action) || botAI->IsRanged(bot))
         return 1.0f;
-    if (!AI_VALUE2(Unit*, "find target", "jedoga shadowseeker"))
+    if (!FindThreatTarget(bot, "jedoga shadowseeker"))
         return 1.0f;
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target || target->GetEntry() == NPC_TWILIGHT_WORSHIPPER_OK)

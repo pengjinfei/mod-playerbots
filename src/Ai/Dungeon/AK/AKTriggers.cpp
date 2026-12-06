@@ -263,7 +263,7 @@ bool JedogaWorshipperTrigger::IsActive()
 {
     if (botAI->IsTank(bot) || botAI->IsHeal(bot))
         return false;
-    if (!AI_VALUE2(Unit*, "find target", "jedoga shadowseeker"))
+    if (!FindThreatTarget(bot, "jedoga shadowseeker"))
         return false;
     // On one already: stay on it until it dies.
     Unit* current = AI_VALUE(Unit*, "current target");

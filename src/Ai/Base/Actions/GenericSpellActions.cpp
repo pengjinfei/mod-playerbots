@@ -68,7 +68,7 @@ void TraceTribunalConsecration(PlayerbotAI* botAI, Unit const* target, char cons
               target && target->IsInWorld(), target && bot->IsInMap(target), target ? bot->GetExactDist(target) : -1.0f,
               target && bot->IsWithinMeleeRange(target),
               target ? bot->GetMeleeRange(target) + bot->GetLeewayBonusRange(target) : 0.0f,
-              bot->GetSpellCooldownDelay(spellId), spellInfo && HasSpellOrCategoryCooldown(bot, spellId),
+              bot->GetSpellHistory()->GetRemainingCooldown(spellId), spellInfo && HasSpellOrCategoryCooldown(bot, spellId),
               spellInfo ? bot->GetGlobalCooldownMgr().GetGlobalCooldown(spellInfo) : 0, bot->GetPower(POWER_MANA),
               spellInfo ? spellInfo->ManaCost : 0, spellInfo ? spellInfo->ManaCostPercentage : 0, bot->GetPositionX(),
               bot->GetPositionY(), bot->GetPositionZ(), bot->isMoving(), bot->movespline->GetId(),

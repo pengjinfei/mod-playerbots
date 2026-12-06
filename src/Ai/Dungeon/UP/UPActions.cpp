@@ -15,7 +15,7 @@
 
 bool YmironBaneStopAttackAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "king ymiron");
+    Unit* boss = FindThreatTarget(bot, "king ymiron");
     if (!boss)
         return false;
 
@@ -26,7 +26,7 @@ bool YmironBaneStopAttackAction::isUseful()
 
 bool YmironBaneStopAttackAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "king ymiron");
+    Unit* boss = FindThreatTarget(bot, "king ymiron");
     if (!boss)
         return false;
 
@@ -91,7 +91,7 @@ bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
     // Not the tank: it takes the whirlwind and keeps Skadi where he is. Stepping away it dragged him off the group,
     // and one step at the launchers took it over the edge of the platform to the ramp below, where it fell through
     // to z -192 (my-mac run 100218).
-    if (PlayerbotAI::IsTank(bot))
+        if (PlayerbotAI::IsTank(bot))
         return false;
 
     if (distance < radius + distanceExtra)

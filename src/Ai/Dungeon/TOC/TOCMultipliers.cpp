@@ -13,6 +13,7 @@
 #include "TOCTriggers.h"
 #include "Timer.h"
 #include "WipeAction.h"
+#include "ThreatHelpers.h"
 
 namespace
 {
@@ -58,7 +59,7 @@ bool ToCJoustMultiplier::SpareMountNearby()
 
 float PaletressShieldMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "argent confessor paletress");
+    Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
     if (!boss || !boss->HasAura(SPELL_PALETRESS_REFLECTIVE_SHIELD))
         return 1.0f;
 

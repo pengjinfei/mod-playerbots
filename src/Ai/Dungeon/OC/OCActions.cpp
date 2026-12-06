@@ -56,21 +56,21 @@ bool MountDrakeAction::Execute(Event /*event*/)
         composition = {3, 2, 0};
     if (Player* master = botAI->GetMaster())
     {
-        Unit* vehicle = master->GetVehicleBase();
-        if (!vehicle) { return false; }
+    Unit* vehicle = master->GetVehicleBase();
+    if (!vehicle) { return false; }
 
-        switch (vehicle->GetEntry())
-        {
-            case NPC_AMBER_DRAKE:
-                composition[0]--;
-                break;
-            case NPC_EMERALD_DRAKE:
-                composition[1]--;
-                break;
-            case NPC_RUBY_DRAKE:
-                composition[2]--;
-                break;
-        }
+    switch (vehicle->GetEntry())
+    {
+        case NPC_AMBER_DRAKE:
+            composition[0]--;
+            break;
+        case NPC_EMERALD_DRAKE:
+            composition[1]--;
+            break;
+        case NPC_RUBY_DRAKE:
+            composition[2]--;
+            break;
+    }
     }
 
     std::vector<Player*> players = botAI->GetAllPlayersInGroup();
@@ -146,7 +146,7 @@ bool OccFlyDrakeAction::Execute(Event /*event*/)
         return false;
 
     MotionMaster* mm = vehicleBase->GetMotionMaster();
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ley-guardian eregos");
+    Unit* boss = FindThreatTarget(bot, "ley-guardian eregos");
     if (!boss && !botAI->GetMaster())
         boss = OccMasterlessDrakeTarget(bot);
     if (boss && !boss->HasAura(SPELL_PLANAR_SHIFT))
@@ -213,7 +213,7 @@ bool AvoidPlanarAnomalyAction::Execute(Event /*event*/)
     // Stay near the fight: with Eregos far behind, bend the escape sideways around him instead of away.
     constexpr float fleeDistance = 40.0f;
     constexpr float maxBossDistance = 80.0f;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ley-guardian eregos");
+    Unit* boss = FindThreatTarget(bot, "ley-guardian eregos");
     float x = vehicleBase->GetPositionX() + fleeDistance * std::cos(angle);
     float y = vehicleBase->GetPositionY() + fleeDistance * std::sin(angle);
     if (boss && boss->GetExactDist2d(x, y) > maxBossDistance)
@@ -280,13 +280,13 @@ bool OccDrakeAttackAction::Execute(Event /*event*/)
 bool OccDrakeAttackAction::CastDrakeSpellAction(Unit* target, uint32 spellId, uint32 cooldown)
 {
     if (botAI->CanCastVehicleSpell(spellId, target) && botAI->CastVehicleSpell(spellId, target))
-        {
-            vehicleBase->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(cooldown));
-            if (!sPlayerbotAIConfig.LogInGroupOnly)
-                LOG_DEBUG("playerbots", "drake-cast bot={} drake={} spell={} target={}", bot->GetName(),
-                          vehicleBase->GetEntry(), spellId, target->GetName());
-            return true;
-        }
+    {
+        vehicleBase->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(cooldown));
+        if (!sPlayerbotAIConfig.LogInGroupOnly)
+            LOG_DEBUG("playerbots", "drake-cast bot={} drake={} spell={} target={}", bot->GetName(),
+                      vehicleBase->GetEntry(), spellId, target->GetName());
+        return true;
+    }
     return false;
 }
 
@@ -351,22 +351,22 @@ bool OccDrakeAttackAction::EmeraldDrakeAction(Unit* target)
         if (!healingTarget || (currentSpell && currentSpell->m_targets.GetUnitTarget() == healingTarget))
             return false;
 
-        float distance = vehicleBase->GetExactDist(healingTarget);
+            float distance = vehicleBase->GetExactDist(healingTarget);
         float range = 58.0f;  // Dream Funnel reaches 60 yd
-        if (distance > range)
-        {
+            if (distance > range)
+            {
             // MoveForwards(target, dist) ends dist yards short of the target on our side.
-            MotionMaster* mm = vehicleBase->GetMotionMaster();
-            mm->Clear(false);
+                MotionMaster* mm = vehicleBase->GetMotionMaster();
+                mm->Clear(false);
             mm->MoveForwards(healingTarget, range - 10.0f);
-            vehicleBase->SendMovementFlagUpdate();
+                vehicleBase->SendMovementFlagUpdate();
             return true;
-        }
+            }
         // A moving drake cannot start the channel. Stop and try in the same tick: returning here and trying next
         // tick left the drake stopping and being moved again every tick (run1310: 30 attempts, no Dream Funnel).
         if (vehicleBase->isMoving())
             vehicleBase->StopMoving();
-        return CastDrakeSpellAction(healingTarget, SPELL_DREAM_FUNNEL, 0);
+            return CastDrakeSpellAction(healingTarget, SPELL_DREAM_FUNNEL, 0);
     };
 
     // Heal before damage whenever a drake is hurt: Leeching Poison refreshes took every global cooldown before.
@@ -379,9 +379,9 @@ bool OccDrakeAttackAction::EmeraldDrakeAction(Unit* target)
     {
         if (CastDrakeSpellAction(target, SPELL_LEECHING_POISON, 0))
             return true;
-    }
+        }
 
-    if (!vehicleBase->HasSpellCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
+    if (!vehicleBase->GetSpellHistory()->HasCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
         (!target->HasAura(SPELL_TOUCH_THE_NIGHTMARE) || vehicleBase->HealthAbovePct(90)))
     {
         if (CastDrakeSpellAction(target, SPELL_TOUCH_THE_NIGHTMARE, 10000))
@@ -438,9 +438,9 @@ bool AvoidArcaneExplosionAction::Execute(Event /*event*/)
     for (auto& position : uromSafePositions)
     {
         if (!closestPos || bot->GetExactDist(position) < bot->GetExactDist(closestPos))
-            {
-                closestPos = &position;
-            }
+        {
+            closestPos = &position;
+        }
     }
 
     if (!closestPos) { return false; }

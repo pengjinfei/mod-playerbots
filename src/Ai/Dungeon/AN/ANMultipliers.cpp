@@ -11,6 +11,7 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 float KrikthirMultiplier::GetValue(Action* action)
 {
@@ -33,7 +34,7 @@ float KrikthirMultiplier::GetValue(Action* action)
                 // 整场哈多诺克斯的 dps assist 与群攻归零（盗贼 30/31 场零输出）。
                 if (unit->IsAlive() && bot->GetExactDist2d(unit) <= 110.0f &&
                     std::fabs(unit->GetPositionZ() - bot->GetPositionZ()) <= 15.0f)
-                    boss = unit;
+                boss = unit;
                 continue;
             case NPC_WATCHER_SILTHIK:
             case NPC_WATCHER_GASHRA:
@@ -76,7 +77,7 @@ float AnubarakMageManaMultiplier::GetValue(Action* action)
     if (!aoe && !singleBomb)
         return 1.0f;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss)
         return 1.0f;
 

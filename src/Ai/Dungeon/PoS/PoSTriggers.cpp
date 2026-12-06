@@ -32,7 +32,7 @@ bool GarfrostPermafrostTrigger::IsActive()
     if (!permafrost || permafrost->GetStackAmount() < hideAtStacks)
         return false;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "forgemaster garfrost");
+    Unit* boss = FindThreatTarget(bot, "forgemaster garfrost");
     if (!boss || !boss->IsInCombat())
         return false;
 

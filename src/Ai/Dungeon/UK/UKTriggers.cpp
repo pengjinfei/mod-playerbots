@@ -102,7 +102,7 @@ bool IngvarSmashTankTrigger::IsActive()
 
 bool IngvarDarkSmashNonTankTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || PlayerbotAI::IsTank(bot) || boss->GetDisplayId() != INGVAR_UNDEAD_DISPLAY_ID ||
         !boss->HasUnitState(UNIT_STATE_ROOT))
         return false;
@@ -129,7 +129,7 @@ bool IngvarDarkSmashNonTankTrigger::IsActive()
 
 bool IngvarContactClearanceTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     // 阈值必须覆盖整条 2.0 码 boundary 旁路带并留余量：此前的 1.5 码低于旁路半径，
     // 停在 1.7–1.99 码的近战既不会触发清理、又照样被 effect 0 选中。
     bool const active = boss && !PlayerbotAI::IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
@@ -141,7 +141,7 @@ bool IngvarContactClearanceTrigger::IsActive()
 
 bool NotBehindIngvarTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
     if (!boss || currentTarget != boss || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot))
         return false;
@@ -157,7 +157,7 @@ bool NotBehindIngvarTrigger::IsActive()
 
 bool IngvarRangedClearanceTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || PlayerbotAI::IsTank(bot))
         return false;
 
@@ -179,7 +179,7 @@ bool IngvarRangedClearanceTrigger::IsActive()
 
 bool IngvarSpreadTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || PlayerbotAI::IsTank(bot))
         return false;
 
@@ -206,7 +206,7 @@ Unit* FindIngvarLosAnchor(PlayerbotAI* botAI, Player* bot)
         return tank;
 
     // 主坦阵亡时锚点退回 boss：这时"能看见战斗"仍然是治疗/驱散/输出的共同前提。
-    return botAI->GetAiObjectContext()->GetValue<Unit*>("find target", "ingvar the plunderer")->Get();
+    return FindThreatTarget(bot, "ingvar the plunderer");
 }
 
 bool IngvarPointHasLosTo(Player* bot, Unit* anchor, float x, float y, float z)
@@ -229,7 +229,7 @@ bool IngvarHasLosTo(Player* bot, Unit* anchor)
 
 bool IngvarLosLostTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || !bot->IsInCombat() || !boss->IsInCombat())
         return false;
 

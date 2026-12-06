@@ -499,7 +499,7 @@ G3D::Vector3 SpreadPeerPosition(Unit const* unit, int32 window)
 
 bool ShatterSpreadAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
+    Unit* boss = FindThreatTarget(bot, "krystallus");
     if (!boss) { return false; }
     // The tank keeps him where he is; the others spread round them.
     bool const tank = PlayerbotAI::IsTank(bot);
@@ -629,111 +629,111 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         {
             ++groundRejected;
             continue;
-        }
+    }
 
-        PathGenerator path(bot);
-        if (!path.CalculatePath(x, y, ground) || path.GetPathType() != PATHFIND_NORMAL || path.GetPath().size() < 2)
-        {
-            ++pathRejected;
-            continue;
-        }
-        auto const& points = path.GetPath();
-        auto const& end = points.back();
-        // Even a NORMAL path can end on a different polygon from the requested point.
-        if (boss->GetExactDist2d(end.x, end.y) > candidateRange ||
-            bot->GetExactDist2d(end.x, end.y) > step + SPREAD_BOUNDARY_INSET ||
-            !std::all_of(points.begin(), points.end(),
-                         [&](G3D::Vector3 const& point) { return validGround(point.z); }) ||
-            !validGround(bot->GetMap()->GetHeight(bot->GetPhaseMask(), end.x, end.y, maxZ, true, 6.0f)) ||
-            IsDuplicateMove(end.x, end.y, end.z))
-        {
-            ++pathRejected;
-            continue;
-        }
-        G3D::Vector3 const reachable = window >= 0 ? ReachableSpreadPoint(points, start, budget) : end;
-        if (keepTankInSight &&
-            !bot->GetMap()->isInLineOfSight(reachable.x, reachable.y, reachable.z + bot->GetCollisionHeight(),
-                                            healTank->GetPositionX(), healTank->GetPositionY(),
-                                            healTank->GetPositionZ() + healTank->GetCollisionHeight(),
-                                            bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
-        {
-            ++losRejected;
-            continue;
-        }
-        float nearest = std::numeric_limits<float>::max();
-        float nearestCurrent = std::numeric_limits<float>::max();
-        for (auto const& [unit, position] : peers)
-        {
-            nearestCurrent = std::min(nearestCurrent, unit->GetExactDist2d(reachable.x, reachable.y));
-            nearest = std::min(nearest, std::hypot(position.x - reachable.x, position.y - reachable.y));
-        }
-        nearest = std::min(nearest, nearestCurrent);
-        if (nearestCurrent > currentNearest && nearest > currentScore && nearest > bestScore)
-        {
-            bestScore = nearest;
-            bestStep = step;
-            bestReachable = reachable;
-            bestEnd = end;
-            bestRequest = G3D::Vector3(x, y, ground);
-            bestPath = points;
-            bestArc = arc;
-        }
-    }
-    bool moved = false;
-    G3D::Vector3 splineEnd(0.0f, 0.0f, 0.0f);
-    if (!bestPath.empty())
+    PathGenerator path(bot);
+    if (!path.CalculatePath(x, y, ground) || path.GetPathType() != PATHFIND_NORMAL || path.GetPath().size() < 2)
     {
-        // MoveSplinePath pathfinds again for two points. Split the existing segment to keep the scored endpoint.
-        if (bestPath.size() == 2)
-            bestPath.insert(bestPath.begin() + 1, (bestPath.front() + bestEnd) * 0.5f);
-        float length = 0.0f;
-        for (size_t i = 1; i < bestPath.size(); ++i)
-            length += (bestPath[i] - bestPath[i - 1]).length();
-        if (bot->IsSitState())
-            bot->SetStandState(UNIT_STAND_STATE_STAND);
-        uint32 const previousSpline = bot->movespline->GetId();
-        bot->GetMotionMaster()->Clear();
-        bot->GetMotionMaster()->MoveSplinePath(&bestPath);
-        moved = bot->movespline->GetId() != previousSpline && !bot->movespline->Finalized();
-        if (moved)
-        {
-            splineEnd = bot->movespline->FinalDestination();
-            float const delay = std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f,
-                                           static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
-            RecordLastMovement(bot->GetMapId(), bestEnd.x, bestEnd.y, bestEnd.z, delay, priority);
-        }
+        ++pathRejected;
+        continue;
     }
-    LOG_INFO("playerbots",
-             "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
-             "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
-             "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
-             "arc={} boss_pos=({:.2f},{:.2f},{:.2f}) path_rejected={} "
-             "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f}) "
-             "stone_ms={} budget={:.2f} reachable=({:.2f},{:.2f},{:.2f}) step={:.2f} los_rejected={}",
-             getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
-             currentNearest, rangeRejected, groundRejected, bestScore, bestEnd.x, bestEnd.y, moved, slammed,
-             bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
-             boss->GetPositionY(), boss->GetPositionZ(), pathRejected, bestRequest.x, bestRequest.y, bestRequest.z,
-             bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z, window, budget, bestReachable.x, bestReachable.y,
-             bestReachable.z, bestStep, losRejected);
-    return moved;
+    auto const& points = path.GetPath();
+    auto const& end = points.back();
+    // Even a NORMAL path can end on a different polygon from the requested point.
+    if (boss->GetExactDist2d(end.x, end.y) > candidateRange ||
+        bot->GetExactDist2d(end.x, end.y) > step + SPREAD_BOUNDARY_INSET ||
+        !std::all_of(points.begin(), points.end(),
+                     [&](G3D::Vector3 const& point) { return validGround(point.z); }) ||
+        !validGround(bot->GetMap()->GetHeight(bot->GetPhaseMask(), end.x, end.y, maxZ, true, 6.0f)) ||
+        IsDuplicateMove(end.x, end.y, end.z))
+    {
+        ++pathRejected;
+        continue;
+    }
+    G3D::Vector3 const reachable = window >= 0 ? ReachableSpreadPoint(points, start, budget) : end;
+    if (keepTankInSight &&
+        !bot->GetMap()->isInLineOfSight(reachable.x, reachable.y, reachable.z + bot->GetCollisionHeight(),
+                                        healTank->GetPositionX(), healTank->GetPositionY(),
+                                        healTank->GetPositionZ() + healTank->GetCollisionHeight(),
+                                        bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
+    {
+        ++losRejected;
+        continue;
+    }
+    float nearest = std::numeric_limits<float>::max();
+    float nearestCurrent = std::numeric_limits<float>::max();
+    for (auto const& [unit, position] : peers)
+    {
+        nearestCurrent = std::min(nearestCurrent, unit->GetExactDist2d(reachable.x, reachable.y));
+        nearest = std::min(nearest, std::hypot(position.x - reachable.x, position.y - reachable.y));
+    }
+    nearest = std::min(nearest, nearestCurrent);
+    if (nearestCurrent > currentNearest && nearest > currentScore && nearest > bestScore)
+    {
+        bestScore = nearest;
+        bestStep = step;
+        bestReachable = reachable;
+        bestEnd = end;
+        bestRequest = G3D::Vector3(x, y, ground);
+        bestPath = points;
+        bestArc = arc;
+    }
 }
+bool moved = false;
+G3D::Vector3 splineEnd(0.0f, 0.0f, 0.0f);
+if (!bestPath.empty())
+{
+    // MoveSplinePath pathfinds again for two points. Split the existing segment to keep the scored endpoint.
+    if (bestPath.size() == 2)
+        bestPath.insert(bestPath.begin() + 1, (bestPath.front() + bestEnd) * 0.5f);
+    float length = 0.0f;
+    for (size_t i = 1; i < bestPath.size(); ++i)
+        length += (bestPath[i] - bestPath[i - 1]).length();
+    if (bot->IsSitState())
+        bot->SetStandState(UNIT_STAND_STATE_STAND);
+    uint32 const previousSpline = bot->movespline->GetId();
+    bot->GetMotionMaster()->Clear();
+    bot->GetMotionMaster()->MoveSplinePath(&bestPath);
+    moved = bot->movespline->GetId() != previousSpline && !bot->movespline->Finalized();
+    if (moved)
+    {
+        splineEnd = bot->movespline->FinalDestination();
+        float const delay = std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f,
+                                       static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
+        RecordLastMovement(bot->GetMapId(), bestEnd.x, bestEnd.y, bestEnd.z, delay, priority);
+    }
+}
+LOG_INFO("playerbots",
+         "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
+         "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
+         "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
+         "arc={} boss_pos=({:.2f},{:.2f},{:.2f}) path_rejected={} "
+         "request=({:.2f},{:.2f},{:.2f}) nav_z={:.2f} spline_end=({:.2f},{:.2f},{:.2f}) "
+         "stone_ms={} budget={:.2f} reachable=({:.2f},{:.2f},{:.2f}) step={:.2f} los_rejected={}",
+         getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), bossDistance,
+         currentNearest, rangeRejected, groundRejected, bestScore, bestEnd.x, bestEnd.y, moved, slammed,
+         bot->GetSpeed(MOVE_RUN), botAI->CanMove(), currentScore, bestArc, boss->GetPositionX(),
+         boss->GetPositionY(), boss->GetPositionZ(), pathRejected, bestRequest.x, bestRequest.y, bestRequest.z,
+         bestEnd.z, splineEnd.x, splineEnd.y, splineEnd.z, window, budget, bestReachable.x, bestReachable.y,
+         bestReachable.z, bestStep, losRejected);
+return moved;
+    }
 
 bool KrystallusHealerReachTankAction::Execute(Event /*event*/)
 {
     Unit* tank = AI_VALUE(Unit*, "main tank");
     if (!tank || !tank->IsAlive())
-        return false;
+    return false;
 
-    // Far off, close to 20 yd (outside the spread radius ring of the tank); if still blind that near, hug him.
-    float const closeTo = bot->GetExactDist2d(tank) > 25.0f ? 20.0f : 8.0f;
-    bool const moved = ReachCombatTo(tank, closeTo);
-    LOG_INFO("playerbots",
-             "krystallus-healer-reach app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) tank_dist={:.2f} los={} close_to={:.1f} "
-             "moved={}",
-             getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-             bot->GetExactDist(tank), bot->IsWithinLOSInMap(tank), closeTo, moved);
-    return moved;
+// Far off, close to 20 yd (outside the spread radius ring of the tank); if still blind that near, hug him.
+float const closeTo = bot->GetExactDist2d(tank) > 25.0f ? 20.0f : 8.0f;
+bool const moved = ReachCombatTo(tank, closeTo);
+LOG_INFO("playerbots",
+         "krystallus-healer-reach app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) tank_dist={:.2f} los={} close_to={:.1f} "
+         "moved={}",
+         getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+         bot->GetExactDist(tank), bot->IsWithinLOSInMap(tank), closeTo, moved);
+return moved;
 }
 
 bool AvoidLightningRingAction::Execute(Event /*event*/)

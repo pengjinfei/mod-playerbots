@@ -15,16 +15,16 @@ class WotlkDungeonVHActionContext : public NamedObjectContext<Action>
 public:
     WotlkDungeonVHActionContext()
     {
-            creators["attack erekem"] = &WotlkDungeonVHActionContext::attack_erekem;
-            creators["attack ichor globule"] = &WotlkDungeonVHActionContext::attack_ichor_globule;
-            creators["attack void sentry"] = &WotlkDungeonVHActionContext::attack_void_sentry;
-            creators["attack portal keeper"] = &WotlkDungeonVHActionContext::attack_portal_keeper;
-        }
+        creators["attack erekem"] = &WotlkDungeonVHActionContext::attack_erekem;
+        creators["attack ichor globule"] = &WotlkDungeonVHActionContext::attack_ichor_globule;
+        creators["attack void sentry"] = &WotlkDungeonVHActionContext::attack_void_sentry;
+        creators["attack portal keeper"] = &WotlkDungeonVHActionContext::attack_portal_keeper;
+    }
 private:
-        static Action* attack_erekem(PlayerbotAI* botAI) { return new AttackErekemAction(botAI); }
-        static Action* attack_ichor_globule(PlayerbotAI* botAI) { return new AttackIchorGlobuleAction(botAI); }
-        static Action* attack_void_sentry(PlayerbotAI* botAI) { return new AttackVoidSentryAction(botAI); }
-        static Action* attack_portal_keeper(PlayerbotAI* botAI) { return new AttackPortalKeeperAction(botAI); }
+    static Action* attack_erekem(PlayerbotAI* botAI) { return new AttackErekemAction(botAI); }
+    static Action* attack_ichor_globule(PlayerbotAI* botAI) { return new AttackIchorGlobuleAction(botAI); }
+    static Action* attack_void_sentry(PlayerbotAI* botAI) { return new AttackVoidSentryAction(botAI); }
+    static Action* attack_portal_keeper(PlayerbotAI* botAI) { return new AttackPortalKeeperAction(botAI); }
 };
 
 #endif

@@ -85,7 +85,7 @@ bool ToCEadricTrigger::IsActive()
 
 bool ToCPaletressShieldTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "argent confessor paletress");
+    Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
     if (!boss || !boss->HasAura(SPELL_PALETRESS_REFLECTIVE_SHIELD))
         return false;
 

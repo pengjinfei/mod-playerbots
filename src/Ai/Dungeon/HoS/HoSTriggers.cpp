@@ -133,7 +133,7 @@ void TraceKrystallusSpreadTrigger(PlayerbotAI* botAI, Unit const* boss, bool act
 
 bool KrystallusGroundSlamTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
+    Unit* boss = FindThreatTarget(bot, "krystallus");
 
     // Check both of these... the spell is applied first, debuff later.
     // Neither is active for the full duration so we need to trigger off both
@@ -169,7 +169,7 @@ bool KrystallusHealerReachTankTrigger::IsActive()
         bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM))
         return false;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "krystallus");
+    Unit* boss = FindThreatTarget(bot, "krystallus");
     Unit* tank = AI_VALUE(Unit*, "main tank");
     if (!boss || !boss->IsInCombat() || !tank || tank == bot || !tank->IsAlive() || !bot->IsInMap(tank))
         return false;

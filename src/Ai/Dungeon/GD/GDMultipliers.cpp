@@ -84,12 +84,12 @@ float GaldarahMultiplier::GetValue(Action* action)
     if (!boss) { return 1.0f; }
 
     if (boss->HasAura(SPELL_WHIRLING_SLASH))
+    {
+        if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<AvoidWhirlingSlashAction*>(action))
         {
-            if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<AvoidWhirlingSlashAction*>(action))
-            {
-                return 0.0f;
-            }
+            return 0.0f;
         }
+    }
     return 1.0f;
 }
 

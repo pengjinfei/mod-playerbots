@@ -317,7 +317,7 @@ bool TyrannusAction::RangedSpread(bool rangedSpread)
 
 bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "forgemaster garfrost");
+    Unit* boss = FindThreatTarget(bot, "forgemaster garfrost");
     if (!boss)
         return false;
 

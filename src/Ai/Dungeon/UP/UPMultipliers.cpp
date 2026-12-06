@@ -24,7 +24,7 @@ float SkadiMultiplier::GetValue(Action* action)
         bot->FindNearestCreature(NPC_GRAUF, 250.0f, true))
         return 0.0f;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "skadi the ruthless");
+    Unit* boss = FindThreatTarget(bot, "skadi the ruthless");
     if (!boss) { return 1.0f; }
 
     Unit* bossMount = FindThreatTarget(bot, "grauf");

@@ -13,18 +13,18 @@
 class WotlkDungeonPoSActionContext : public NamedObjectContext<Action>
 {
 public:
-        WotlkDungeonPoSActionContext()
-        {
-            creators["ick and krick"] = &WotlkDungeonPoSActionContext::ick_and_krick;
-            creators["tyrannus"] = &WotlkDungeonPoSActionContext::tyrannus;
-            creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
-            creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
-        }
+    WotlkDungeonPoSActionContext()
+    {
+        creators["ick and krick"] = &WotlkDungeonPoSActionContext::ick_and_krick;
+        creators["tyrannus"] = &WotlkDungeonPoSActionContext::tyrannus;
+        creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
+        creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
+    }
 private:
-        static Action* ick_and_krick(PlayerbotAI* botAI) { return new IckAndKrickAction(botAI); }
-        static Action* tyrannus(PlayerbotAI* botAI) { return new TyrannusAction(botAI); }
-        static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }
-        static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
+    static Action* ick_and_krick(PlayerbotAI* botAI) { return new IckAndKrickAction(botAI); }
+    static Action* tyrannus(PlayerbotAI* botAI) { return new TyrannusAction(botAI); }
+    static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }
+    static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
 };
 
 #endif

@@ -67,7 +67,7 @@ bool AnubarakMeleeFrontTrigger::IsActive()
     if (!botAI->IsMelee(bot) || botAI->IsTank(bot) || botAI->IsHeal(bot))
         return false;
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
         return false;  // 潜地期没有践踏，别干扰打小怪
 
@@ -171,7 +171,7 @@ bool KrikthirWatchersTrigger::IsActive()
 
 // bool AnubarakImpaleTrigger::IsActive()
 // {
-//     Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+//     Unit* boss = FindThreatTarget(bot, "anub'arak");
 //     if (!boss) { return false; }
 //     GuidVector triggers = AI_VALUE(GuidVector, "possible triggers");
 //     for (auto i = triggers.begin(); i != triggers.end(); i++)
@@ -249,7 +249,7 @@ bool AnubarakRimTrigger::IsActive()
 {
     if (!bot->IsAlive())
         return false;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss)
         return false;
     if (bot->GetPositionX() < kArenaSafeMinX)
@@ -272,7 +272,7 @@ bool AnubarakRangedTooCloseTrigger::IsActive()
         keepDistance = kHealerKeepDistance;
     else
         return false;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))  // 潜地期没有践踏
         return false;
     return bot->GetExactDist(boss) < keepDistance + bot->GetObjectSize();
@@ -282,7 +282,7 @@ namespace
 {
 bool BossCastingPound(PlayerbotAI* botAI, Player* bot)
 {
-    Unit* boss = botAI->GetAiObjectContext()->GetValue<Unit*>("find target", "anub'arak")->Get();
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     return boss && boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_POUND);
 }
 }  // namespace
@@ -297,7 +297,7 @@ bool AnubarakPoundTankTrigger::IsActive()
         return true;
 
     // 末段即使破甲不足也开：240-299 秒这档践踏中位 15.5k、最大 20.1k（run 508-514 共 20 场）
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     return boss && boss->GetHealthPct() <= kPoundGuardBossHealthPct;
 }
 

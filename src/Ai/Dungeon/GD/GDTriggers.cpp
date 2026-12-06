@@ -211,7 +211,7 @@ bool SladranFocusBossTrigger::IsActive()
 {
     if (!botAI->IsDps(bot)) { return false; }
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "slad'ran");
+    Unit* boss = FindThreatTarget(bot, "slad'ran");
     if (!boss || !boss->IsAlive()) { return false; }
 
     Unit* current = AI_VALUE(Unit*, "current target");

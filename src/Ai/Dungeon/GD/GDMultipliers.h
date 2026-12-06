@@ -12,15 +12,15 @@
 class SladranMultiplier : public Multiplier
 {
 public:
-        SladranMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "slad'ran") {}
-        float GetValue(Action* action) override;
+    SladranMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "slad'ran") {}
+    float GetValue(Action* action) override;
 };
 
 class GaldarahMultiplier : public Multiplier
 {
 public:
-        GaldarahMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "gal'darah") {}
-        float GetValue(Action* action) override;
+    GaldarahMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "gal'darah") {}
+    float GetValue(Action* action) override;
 };
 
 class MoorabiLancerRetaliationMultiplier : public Multiplier

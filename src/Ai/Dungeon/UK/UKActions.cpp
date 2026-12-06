@@ -101,7 +101,7 @@ bool AttackDalronnAction::Execute(Event /*event*/)
 bool IngvarDodgeSmashAction::isUseful()
 {
     constexpr float kIngvarSmashConeRadians = 1.04719755f;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss)
         return false;
 
@@ -134,7 +134,7 @@ bool IngvarDodgeSmashAction::Execute(Event /*event*/)
 
 bool IngvarGetBehindAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || AI_VALUE(Unit*, "current target") != boss)
         return false;
 
@@ -199,7 +199,7 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
 
 bool IngvarEvadeDarkSmashAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss)
         return false;
 
@@ -211,7 +211,7 @@ bool IngvarEvadeDarkSmashAction::Execute(Event /*event*/)
 bool IngvarEvadeDarkSmashAction::isUseful()
 {
     constexpr float kIngvarDarkSmashConeRadians = 1.04719755f;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     // HasInArc has no range term; effect 0 stops at 10 yd, so a member already outside
     // that radius must not be moved by this response.
     bool const useful = boss && !botAI->IsTank(bot) && boss->GetDisplayId() == INGVAR_UNDEAD_DISPLAY_ID &&
@@ -233,7 +233,7 @@ bool IngvarEvadeDarkSmashAction::isPossible()
 
 bool IngvarClearContactAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || botAI->IsTank(bot) || bot->GetExactDist2d(boss) >= kIngvarMeleeClearance)
         return false;
 
@@ -242,7 +242,7 @@ bool IngvarClearContactAction::Execute(Event /*event*/)
 
 bool IngvarClearContactAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     bool const useful = boss && !botAI->IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
     if (useful)
         LOG_DEBUG("playerbots", "Ingvar diagnostic: contact-clearance useful bot={} distance={:.2f}",
@@ -252,7 +252,7 @@ bool IngvarClearContactAction::isUseful()
 
 bool IngvarKeepRangeAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss)
         return false;
 
@@ -261,7 +261,7 @@ bool IngvarKeepRangeAction::Execute(Event /*event*/)
 
 bool IngvarKeepRangeAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     return boss && !botAI->IsTank(bot) && (botAI->IsRanged(bot) || botAI->IsHeal(bot)) &&
         bot->IsInCombat() && boss->IsInCombat() && bot->GetExactDist2d(boss) < kIngvarRangedClearance;
 }
@@ -285,7 +285,7 @@ float SegmentDistance2d(float ax, float ay, float bx, float by, float px, float 
 
 bool IngvarSpreadAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     Unit* crowd = FindIngvarCrowdingMember(botAI, bot);
     if (!boss || !crowd)
         return false;
@@ -375,14 +375,14 @@ bool IngvarSpreadAction::Execute(Event /*event*/)
 
 bool IngvarSpreadAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     return boss && !botAI->IsTank(bot) && bot->IsInCombat() && boss->IsInCombat() &&
         (botAI->IsRanged(bot) || botAI->IsHeal(bot)) && FindIngvarCrowdingMember(botAI, bot) != nullptr;
 }
 
 bool IngvarRegainLosAction::isUseful()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || botAI->IsTank(bot) || (!botAI->IsRanged(bot) && !botAI->IsHeal(bot)))
         return false;
     if (!bot->IsInCombat() || !boss->IsInCombat())
@@ -394,7 +394,7 @@ bool IngvarRegainLosAction::isUseful()
 
 bool IngvarRegainLosAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     Unit* anchor = FindIngvarLosAnchor(botAI, bot);
     if (!boss || !anchor)
         return false;
@@ -469,7 +469,7 @@ bool IngvarRegainLosAction::Execute(Event /*event*/)
 bool IngvarAvoidShadowAxeAction::Execute(Event /*event*/)
 {
     constexpr float kIngvarBossClearance = 7.0f;
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     std::list<Creature*> axes;
     bot->GetCreatureListWithEntryInGrid(axes, NPC_THROW, 20.0f);
 

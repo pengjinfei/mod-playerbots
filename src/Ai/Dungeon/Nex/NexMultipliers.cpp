@@ -71,7 +71,7 @@ float TelestraMultiplier::GetValue(Action* action)
 
 float AnomalusMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anomalus");
+    Unit* boss = FindThreatTarget(bot, "anomalus");
     if (!boss)
         return 1.0f;
 
@@ -80,7 +80,7 @@ float AnomalusMultiplier::GetValue(Action* action)
 
     // 护盾期 boss 免疫，自动选怪必须让路（原有行为）。
     if (boss->HasAura(BUFF_RIFT_SHIELD))
-        return 0.0f;
+            return 0.0f;
 
     // 裂隙存活期也要让路，但只对非坦克：ChaoticRiftTrigger 的判据放宽到「场上有存活裂隙」
     // 之后，转火会发生在 boss 可被攻击的窗口里，此时 dps assist 每个 tick 都会把目标
@@ -107,9 +107,9 @@ float OrmorokMultiplier::GetValue(Action* action)
     if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<DodgeSpikesAction*>(action)
         && PlayerbotAI::IsTank(bot) && bot->IsWithinMeleeRange(boss)
         && AI_VALUE2(bool, "facing", "current target"))
-        {
-            return 0.0f;
-        }
+    {
+        return 0.0f;
+    }
     return 1.0f;
 }
 

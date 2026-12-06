@@ -12,22 +12,22 @@
 class FactionCommanderMultiplier : public Multiplier
 {
 public:
-        FactionCommanderMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "faction commander") {}
-        float GetValue(Action* action) override;
+    FactionCommanderMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "faction commander") {}
+    float GetValue(Action* action) override;
 };
 
 class TelestraMultiplier : public Multiplier
 {
 public:
-        TelestraMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "grand magus telestra") {}
-        float GetValue(Action* action) override;
+    TelestraMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "grand magus telestra") {}
+    float GetValue(Action* action) override;
 };
 
 class AnomalusMultiplier : public Multiplier
 {
 public:
-        AnomalusMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "anomalus") {}
-        float GetValue(Action* action) override;
+    AnomalusMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "anomalus") {}
+    float GetValue(Action* action) override;
 };
 
 // 魔枢到处是平台与深坑：雷霆风暴的击退会把怪打下平台（run402/403/412 实测 z 掉到 -22 / -47），
@@ -44,8 +44,8 @@ class NexusNoKnockbackMultiplier : public Multiplier
 class OrmorokMultiplier : public Multiplier
 {
 public:
-        OrmorokMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ormorok the tree-shaper") {}
-        float GetValue(Action* action) override;
+    OrmorokMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ormorok the tree-shaper") {}
+    float GetValue(Action* action) override;
 };
 
 #endif
