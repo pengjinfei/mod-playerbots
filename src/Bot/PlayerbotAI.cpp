@@ -7141,7 +7141,9 @@ uint32 PlayerbotAI::GetReactDelay()
             return base * 10;
 
         else if (inCombat)
-            return static_cast<uint32>(base * 2.5f);
+            return sPlayerbotAIConfig.CombatReactDelayWithoutMaster
+                       ? sPlayerbotAIConfig.CombatReactDelayWithoutMaster
+                       : static_cast<uint32>(base * 2.5f);
 
         return base;
     }

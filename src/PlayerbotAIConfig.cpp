@@ -98,6 +98,7 @@ bool PlayerbotAIConfig::Initialize()
     DispelAuraDuration = sConfigMgr->GetOption<int32>("Playerbots.DispelAuraDuration", 700);
     ReactDelay = sConfigMgr->GetOption<int32>("Playerbots.ReactDelay", 100);
     DynamicReactDelay = sConfigMgr->GetOption<bool>("Playerbots.DynamicReactDelay", true);
+    CombatReactDelayWithoutMaster = sConfigMgr->GetOption<int32>("Playerbots.CombatReactDelayWithoutMaster", 0);
     PassiveDelay = sConfigMgr->GetOption<int32>("Playerbots.PassiveDelay", 10000);
     RepeatDelay = sConfigMgr->GetOption<int32>("Playerbots.RepeatDelay", 2000);
     ErrorDelay = sConfigMgr->GetOption<int32>("Playerbots.ErrorDelay", 100);

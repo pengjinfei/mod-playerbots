@@ -380,6 +380,10 @@ Playerbots.ReactDelay = 100
 # Dynamically adjust react delay for bots in different status to reduce server lags
 Playerbots.DynamicReactDelay = 1
 
+# Delay between two actions of a bot in combat with no real player as master, when DynamicReactDelay = 0
+# 0 = ReactDelay * 2.5
+Playerbots.CombatReactDelayWithoutMaster = 0
+
 # Inactivity delay
 Playerbots.PassiveDelay = 10000
 
