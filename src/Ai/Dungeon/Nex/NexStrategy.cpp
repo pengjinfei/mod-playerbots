@@ -39,6 +39,15 @@ void WotlkDungeonNexStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("chaotic rift",
         { NextAction("chaotic rift target", ACTION_RAID + 1) }));
 
+    // Ormorok the Tree-Shaper
+    // Tank trigger to stack inside boss. Can also add return action to prevent boss repositioning
+    // if it becomes too much of a problem. He usually dies before he's up against a wall though
+    triggers.push_back(new TriggerNode("ormorok spikes",
+        { NextAction("dodge spikes", ACTION_MOVE + 5) }));
+    // Non-tank trigger to stack. Avoiding the spikes at range is.. harder than it seems.
+    triggers.push_back(new TriggerNode("ormorok stack",
+        { NextAction("dodge spikes", ACTION_MOVE + 5) }));
+
     // 前置守卫组的清怪控制链：共享实现在 TrashCcPullStrategy（MarkRtiStrategy.h），这里只是挂上。
     TrashCcPullStrategy::InitTriggers(triggers);
 
