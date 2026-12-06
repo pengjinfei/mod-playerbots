@@ -9,6 +9,7 @@
 
 #include "Action.h"
 #include "AttackAction.h"
+#include "DTKTriggers.h"
 #include "GenericSpellActions.h"
 #include "PlayerbotAI.h"
 #include "MovementActions.h"

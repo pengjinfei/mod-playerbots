@@ -15,7 +15,8 @@
 
 float BronjahmMultiplier::GetValue(Action* action)
 {
-    if (!FindThreatTarget(bot, "bronjahm"))
+    Unit* boss = FindThreatTarget(bot, "bronjahm");
+    if (!boss)
         return 1.0f;
 
     // Kept on Bronjahm, not off to a fragment - but only once he is the target: with none (the group came to him off

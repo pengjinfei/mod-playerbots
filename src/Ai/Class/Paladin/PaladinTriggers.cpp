@@ -7,6 +7,7 @@
 #include "PaladinTriggers.h"
 
 #include "GenericBuffUtils.h"
+#include "PaladinActions.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
 #include "Timer.h"

@@ -7,6 +7,7 @@
 #include "NexStrategy.h"
 #include "NexMultipliers.h"
 #include "NexTriggers.h"
+#include "RtiTargetValue.h"
 
 WotlkDungeonNexStrategy::WotlkDungeonNexStrategy(PlayerbotAI* ai) : TrashCcPullStrategy(ai)
 {

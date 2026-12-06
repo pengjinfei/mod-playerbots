@@ -5,6 +5,7 @@
  */
 
 #include "PoSTriggers.h"
+#include "Playerbots.h"
 #include "ThreatHelpers.h"
 
 bool IckAndKrickTrigger::IsActive()

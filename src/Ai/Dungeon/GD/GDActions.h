@@ -8,6 +8,8 @@
 #define PLAYERBOTS_GDACTIONS_H
 
 #include "AttackAction.h"
+#include "GDTriggers.h"
+#include "Playerbots.h"
 #include "MovementActions.h"
 
 class AvoidPoisonNovaAction : public MovementAction
