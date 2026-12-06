@@ -10,6 +10,7 @@
 #include "AiObjectContext.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "ThreatHelpers.h"
 
 namespace
 {
@@ -122,8 +123,6 @@ bool KrikthirWebWrapTrigger::IsActive()
 {
     if (!PlayerbotAI::IsDps(bot)) { return false; }
 
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -153,8 +152,6 @@ bool KrikthirWatchersTrigger::IsActive()
 {
     if (!PlayerbotAI::IsDps(bot)) { return false; }
 
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -203,7 +200,7 @@ bool AnubarakImpaleTrigger::IsActive()
 
 bool AnubarakPoundTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss) { return false; }
 
     return boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_POUND);

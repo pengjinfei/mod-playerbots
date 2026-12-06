@@ -7,14 +7,14 @@
 #ifndef PLAYERBOTS_OCACTIONCONTEXT_H
 #define PLAYERBOTS_OCACTIONCONTEXT_H
 
-#include "Action.h"
 #include "NamedObjectContext.h"
 #include "OCActions.h"
 
 class WotlkDungeonOccActionContext : public NamedObjectContext<Action>
 {
-    public:
-        WotlkDungeonOccActionContext() {
+public:
+    WotlkDungeonOccActionContext()
+    {
             creators["avoid unstable sphere"] = &WotlkDungeonOccActionContext::avoid_unstable_sphere;
             creators["mount drake"] = &WotlkDungeonOccActionContext::mount_drake;
             creators["dismount drake"] = &WotlkDungeonOccActionContext::dismount_drake;
@@ -24,7 +24,7 @@ class WotlkDungeonOccActionContext : public NamedObjectContext<Action>
             creators["avoid arcane explosion"] = &WotlkDungeonOccActionContext::avoid_arcane_explosion;
             creators["time bomb spread"] = &WotlkDungeonOccActionContext::time_bomb_spread;
         }
-    private:
+private:
         static Action* avoid_unstable_sphere(PlayerbotAI* botAI) { return new AvoidUnstableSphereAction(botAI); }
         static Action* mount_drake(PlayerbotAI* botAI) { return new MountDrakeAction(botAI); }
         static Action* dismount_drake(PlayerbotAI* botAI) { return new DismountDrakeAction(botAI); }

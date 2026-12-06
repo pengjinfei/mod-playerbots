@@ -11,28 +11,22 @@
 
 class FactionCommanderMultiplier : public Multiplier
 {
-    public:
+public:
         FactionCommanderMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "faction commander") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 
 class TelestraMultiplier : public Multiplier
 {
-    public:
+public:
         TelestraMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "grand magus telestra") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 
 class AnomalusMultiplier : public Multiplier
 {
-    public:
+public:
         AnomalusMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "anomalus") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 
@@ -49,10 +43,8 @@ class NexusNoKnockbackMultiplier : public Multiplier
 
 class OrmorokMultiplier : public Multiplier
 {
-    public:
+public:
         OrmorokMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ormorok the tree-shaper") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 

@@ -13,6 +13,8 @@
 #include "PlayerbotAIConfig.h"
 #include <algorithm>
 #include <cmath>
+#include "ANTriggers.h"
+#include "ThreatHelpers.h"
 
 namespace
 {
@@ -72,9 +74,6 @@ bool AttackWebWrapAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool AttackWebWrapAction::Execute(Event /*event*/)
 {
     Unit* webWrap = nullptr;
-
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -144,7 +143,6 @@ bool WatchersTargetAction::Execute(Event /*event*/)
         {
             if (currTarget != target)
             {
-                // bot->Yell("ATTACKING "+target->GetName(), LANG_UNIVERSAL);
                 return Attack(target);
             }
             // Don't continue loop here, the target exists so we don't
@@ -229,7 +227,7 @@ bool AnubarakDodgePoundAction::isUseful()
 
 bool AnubarakDodgePoundAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss) { return false; }
 
     float const distance = bot->GetExactDist2d(boss->GetPosition());

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <list>
+#include "ThreatHelpers.h"
 
 namespace
 {
@@ -61,7 +62,7 @@ bool KelesethFrostTombTrigger::IsActive()
 
 bool DalronnDpsTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "dalronn the controller");
+    Unit* boss = FindThreatTarget(bot, "dalronn the controller");
     if (!boss || !boss->isTargetableForAttack()) { return false; }
 
     // This doesn't cause issues with healers currently and they will continue to heal even when included here
@@ -70,7 +71,7 @@ bool DalronnDpsTrigger::IsActive()
 
 bool IngvarDreadfulRoarTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss) { return false; }
 
     if (boss->FindCurrentSpellBySpellId(SPELL_DREADFUL_ROAR))
@@ -82,7 +83,7 @@ bool IngvarDreadfulRoarTrigger::IsActive()
 
 bool IngvarSmashTankTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss || !PlayerbotAI::IsTank(bot)) { return false; }
 
     // Ingvar's script casts the base spell IDs (42669/42723). The spell system

@@ -8,8 +8,6 @@
 #define PLAYERBOTS_NEXTRIGGERS_H
 
 #include "DungeonStrategyUtils.h"
-#include "GenericTriggers.h"
-#include "PlayerbotAIConfig.h"
 #include "Trigger.h"
 
 #include <vector>
@@ -23,7 +21,6 @@ enum NexusIDs
     NPC_HORDE_COMMANDER             = 27947,
     NPC_COMMANDER_STOUTBEARD        = 26796,
     NPC_COMMANDER_KOLURG            = 26798,
-    // SPELL_FRIGHTENING_SHOUT         = 19134,
     SPELL_WHIRLWIND                 = 38618,
 
     // Grand Magus Telestra
@@ -38,7 +35,6 @@ enum NexusIDs
     NPC_CHAOTIC_RIFT_HEROIC         = 30522,
 
     // Ormorok the Tree Shaper
-    // NPC_CRYSTAL_SPIKE               = 27099,
     GO_CRYSTAL_SPIKE                = 188537,
 
     // 前置守卫组里的治疗小怪（普通/英雄两个 entry）。这两组 4 只等级 80 精英是

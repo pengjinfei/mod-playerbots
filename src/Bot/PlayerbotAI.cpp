@@ -54,12 +54,16 @@
 #include "SocialMgr.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "Transport.h"
 #include "Unit.h"
 #include "UpdateTime.h"
 #include "Vehicle.h"
 #include "WsgRouteState.h"
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -79,6 +83,9 @@ std::vector<std::string> PlayerbotAI::dispel_whitelist = {
     // Garfrost reapplies Permafrost every 2 seconds while the boss has line of sight; dispelling it only
     // burns the healer's global cooldowns (heroic PoS: a priest spent 40 seconds casting Dispel Magic).
     "permafrost",
+    "dreamless sleep",
+    "greater dreamless sleep",
+    "major dreamless sleep",
 };
 
 std::vector<std::string>& split(std::string const s, char delim, std::vector<std::string>& elems);
@@ -497,6 +504,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     bool isCasting = bot->IsNonMeleeSpellCast(true);
     if (bot->IsInCombat())
     {
+        // RPG move action may not run in combat, so reset its stuck timer here
+        rpgInfo.stuckTs = getMSTime();
+        rpgInfo.stuckAttempts = 0;
+
         if (!inCombat)
         {
             // "attackers" is cached for 1 s; refresh it so the assist actions see the new attacker
@@ -512,6 +523,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     {
         if (inCombat && !isCasting)
             ResetActionDuration();
+
+        // after combat, measure travel progress from the current spot
+        if (inCombat)
+            rpgInfo.nearestMoveFarDis = FLT_MAX;
 
         inCombat = false;
     }
@@ -671,7 +686,7 @@ bool PlayerbotAI::UpdateAIReaction(uint32 elapsed, bool minimal, bool canControl
         if (reaction)
         {
             if (reaction->ShouldInterruptCast())
-                bot->InterruptNonMeleeSpells(true);
+                bot->CastStop();
 
             if (reaction->ShouldInterruptMovement())
                 bot->StopMoving();
@@ -769,10 +784,13 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
     if (!bot->GetMap())
         return; // instances are created and destroyed on demand
 
-    // kinda expensive call to make on every single updateAI, do we really need this information?
+    // Only build the metric name when the profiler is enabled; start() returns nullptr otherwise.
+    PerfMonitorOperation* pmo = nullptr;
+    if (sPerfMonitor.IsEnabled())
+    {
     std::string const mapString = WorldPosition(bot).isOverworld() ? std::to_string(bot->GetMapId()) : "I";
-    PerfMonitorOperation* pmo =
-        sPerfMonitor.start(PERF_MON_TOTAL, "PlayerbotAI::UpdateAIInternal " + mapString);
+        pmo = sPerfMonitor.start(PERF_MON_TOTAL, "PlayerbotAI::UpdateAIInternal " + mapString);
+    }
 
     ExternalEventHelper helper(aiObjectContext);
 
@@ -799,7 +817,8 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
     {
         WorldSession* botWorldSessionPtr = bot->GetSession();
         bool logout = botWorldSessionPtr->ShouldLogOut(time(nullptr));
-        if (!master || !master->GetSession()->GetPlayer())
+
+        if (!master || !master->IsInWorld() || !master->GetSession() || !master->GetSession()->GetPlayer())
             logout = true;
 
         if (bot->HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_RESTING) || bot->HasUnitState(UNIT_STATE_IN_FLIGHT) ||
@@ -808,7 +827,7 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
             logout = true;
         }
 
-        if (master &&
+        if (master && master->IsInWorld() &&
             (master->HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_RESTING) || master->HasUnitState(UNIT_STATE_IN_FLIGHT) ||
              (master->GetSession() &&
               master->GetSession()->HasPermission(rbac::RBAC_PERM_INSTANT_LOGOUT))))
@@ -950,6 +969,12 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
     if (filtered.empty())
         return;
 
+    // Security gate for all commands, including "debug" (same rule as the Player* overload).
+    if (!IsAllowedCommand(filtered) &&
+        !GetSecurity()->CheckLevelFor(PlayerbotSecurityLevel::PLAYERBOT_SECURITY_ALLOW_ALL,
+                                      type != CHAT_MSG_WHISPER, &fromPlayer))
+        return;
+
     if (filtered.substr(0, 6) == "debug ")
     {
         std::string response = HandleRemoteCommand(filtered.substr(6));
@@ -961,9 +986,6 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
     }
 
     bool const allowedCommand = IsAllowedCommand(filtered);
-    if (!allowedCommand && !GetSecurity()->CheckLevelFor(PlayerbotSecurityLevel::PLAYERBOT_SECURITY_ALLOW_ALL,
-                                                         type != CHAT_MSG_WHISPER, &fromPlayer))
-        return;
 
     PlayerbotSecurityLevel const requiredLevel =
         allowedCommand ? PLAYERBOT_SECURITY_DENY_ALL : PLAYERBOT_SECURITY_ALLOW_ALL;
@@ -1298,6 +1320,11 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
     if (filtered.empty())
         return;
 
+    // Gate "debug" to prevent AI state leaking to INVITE-level players.
+    if (!IsAllowedCommand(filtered) &&
+        (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_ALLOW_ALL, type != CHAT_MSG_WHISPER, fromPlayer)))
+        return;
+
     if (filtered.substr(0, 6) == "debug ")
     {
         std::string const response = HandleRemoteCommand(filtered.substr(6));
@@ -1308,9 +1335,6 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         return;
     }
     bool const allowedCommand = IsAllowedCommand(filtered);
-    if (!allowedCommand &&
-        (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_ALLOW_ALL, type != CHAT_MSG_WHISPER, fromPlayer)))
-        return;
 
     PlayerbotSecurityLevel const requiredLevel =
         allowedCommand ? PLAYERBOT_SECURITY_INVITE : PLAYERBOT_SECURITY_ALLOW_ALL;
@@ -1717,7 +1741,7 @@ int32 PlayerbotAI::CalculateGlobalCooldown(uint32 spellid)
     if (!spellid)
         return 0;
 
-    if (bot->HasSpellCooldown(spellid))
+    if (bot->GetSpellHistory()->HasCooldown(spellid))
         return sPlayerbotAIConfig.GlobalCoolDown;
 
     return sPlayerbotAIConfig.ReactDelay;
@@ -1950,12 +1974,12 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 {
     static const std::vector<std::string> allInstanceStrategies =
     {
-        "aq20", "blacktemple", "bwl", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon",
+        "aq20", "aq40", "blacktemple", "bwl", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon",
         "moltencore", "naxx", "onyxia", "rs", "ssc", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-ramp",
         "tbc-seth", "tbc-ub", "tempestkeep", "ulduar", "voa", "wotlk-an", "wotlk-cos", "wotlk-dtk",
         "wotlk-eoe", "wotlk-fos", "wotlk-gd", "wotlk-hol", "wotlk-hor", "wotlk-hos", "wotlk-nex", "wotlk-occ",
         "wotlk-ok", "wotlk-os", "wotlk-pos", "wotlk-toc", "wotlk-uk", "wotlk-up", "wotlk-vh",
-        "zulaman"
+        "zulaman", "zulgurub"
     };
 
     for (std::string const& strat : allInstanceStrategies)
@@ -1970,6 +1994,9 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         case 249:
             strategyName = "onyxia";  // Onyxia's Lair
             break;
+        case 309:
+            strategyName = "zulgurub";  // Zul'Gurub
+            break;
         case 409:
             strategyName = "moltencore";  // Molten Core
             break;
@@ -1978,6 +2005,9 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             break;
         case 509:
             strategyName = "aq20";  // Ruins of Ahn'Qiraj
+            break;
+        case 531:
+            strategyName = "aq40";  // Temple of Ahn'Qiraj
             break;
         case 532:
             strategyName = "karazhan";  // Karazhan
@@ -3668,7 +3698,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
         return false;
     }
 
-    if (bot->HasSpellCooldown(spellid))
+    if (bot->GetSpellHistory()->HasCooldown(spellid))
     {
         if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
             LOG_DEBUG("playerbots", "Can cast spell failed. Spell not has cooldown. - target name: {}, spellid: {}, bot name: {}",
@@ -3795,7 +3825,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, GameObject* goTarget, bool checkH
     if (checkHasSpell && !bot->HasSpell(spellid))
         return false;
 
-    if (bot->HasSpellCooldown(spellid))
+    if (bot->GetSpellHistory()->HasCooldown(spellid))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellid);
@@ -3851,7 +3881,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, float x, float y, float z, bool c
     if (checkHasSpell && !bot->HasSpell(spellid))
         return false;
 
-    if (bot->HasSpellCooldown(spellid))
+    if (bot->GetSpellHistory()->HasCooldown(spellid))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellid);
@@ -4291,6 +4321,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     }
     else
     {
+        delete spell;
         return false;
     }
 
@@ -4312,12 +4343,12 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     }
 
     SpellCastResult const prepareResult = spell->prepare(&targets);
-    if (prepareResult != SPELL_CAST_OK &&
-        (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster())))
+    if (prepareResult != SPELL_CAST_OK)
     {
-        // Note: this overload has always reported success regardless of prepare(); only logging is added here.
-        LOG_DEBUG("playerbots", "Spell prepare failed (ground target). - spellid: {}, bot name: {}, result: {}",
-            spellId, bot->GetName(), static_cast<uint32>(prepareResult));
+        if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
+            LOG_DEBUG("playerbots", "Spell prepare failed (ground target). - spellid: {}, bot name: {}, result: {}",
+                spellId, bot->GetName(), static_cast<uint32>(prepareResult));
+        return false;
     }
 
     // WaitForSpellCast(spell);
@@ -4387,7 +4418,7 @@ bool PlayerbotAI::CanCastVehicleSpell(uint32 spellId, Unit* target)
     if (!IsValidUnit(spellTarget))
         return false;
 
-    if (vehicleBase->HasSpellCooldown(spellId))
+    if (vehicleBase->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
@@ -6004,6 +6035,41 @@ Item* PlayerbotAI::FindOpenableItem() const
         });
 }
 
+namespace
+{
+    // Items like clams loot via an on-use SPELL_EFFECT_CREATE_RANDOM_ITEM spell, not ITEM_FLAG_HAS_LOOT.
+    bool IsCreateRandomItemSpell(uint32 spellId)
+    {
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+        if (!spellInfo || spellInfo->Effects[0].Effect != SPELL_EFFECT_CREATE_RANDOM_ITEM)
+            return false;
+
+        return spellInfo->TargetCreatureType == 0 && spellInfo->RequiresSpellFocus == 0 &&
+               spellInfo->CasterAuraState == 0 && spellInfo->TargetAuraState == 0 && spellInfo->MaxLevel == 0 &&
+               spellInfo->BaseLevel == 0;
+    }
+}
+
+Item* PlayerbotAI::FindOpenJunkItem() const
+{
+    return FindItemInInventory(
+        [](ItemTemplate const* itemTemplate) -> bool
+        {
+            // Misc/Junk is accepted for custom content; stock data only matches clams.
+            bool const openJunkClass =
+                (itemTemplate->Class == ITEM_CLASS_TRADE_GOODS &&
+                 itemTemplate->SubClass == ITEM_SUBCLASS_TRADE_GOODS_OTHER) ||
+                (itemTemplate->Class == ITEM_CLASS_MISC && itemTemplate->SubClass == ITEM_SUBCLASS_JUNK);
+            // UseItemAuto would accept a StartQuest item's quest instead of casting its loot spell.
+            if (!openJunkClass || !itemTemplate->HasFlag(ITEM_FLAG_PLAYERCAST) || itemTemplate->StartQuest != 0)
+                return false;
+
+            return itemTemplate->Spells[0].SpellId != 0 &&
+                   itemTemplate->Spells[0].SpellTrigger == ITEM_SPELLTRIGGER_ON_USE &&
+                   IsCreateRandomItemSpell(itemTemplate->Spells[0].SpellId);
+        });
+}
+
 Item* PlayerbotAI::FindLockedItem() const
 {
     return FindItemInInventory(
@@ -6051,44 +6117,48 @@ Item* PlayerbotAI::FindStoneFor(Item* weapon) const
     if (!item_template)
         return nullptr;
 
-    static const std::vector<uint32_t> uPrioritizedSharpStoneIds = {
-        ADAMANTITE_SHARPENING_STONE, FEL_SHARPENING_STONE,   ELEMENTAL_SHARPENING_STONE, DENSE_SHARPENING_STONE,
-        SOLID_SHARPENING_STONE,      HEAVY_SHARPENING_STONE, COARSE_SHARPENING_STONE,    ROUGH_SHARPENING_STONE};
+    // Weapons only: a shield's SHIELD (6) collides with POLEARM (6).
+    if (item_template->Class != ITEM_CLASS_WEAPON)
+        return nullptr;
 
-    static const std::vector<uint32_t> uPrioritizedWeightStoneIds = {
-        ADAMANTITE_WEIGHTSTONE, FEL_WEIGHTSTONE,    ELEMENTAL_SHARPENING_STONE, DENSE_WEIGHTSTONE, SOLID_WEIGHTSTONE,
-        HEAVY_WEIGHTSTONE,      COARSE_WEIGHTSTONE, ROUGH_WEIGHTSTONE};
+    // The use spell's weapon mask decides fit; list is best-first.
+    static const std::vector<uint32_t> uPrioritizedStoneIds = {
+        ADAMANTITE_SHARPENING_STONE, ADAMANTITE_WEIGHTSTONE, FEL_SHARPENING_STONE,   FEL_WEIGHTSTONE,
+        ELEMENTAL_SHARPENING_STONE,  DENSE_SHARPENING_STONE, DENSE_WEIGHTSTONE,      SOLID_SHARPENING_STONE,
+        SOLID_WEIGHTSTONE,           HEAVY_SHARPENING_STONE, HEAVY_WEIGHTSTONE,      COARSE_SHARPENING_STONE,
+        COARSE_WEIGHTSTONE,          ROUGH_SHARPENING_STONE, ROUGH_WEIGHTSTONE};
 
-    Item* stone = nullptr;
-    ItemTemplate const* pProto = weapon->GetTemplate();
-    if (pProto && (pProto->SubClass == ITEM_SUBCLASS_WEAPON_SWORD || pProto->SubClass == ITEM_SUBCLASS_WEAPON_SWORD2 ||
-                   pProto->SubClass == ITEM_SUBCLASS_WEAPON_AXE || pProto->SubClass == ITEM_SUBCLASS_WEAPON_AXE2 ||
-                   pProto->SubClass == ITEM_SUBCLASS_WEAPON_DAGGER || pProto->SubClass == ITEM_SUBCLASS_WEAPON_POLEARM))
+    uint32 const subclassBit = 1u << item_template->SubClass;
+    for (uint32_t stoneId : uPrioritizedStoneIds)
     {
-        for (uint8 i = 0; i < std::size(uPrioritizedSharpStoneIds); ++i)
+        Item* stone = FindConsumable(stoneId);
+        if (!stone)
+            continue;
+
+        ItemTemplate const* stoneProto = stone->GetTemplate();
+        bool fits = false;
+        for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS && !fits; ++i)
         {
-            stone = FindConsumable(uPrioritizedSharpStoneIds[i]);
-            if (stone)
-            {
-                return stone;
-            }
-        }
-    }
-    else if (pProto &&
-             (pProto->SubClass == ITEM_SUBCLASS_WEAPON_MACE || pProto->SubClass == ITEM_SUBCLASS_WEAPON_MACE2 ||
-              pProto->SubClass == ITEM_SUBCLASS_WEAPON_STAFF || pProto->SubClass == ITEM_SUBCLASS_WEAPON_FIST))
-    {
-        for (uint8 i = 0; i < std::size(uPrioritizedWeightStoneIds); ++i)
-        {
-            stone = FindConsumable(uPrioritizedWeightStoneIds[i]);
-            if (stone)
-            {
-                return stone;
-            }
-        }
+            uint32 const spellId = stoneProto->Spells[i].SpellId;
+            if (!spellId)
+                continue;
+
+            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+            if (!spellInfo)
+                continue;
+
+            if (spellInfo->EquippedItemClass != -1 && spellInfo->EquippedItemClass != ITEM_CLASS_WEAPON)
+                continue;
+
+            fits = spellInfo->EquippedItemSubClassMask == 0 ||
+                   (spellInfo->EquippedItemSubClassMask & subclassBit) != 0;
     }
 
+        if (fits)
     return stone;
+    }
+
+    return nullptr;
 }
 
 Item* PlayerbotAI::FindOilFor(Item* weapon) const
@@ -6098,6 +6168,9 @@ Item* PlayerbotAI::FindOilFor(Item* weapon) const
 
     ItemTemplate const* item_template = weapon->GetTemplate();
     if (!item_template)
+        return nullptr;
+
+    if (item_template->Class != ITEM_CLASS_WEAPON)
         return nullptr;
 
     static const std::vector<uint32_t> uPrioritizedWizardOilIds = {
@@ -6286,6 +6359,78 @@ uint32 PlayerbotAI::GetInventoryItemsCountWithId(uint32 itemId)
     }
 
     return count;
+}
+
+void PlayerbotAI::ConsolidateItems()
+{
+    if (!bot || !bot->IsAlive())
+        return;
+
+    // Only entries with two or more stacks in the bags can be consolidated.
+    std::map<uint32, uint32> entryCounts;
+    for (Item* item : GetInventoryItems())
+        if (item && item->GetCount() > 0)
+            ++entryCounts[item->GetEntry()];
+
+    for (auto const& [entry, stackCount] : entryCounts)
+    {
+        if (stackCount < 2)
+            continue;
+
+        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+        if (!proto || proto->GetMaxStackSize() <= 1)
+            continue;
+
+        // Merge into the fullest partial stack through the core's drag-to-stack path, one move
+        // per pass. Each successful move removes one partial stack (a target fills or a source
+        // empties), so the initial stack count bounds the passes.
+        for (uint32 pass = 0; pass < stackCount; ++pass)
+        {
+            std::vector<Item*> stacks;
+            for (Item* item : GetInventoryItems())
+                if (item && item->GetEntry() == entry && item->GetCount() > 0)
+                    stacks.push_back(item);
+
+            if (stacks.size() < 2)
+                break;
+
+            // Target: the fullest stack that still has space.
+            Item* target = nullptr;
+            for (Item* item : stacks)
+                if (item->GetCount() < proto->GetMaxStackSize() && (!target || item->GetCount() > target->GetCount()))
+                    target = item;
+            if (!target)
+                break;  // all stacks are full
+
+            // Source: the largest other partial stack. A full stack must never be a source.
+            Item* source = nullptr;
+            for (Item* item : stacks)
+                if (item != target && item->GetCount() < proto->GetMaxStackSize() &&
+                    (!source || item->GetCount() > source->GetCount()))
+                    source = item;
+            if (!source)
+                break;
+
+            std::vector<uint32> before;
+            before.reserve(stacks.size());
+            for (Item* item : stacks)
+                before.push_back(item->GetCount());
+            std::sort(before.begin(), before.end());
+
+            // The core merges as much as fits and leaves any remainder in the source slot.
+            bot->SwapItem(source->GetPos(), target->GetPos());
+
+            // SwapItem can refuse (dead, busy) or move without merging; stop instead of retrying
+            // the same pair for the rest of the pass budget.
+            std::vector<uint32> after;
+            for (Item* item : GetInventoryItems())
+                if (item && item->GetEntry() == entry && item->GetCount() > 0)
+                    after.push_back(item->GetCount());
+            std::sort(after.begin(), after.end());
+            if (after == before)
+                break;
+        }
+    }
 }
 
 bool PlayerbotAI::HasItemInInventory(uint32 itemId)

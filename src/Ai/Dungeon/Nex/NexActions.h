@@ -7,7 +7,6 @@
 #ifndef PLAYERBOTS_NEXACTIONS_H
 #define PLAYERBOTS_NEXACTIONS_H
 
-#include "Action.h"
 #include "AttackAction.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"

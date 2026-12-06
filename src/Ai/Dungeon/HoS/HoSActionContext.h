@@ -7,7 +7,6 @@
 #ifndef PLAYERBOTS_HOSACTIONCONTEXT_H
 #define PLAYERBOTS_HOSACTIONCONTEXT_H
 
-#include "Action.h"
 #include "HoSActions.h"
 #include "NamedObjectContext.h"
 

@@ -9,9 +9,6 @@
 
 void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
-    // Maiden of Grief
-    // TODO: Jump into damage during shock of sorrow?
-
     // Krystallus
     // TODO: I think bots need to dismiss pets on this, or they nuke players they are standing close to
     triggers.push_back(new TriggerNode("ground slam"));
@@ -44,7 +41,6 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("tribunal flee searing gaze", ACTION_EMERGENCY + 10) }));
 
     // Sjonnir The Ironshaper
-    // Possibly tank in place in the middle of the room, assign a dps to adds?
     triggers.push_back(new TriggerNode("lightning ring",
         { NextAction("avoid lightning ring", ACTION_RAID + 5) }));
 }

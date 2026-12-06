@@ -12,7 +12,7 @@
 
 class WotlkDungeonUPTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonUPTriggerContext()
         {
             creators["skadi breath side"] = &WotlkDungeonUPTriggerContext::skadi_breath_side;

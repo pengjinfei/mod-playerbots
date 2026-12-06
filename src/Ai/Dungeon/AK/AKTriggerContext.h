@@ -12,7 +12,7 @@
 
 class WotlkDungeonOKTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonOKTriggerContext()
         {
             creators["nadox guardian"] = &WotlkDungeonOKTriggerContext::nadox_guardian;
@@ -22,7 +22,7 @@ class WotlkDungeonOKTriggerContext : public NamedObjectContext<Trigger>
             creators["shadow crash"] = &WotlkDungeonOKTriggerContext::shadow_crash;
             creators["taldaram flame sphere"] = &WotlkDungeonOKTriggerContext::taldaram_flame_sphere;
         }
-    private:
+private:
         static Trigger* nadox_guardian(PlayerbotAI* botAI) { return new NadoxGuardianTrigger(botAI); }
         static Trigger* jedoga_volunteer(PlayerbotAI* botAI) { return new JedogaVolunteerTrigger(botAI); }
         static Trigger* jedoga_worshipper(PlayerbotAI* botAI) { return new JedogaWorshipperTrigger(botAI); }

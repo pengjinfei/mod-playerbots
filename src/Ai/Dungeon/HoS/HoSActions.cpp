@@ -25,6 +25,7 @@
 #include "Spell.h"
 #include "SpellAuraEffects.h"
 #include "Timer.h"
+#include "ThreatHelpers.h"
 
 Unit* TribunalPickupProtectorAction::GetTarget() { return HoSTribunal::FindPickupProtectorTarget(botAI); }
 
@@ -737,7 +738,7 @@ bool KrystallusHealerReachTankAction::Execute(Event /*event*/)
 
 bool AvoidLightningRingAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "sjonnir the ironshaper");
+    Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");
     if (!boss) { return false; }
 
     float distance = bot->GetExactDist2d(boss->GetPosition());

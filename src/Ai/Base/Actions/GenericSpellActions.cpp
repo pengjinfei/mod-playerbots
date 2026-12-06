@@ -269,6 +269,16 @@ bool CastSpellAction::CanStartAttack(Unit* target)
     return !spellInfo || !spellInfo->IsAutoRepeatRangedSpell();
 }
 
+bool CastKnockbackSpellAction::IsBlocked(Player* bot, uint32 noKnockbackGlyph)
+{
+    return bot->GetMap()->IsDungeon() && !bot->HasAura(noKnockbackGlyph);
+}
+
+bool CastKnockbackSpellAction::isUseful()
+{
+    return !IsBlocked(bot, _noKnockbackGlyph) && CastSpellAction::isUseful();
+}
+
 bool CastSpellAction::isUseful()
 {
     auto const traceDecision = [this](bool useful, Unit const* target, char const* reason)
@@ -517,7 +527,8 @@ CastCureSpellAction::CastCureSpellAction(
 
 Value<Unit*>* CurePartyMemberAction::GetTargetValue()
 {
-    return context->GetValue<Unit*>("party member to dispel", dispelType);
+    std::string const qualifier = std::to_string(dispelType) + " " + spell;
+    return context->GetValue<Unit*>("party member to dispel", qualifier);
 }
 
 Value<Unit*>* BuffOnPartyAction::GetTargetValue()
@@ -779,7 +790,7 @@ bool UseTrinketAction::UseTrinket(Item* item)
     bot->GetSession()->HandleUseItemOpcode(packet);
 
     uint32 const now = getMSTime();
-    uint32 const cooldownDelay = bot->GetSpellCooldownDelay(spellId);
+    uint32 const cooldownDelay = bot->GetSpellHistory()->GetRemainingCooldown(spellId);
     if (cooldownDelay > 0)
     {
         if (itemSpellCooldown > 0)

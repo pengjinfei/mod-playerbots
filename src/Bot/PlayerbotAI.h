@@ -22,6 +22,7 @@
 #include "PlayerbotSecurity.h"
 #include "PlayerbotTextMgr.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "Util.h"
 #include "WorldPacket.h"
 #include <stack>
@@ -510,6 +511,7 @@ public:
     Item* FindAmmo() const;
     Item* FindBandage() const;
     Item* FindOpenableItem() const;
+    Item* FindOpenJunkItem() const;
     Item* FindLockedItem() const;
     Item* FindConsumable(uint32 itemId) const;
     Item* FindStoneFor(Item* weapon) const;
@@ -619,6 +621,14 @@ public:
     std::vector<Item*> GetInventoryAndEquippedItems();
     std::vector<Item*> GetInventoryItems();
     uint32 GetInventoryItemsCountWithId(uint32 itemId);
+
+    /**
+     * Consolidate all stackable items in the bot's bags: merge partial stacks of the same
+     * entry into the fullest stacks until at most one partial stack remains per entry
+     * (the client's "Consolidate" button; WotLK has no server-side equivalent). Uses the
+     * core's SwapItem merge path, so no quest/progress hooks fire for moved stacks.
+     */
+    void ConsolidateItems();
     bool HasItemInInventory(uint32 itemId);
     std::vector<std::pair<Quest const*, uint32>> GetCurrentQuestsRequiringItemId(uint32 itemId);
     uint32 GetReactDelay();

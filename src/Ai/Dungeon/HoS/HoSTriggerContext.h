@@ -12,7 +12,7 @@
 
 class WotlkDungeonHoSTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonHoSTriggerContext()
         {
             creators["ground slam"] = &WotlkDungeonHoSTriggerContext::ground_slam;

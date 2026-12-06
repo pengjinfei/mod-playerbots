@@ -12,7 +12,7 @@
 
 class WotlkDungeonVHTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonVHTriggerContext()
         {
             creators["erekem target"] = &WotlkDungeonVHTriggerContext::erekem_target;
@@ -22,7 +22,7 @@ class WotlkDungeonVHTriggerContext : public NamedObjectContext<Trigger>
             creators["cyanigosa positioning"] = &WotlkDungeonVHTriggerContext::cyanigosa_positioning;
             creators["portal keeper"] = &WotlkDungeonVHTriggerContext::portal_keeper;
         }
-    private:
+private:
         static Trigger* erekem_target(PlayerbotAI* botAI) { return new ErekemTargetTrigger(botAI); }
         static Trigger* ichoron_target(PlayerbotAI* botAI) { return new IchoronTargetTrigger(botAI); }
         static Trigger* void_shift(PlayerbotAI* botAI) { return new VoidShiftTrigger(botAI); }

@@ -12,7 +12,7 @@
 
 class WotlkDungeonGDTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonGDTriggerContext()
         {
             creators["poison nova"] = &WotlkDungeonGDTriggerContext::poison_nova;
@@ -23,7 +23,7 @@ class WotlkDungeonGDTriggerContext : public NamedObjectContext<Trigger>
             creators["slad'ran focus boss"] = &WotlkDungeonGDTriggerContext::sladran_focus_boss;
             creators["moorabi lancer retaliation"] = &WotlkDungeonGDTriggerContext::moorabi_lancer_retaliation;
         }
-    private:
+private:
         static Trigger* poison_nova(PlayerbotAI* botAI) { return new SladranPoisonNovaTrigger(botAI); }
         static Trigger* snake_wrap(PlayerbotAI* botAI) { return new SladranSnakeWrapTrigger(botAI); }
         static Trigger* sladran_stack_on_tank(PlayerbotAI* botAI) { return new SladranStackOnTankTrigger(botAI); }

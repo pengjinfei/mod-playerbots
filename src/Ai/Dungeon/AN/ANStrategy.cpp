@@ -14,8 +14,6 @@ void WotlkDungeonANStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     TrashCcPullStrategy::InitTriggers(triggers);
 
     // Krik'thir the Gatewatcher
-    // TODO: Add CC trigger while web wraps are casting?
-    // TODO: Bring healer closer than ranged dps to avoid fixates?
     triggers.push_back(new TriggerNode("krik'thir web wrap",
         { NextAction("attack web wrap", ACTION_RAID + 5) }));
     triggers.push_back(new TriggerNode("krik'thir watchers",

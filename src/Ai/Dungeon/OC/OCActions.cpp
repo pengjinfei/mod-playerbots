@@ -9,11 +9,11 @@
 #include "LastSpellCastValue.h"
 #include "OCTriggers.h"
 #include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool AvoidUnstableSphereAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "drakos the interrogator");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "drakos the interrogator")) { return false; }
 
     float radius = 12.0f;
     float extraDistance = 1.0f;
@@ -45,9 +45,7 @@ bool MountDrakeAction::Execute(Event /*event*/)
 {
     std::map<int32, int32> drakeAssignments;
     // Composition can be adjusted - both 3/1/1 and 2/2/1 are good default comps
-    // {Amber, Emerald, Ruby}
     std::vector<uint8> composition = {2, 2, 1};
-    // std::vector<uint8> composition = {3, 1, 1};
     int32 myIndex = botAI->GetGroupSlotIndex(bot);
 
     // With a master, subtract the player's chosen mount type from the composition so the player can play whichever
@@ -281,10 +279,9 @@ bool OccDrakeAttackAction::Execute(Event /*event*/)
 
 bool OccDrakeAttackAction::CastDrakeSpellAction(Unit* target, uint32 spellId, uint32 cooldown)
 {
-    if (botAI->CanCastVehicleSpell(spellId, target))
-        if (botAI->CastVehicleSpell(spellId, target))
+    if (botAI->CanCastVehicleSpell(spellId, target) && botAI->CastVehicleSpell(spellId, target))
         {
-            vehicleBase->AddSpellCooldown(spellId, 0, cooldown);
+            vehicleBase->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(cooldown));
             if (!sPlayerbotAIConfig.LogInGroupOnly)
                 LOG_DEBUG("playerbots", "drake-cast bot={} drake={} spell={} target={}", bot->GetName(),
                           vehicleBase->GetEntry(), spellId, target->GetName());
@@ -307,7 +304,7 @@ bool OccDrakeAttackAction::AmberDrakeAction(Unit* target)
     // Deal with enrage after shock charges, as Stop Time adds 5 charges and they may get wasted
     if (target->HasAura(SPELL_ENRAGED_ASSAULT) &&
         !target->HasAura(SPELL_STOP_TIME) &&
-        !vehicleBase->HasSpellCooldown(SPELL_STOP_TIME))
+        !vehicleBase->GetSpellHistory()->HasCooldown(SPELL_STOP_TIME))
     {
         if (CastDrakeSpellAction(target, SPELL_STOP_TIME, 60000))
             return true;
@@ -412,7 +409,7 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
     if (evasiveCharges)
     {
         if (evasiveManeuvers &&
-            !vehicleBase->HasSpellCooldown(SPELL_MARTYR) &&
+            !vehicleBase->GetSpellHistory()->HasCooldown(SPELL_MARTYR) &&
             evasiveManeuvers->GetDuration() > 10000 &&
             evasiveCharges->GetStackAmount() >= 5)
         {
@@ -420,7 +417,7 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
                 return true;
         }
 
-        if (!vehicleBase->HasSpellCooldown(SPELL_EVASIVE_MANEUVERS) &&
+        if (!vehicleBase->GetSpellHistory()->HasCooldown(SPELL_EVASIVE_MANEUVERS) &&
             evasiveCharges->GetStackAmount() >= 10)
         {
             if (CastDrakeSpellAction(vehicleBase, SPELL_EVASIVE_MANEUVERS, 5000))
@@ -434,8 +431,7 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
 
 bool AvoidArcaneExplosionAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "mage-lord urom");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "mage-lord urom")) { return false; }
 
     Position const* closestPos = nullptr;
 
@@ -449,7 +445,8 @@ bool AvoidArcaneExplosionAction::Execute(Event /*event*/)
 
     if (!closestPos) { return false; }
 
-    return MoveNear(bot->GetMapId(), closestPos->GetPositionX(), closestPos->GetPositionY(), closestPos->GetPositionZ(), 2.0f, MovementPriority::MOVEMENT_COMBAT);
+    return MoveNear(bot->GetMapId(), closestPos->GetPositionX(), closestPos->GetPositionY(),
+                    closestPos->GetPositionZ(), 2.0f, MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool TimeBombSpreadAction::Execute(Event /*event*/)

@@ -7,16 +7,14 @@
 #ifndef PLAYERBOTS_UKACTIONCONTEXT_H
 #define PLAYERBOTS_UKACTIONCONTEXT_H
 
-#include "Action.h"
-#include "MovementActions.h"
 #include "NamedObjectContext.h"
-#include "TellLosAction.h"
 #include "UKActions.h"
 
 class WotlkDungeonUKActionContext : public NamedObjectContext<Action>
 {
-    public:
-        WotlkDungeonUKActionContext() {
+public:
+    WotlkDungeonUKActionContext()
+    {
             creators["attack frost tomb"] = &WotlkDungeonUKActionContext::attack_frost_tomb;
             creators["attack dalronn"] = &WotlkDungeonUKActionContext::attack_dalronn;
             creators["ingvar get behind"] = &WotlkDungeonUKActionContext::ingvar_get_behind;
@@ -29,7 +27,7 @@ class WotlkDungeonUKActionContext : public NamedObjectContext<Action>
             creators["ingvar keep range"] = &WotlkDungeonUKActionContext::ingvar_keep_range;
             creators["ingvar regain los"] = &WotlkDungeonUKActionContext::ingvar_regain_los;
         }
-    private:
+private:
         static Action* attack_frost_tomb(PlayerbotAI* botAI) { return new AttackFrostTombAction(botAI); }
         static Action* attack_dalronn(PlayerbotAI* botAI) { return new AttackDalronnAction(botAI); }
         static Action* ingvar_get_behind(PlayerbotAI* botAI) { return new IngvarGetBehindAction(botAI); }

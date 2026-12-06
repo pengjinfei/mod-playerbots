@@ -11,10 +11,8 @@
 
 class KrystallusMultiplier : public Multiplier
 {
-    public:
+public:
         KrystallusMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "krystallus") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 
@@ -27,10 +25,8 @@ public:
 
 class SjonnirMultiplier : public Multiplier
 {
-    public:
+public:
         SjonnirMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "sjonnir the ironshaper") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 

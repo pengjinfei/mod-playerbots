@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 #include <list>
+#include "ThreatHelpers.h"
+#include "UKTriggers.h"
 
 namespace
 {
@@ -66,9 +68,6 @@ bool AttackFrostTombAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool AttackFrostTombAction::Execute(Event /*event*/)
 {
     Unit* frostTomb = nullptr;
-
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto& target : targets)
@@ -87,10 +86,9 @@ bool AttackFrostTombAction::Execute(Event /*event*/)
     return Attack(frostTomb);
 }
 
-// TODO: Possibly add player stacking behaviour close to tank, to prevent Skarvald charging ranged
 bool AttackDalronnAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "dalronn the controller");
+    Unit* boss = FindThreatTarget(bot, "dalronn the controller");
     if (!boss) { return false; }
 
     if (AI_VALUE(Unit*, "current target") == boss)
@@ -122,7 +120,7 @@ bool IngvarDodgeSmashAction::isUseful()
 }
 bool IngvarDodgeSmashAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss) { return false; }
 
     // The script roots Ingvar for 3.75 s and disables its rotation for the whole 3 s cast,

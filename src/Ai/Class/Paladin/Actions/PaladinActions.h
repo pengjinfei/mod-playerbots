@@ -84,78 +84,6 @@ public:
     bool isUseful() override;
 };
 
-class CastBlessingOfMightAction : public CastBuffSpellAction
-{
-public:
-    CastBlessingOfMightAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "blessing of might") {}
-
-    bool Execute(Event event) override;
-};
-
-class CastBlessingOfMightOnPartyAction : public BuffOnPartyAction
-{
-public:
-    CastBlessingOfMightOnPartyAction(PlayerbotAI* botAI) : BuffOnPartyAction(botAI, "blessing of might") {}
-
-    std::string const getName() override { return "blessing of might on party"; }
-    Unit* GetTarget() override;
-    Value<Unit*>* GetTargetValue() override;
-    bool Execute(Event event) override;
-};
-
-class CastBlessingOfWisdomAction : public CastBuffSpellAction
-{
-public:
-    CastBlessingOfWisdomAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "blessing of wisdom") {}
-
-    bool Execute(Event event) override;
-};
-
-class CastBlessingOfWisdomOnPartyAction : public BuffOnPartyAction
-{
-public:
-    CastBlessingOfWisdomOnPartyAction(PlayerbotAI* botAI) : BuffOnPartyAction(botAI, "blessing of wisdom") {}
-
-    std::string const getName() override { return "blessing of wisdom on party"; }
-    Unit* GetTarget() override;
-    Value<Unit*>* GetTargetValue() override;
-    bool Execute(Event event) override;
-};
-
-class CastBlessingOfKingsAction : public CastBuffSpellAction
-{
-public:
-    CastBlessingOfKingsAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "blessing of kings") {}
-};
-
-class CastBlessingOfKingsOnPartyAction : public BuffOnPartyAction
-{
-public:
-    CastBlessingOfKingsOnPartyAction(PlayerbotAI* botAI) : BuffOnPartyAction(botAI, "blessing of kings") {}
-
-    std::string const getName() override { return "blessing of kings on party"; }
-    Unit* GetTarget() override;
-    Value<Unit*>* GetTargetValue() override; // added for Sanctuary priority
-    bool Execute(Event event) override;      // added for 2 paladins logic
-};
-
-class CastBlessingOfSanctuaryAction : public CastBuffSpellAction
-{
-public:
-    CastBlessingOfSanctuaryAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "blessing of sanctuary") {}
-};
-
-class CastBlessingOfSanctuaryOnPartyAction : public BuffOnPartyAction
-{
-public:
-    CastBlessingOfSanctuaryOnPartyAction(PlayerbotAI* botAI) : BuffOnPartyAction(botAI, "blessing of sanctuary") {}
-
-    std::string const getName() override { return "blessing of sanctuary on party"; }
-    Unit* GetTarget() override;
-    Value<Unit*>* GetTargetValue() override;
-    bool Execute(Event event) override;
-};
-
 class CastHolyLightAction : public CastHealingSpellAction
 {
 public:
@@ -345,7 +273,7 @@ END_SPELL_ACTION()
 class CastHolyShieldAction : public CastBuffSpellAction
 {
 public:
-    CastHolyShieldAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "holy shield") {}
+    CastHolyShieldAction(PlayerbotAI* botAI);
 };
 
 class CastRedemptionAction : public ResurrectPartyMemberAction
@@ -394,15 +322,14 @@ public:
     bool isUseful() override;
 };
 
-// 2026-09-16：法术名从 TBC 旧名 "blessing of protection" 改成 WotLK 的 "hand of protection"。
-// `SpellIdValue::Calculate()` 是**按名字**在 bot 已学法术里查的，而 DBC 里 1022/5599/10278
-// 的名字在 WotLK 是 "Hand of Protection"（1044 自由之手、1038 拯救之手、6940 牺牲之手同批改名；
-// Blessing of Might/Wisdom/Kings/Sanctuary 没改名，那四个是对的）。
-// 名字对不上 → 查不到法术 id → 动作永远 isPossible=false。
-// 这是藏在 `PartyMemberToProtect` 那行死代码**后面**的第二个独立缺陷：把死代码打通之后，
-// 牧师的 `pain suppression on party` 立刻从 0.18 次/场 跳到 1 次/场，而圣骑士这条仍然 0 次
-// —— 因为它卡在这里。
-PROTECT_ACTION(CastBlessingOfProtectionProtectAction, "hand of protection");
+class CastHandOfProtectionOnPartyAction : public CastProtectSpellAction, public PartyMemberActionNameSupport
+{
+public:
+    CastHandOfProtectionOnPartyAction(PlayerbotAI* botAI)
+        : CastProtectSpellAction(botAI, "hand of protection"), PartyMemberActionNameSupport("hand of protection") {}
+
+    std::string const getName() override { return PartyMemberActionNameSupport::getName(); }
+};
 
 class CastDivinePleaAction : public CastBuffSpellAction
 {

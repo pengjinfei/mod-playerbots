@@ -8,13 +8,13 @@
 #define PLAYERBOTS_AKACTIONCONTEXT_H
 
 #include "AKActions.h"
-#include "Action.h"
 #include "NamedObjectContext.h"
 
 class WotlkDungeonOKActionContext : public NamedObjectContext<Action>
 {
-    public:
-        WotlkDungeonOKActionContext() {
+public:
+    WotlkDungeonOKActionContext()
+    {
             creators["attack nadox guardian"] = &WotlkDungeonOKActionContext::attack_nadox_guardian;
             creators["attack jedoga volunteer"] = &WotlkDungeonOKActionContext::attack_jedoga_volunteer;
             creators["attack jedoga worshipper"] = &WotlkDungeonOKActionContext::attack_jedoga_worshipper;
@@ -22,7 +22,7 @@ class WotlkDungeonOKActionContext : public NamedObjectContext<Action>
             creators["avoid shadow crash"] = &WotlkDungeonOKActionContext::avoid_shadow_crash;
             creators["avoid flame sphere"] = &WotlkDungeonOKActionContext::avoid_flame_sphere;
         }
-    private:
+private:
         static Action* attack_nadox_guardian(PlayerbotAI* botAI) { return new AttackNadoxGuardianAction(botAI); }
         static Action* attack_jedoga_volunteer(PlayerbotAI* botAI) { return new AttackJedogaVolunteerAction(botAI); }
         static Action* attack_jedoga_worshipper(PlayerbotAI* botAI) { return new AttackJedogaWorshipperAction(botAI); }

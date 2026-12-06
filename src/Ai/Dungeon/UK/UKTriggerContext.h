@@ -12,7 +12,7 @@
 
 class WotlkDungeonUKTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonUKTriggerContext()
         {
             creators["keleseth frost tomb"] = &WotlkDungeonUKTriggerContext::keleseth_frost_tomb;
@@ -27,7 +27,7 @@ class WotlkDungeonUKTriggerContext : public NamedObjectContext<Trigger>
             creators["ingvar ranged clearance"] = &WotlkDungeonUKTriggerContext::ingvar_ranged_clearance;
             creators["ingvar los lost"] = &WotlkDungeonUKTriggerContext::ingvar_los_lost;
         }
-    private:
+private:
         static Trigger* keleseth_frost_tomb(PlayerbotAI* botAI) { return new KelesethFrostTombTrigger(botAI); }
         static Trigger* dalronn_priority_target(PlayerbotAI* botAI) { return new DalronnDpsTrigger(botAI); }
         static Trigger* ingvar_dreadful_roar(PlayerbotAI* botAI) { return new IngvarDreadfulRoarTrigger(botAI); }

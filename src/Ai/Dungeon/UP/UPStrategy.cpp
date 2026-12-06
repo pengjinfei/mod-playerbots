@@ -10,10 +10,6 @@
 
 void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
-    // Svala Sorrowgrave
-
-    // Gortok Palehoof
-
     // Skadi the Ruthless
     triggers.push_back(new TriggerNode("skadi landed",
         { NextAction("skadi tank landed", ACTION_RAID + 7) }));
@@ -31,7 +27,6 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("avoid skadi whirlwind", ACTION_RAID + 4) }));
 
     // King Ymiron
-    // May need to avoid orb.. unclear if the generic avoid AoE does this well
     triggers.push_back(new TriggerNode("ymiron bane",
         { NextAction("ymiron bane stop attack", ACTION_RAID + 5) }));
 }

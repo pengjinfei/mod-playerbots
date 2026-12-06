@@ -7,13 +7,12 @@
 #ifndef PLAYERBOTS_POSACTIONCONTEXT_H
 #define PLAYERBOTS_POSACTIONCONTEXT_H
 
-#include "Action.h"
 #include "NamedObjectContext.h"
 #include "PoSActions.h"
 
 class WotlkDungeonPoSActionContext : public NamedObjectContext<Action>
 {
-    public:
+public:
         WotlkDungeonPoSActionContext()
         {
             creators["ick and krick"] = &WotlkDungeonPoSActionContext::ick_and_krick;
@@ -21,7 +20,7 @@ class WotlkDungeonPoSActionContext : public NamedObjectContext<Action>
             creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
             creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
         }
-    private:
+private:
         static Action* ick_and_krick(PlayerbotAI* botAI) { return new IckAndKrickAction(botAI); }
         static Action* tyrannus(PlayerbotAI* botAI) { return new TyrannusAction(botAI); }
         static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }

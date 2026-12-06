@@ -8,8 +8,6 @@
 #define PLAYERBOTS_ANTRIGGERS_H
 
 #include "DungeonStrategyUtils.h"
-#include "GenericTriggers.h"
-#include "PlayerbotAIConfig.h"
 #include "Trigger.h"
 
 enum AzjolNerubIDs

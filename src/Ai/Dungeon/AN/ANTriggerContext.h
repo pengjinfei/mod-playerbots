@@ -12,7 +12,7 @@
 
 class WotlkDungeonANTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonANTriggerContext()
         {
             creators["krik'thir web wrap"] = &WotlkDungeonANTriggerContext::krikthir_web_wrap;
@@ -29,7 +29,7 @@ class WotlkDungeonANTriggerContext : public NamedObjectContext<Trigger>
             creators["anub'arak heroism"] = &WotlkDungeonANTriggerContext::anubarak_heroism;
             creators["anub'arak melee front"] = &WotlkDungeonANTriggerContext::anubarak_melee_front;
         }
-    private:
+private:
         static Trigger* krikthir_web_wrap(PlayerbotAI* botAI) { return new KrikthirWebWrapTrigger(botAI); }
         static Trigger* krikthir_watchers(PlayerbotAI* botAI) { return new KrikthirWatchersTrigger(botAI); }
         static Trigger* hadronox_tank_acid(PlayerbotAI* botAI) { return new HadronoxTankAcidTrigger(botAI); }

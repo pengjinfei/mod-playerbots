@@ -7,11 +7,14 @@
 #include "PaladinTriggers.h"
 
 #include "GenericBuffUtils.h"
-#include "PaladinActions.h"
-#include "PaladinGreaterBlessingAction.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
 #include "Timer.h"
+
+HolyShieldTrigger::HolyShieldTrigger(PlayerbotAI* botAI)
+    : BuffTrigger(botAI, "holy shield", 1, false, false, ai::paladin::HOLY_SHIELD_REFRESH_MS)
+{
+}
 
 bool SealTrigger::IsActive()
 {
@@ -26,14 +29,6 @@ bool CrusaderAuraTrigger::IsActive()
 {
     Unit* target = GetTarget();
     return AI_VALUE2(bool, "mounted", "self target") && !botAI->HasAura("crusader aura", target);
-}
-
-bool BlessingTrigger::IsActive()
-{
-    Unit* target = GetTarget();
-    return SpellTrigger::IsActive() &&
-           !botAI->HasAnyAuraOf(target, "blessing of might", "blessing of wisdom",
-                                "blessing of kings", "blessing of sanctuary", nullptr);
 }
 
 bool DivineShieldLowHealthTrigger::IsActive()
@@ -108,30 +103,4 @@ bool PartyMemberMeleeAggroTrigger::IsActive()
 bool NotSensingUndeadTrigger::IsActive()
 {
     return !botAI->HasAura("sense undead", bot);
-}
-
-bool GreaterBlessingNeededTrigger::IsActive()
-{
-    if (!ai::gbless::IsEligibleGroupForAutoBlessings(bot->GetGroup()))
-        return false;
-
-    if (ai::buff::ShouldDeferGreaterBlessingAssignmentForRecentLogin(bot))
-        return false;
-
-    Group* group = bot->GetGroup();
-    uint32 const groupKey = group ? group->GetLeaderGUID().GetCounter() : 0;
-
-    Value<ai::gbless::CachedPendingBlessingAssignment>* pendingValue =
-        context->GetValue<ai::gbless::CachedPendingBlessingAssignment>("greater blessing pending assignment");
-    if (!pendingValue)
-        return false;
-
-    ai::gbless::CachedPendingBlessingAssignment pendingAssignment = pendingValue->Get();
-    if (pendingAssignment.groupKey != groupKey)
-    {
-        pendingValue->Reset();
-        pendingAssignment = pendingValue->Get();
-    }
-
-    return pendingAssignment.valid && pendingAssignment.groupKey == groupKey;
 }

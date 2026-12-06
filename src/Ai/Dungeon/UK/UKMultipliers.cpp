@@ -9,6 +9,8 @@
 #include "Creature.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 #include "UKActions.h"
 #include "UKTriggers.h"
 
@@ -17,8 +19,7 @@
 
 float PrinceKelesethMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "prince keleseth");
-    if (!boss) { return 1.0f; }
+    if (!FindThreatTarget(bot, "prince keleseth")) { return 1.0f; }
 
     // Suppress auto-targeting behaviour only when a tomb is up
     if (dynamic_cast<DpsAssistAction*>(action))
@@ -39,7 +40,7 @@ float PrinceKelesethMultiplier::GetValue(Action* action)
 float SkarvaldAndDalronnMultiplier::GetValue(Action* action)
 {
     // Only need to deal with Dalronn here. If he's dead, just fall back to normal dps strat
-    Unit* dalronn = AI_VALUE2(Unit*, "find target", "dalronn the controller");
+    Unit* dalronn = FindThreatTarget(bot, "dalronn the controller");
     if (!dalronn) { return 1.0f; }
 
     // Only suppress DpsAssistAction if Dalronn is alive
@@ -52,9 +53,9 @@ float SkarvaldAndDalronnMultiplier::GetValue(Action* action)
 
 float IngvarThePlundererMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ingvar the plunderer");
-    bool isTank = PlayerbotAI::IsTank(bot);
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss) { return 1.0f; }
+    bool isTank = PlayerbotAI::IsTank(bot);
 
     // 暗影斧落在随机成员脚下，光环 42750 每秒在 5 码内触发一次 42751。麻烦不在规避
     // 动作本身——它被执行时是有效的——而在 `PlayerbotAI::UpdateAI`：自身施法处于

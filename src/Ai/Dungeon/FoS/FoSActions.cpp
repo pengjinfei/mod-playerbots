@@ -7,12 +7,14 @@
 #include "FoSActions.h"
 
 #include <cmath>
+#include "FoSTriggers.h"
 
 #include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool MoveFromBronjahmAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "bronjahm");
+    Unit* boss = FindThreatTarget(bot, "bronjahm");
     if (!boss)
         return false;
 
@@ -60,7 +62,7 @@ bool AttackCorruptedSoulFragmentAction::Execute(Event /*event*/)
 
 bool BronjahmGroupPositionAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "bronjahm");
+    Unit* boss = FindThreatTarget(bot, "bronjahm");
     if (!boss)
         return false;
 
@@ -150,7 +152,7 @@ bool BronjahmGroupPositionAction::isUseful() { return true; }
 
 bool DevourerOfSoulsAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "devourer of souls");
+    Unit* boss = FindThreatTarget(bot, "devourer of souls");
     if (!boss)
         return false;
 

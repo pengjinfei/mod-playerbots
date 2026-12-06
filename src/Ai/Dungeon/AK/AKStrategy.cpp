@@ -39,9 +39,6 @@ void WotlkDungeonOKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("shadow crash",
         { NextAction("avoid shadow crash", ACTION_MOVE + 5) }));
     // Volazj is not implemented properly in AC, insanity phase does nothing.
-
-    // Amanitar (Heroic Only)
-    // TODO: once I get to heroics
 }
 
 void WotlkDungeonOKStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)

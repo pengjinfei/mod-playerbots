@@ -11,10 +11,8 @@
 
 class KrikthirMultiplier : public Multiplier
 {
-    public:
+public:
         KrikthirMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "krik'thir the gatewatcher") {}
-
-    public:
         float GetValue(Action* action) override;
 };
 

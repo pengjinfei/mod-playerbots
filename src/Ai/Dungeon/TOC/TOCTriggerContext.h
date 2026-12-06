@@ -12,7 +12,7 @@
 
 class WotlkDungeonToCTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonToCTriggerContext()
         {
             creators["toc lance"] = &WotlkDungeonToCTriggerContext::toc_lance;
@@ -22,7 +22,7 @@ class WotlkDungeonToCTriggerContext : public NamedObjectContext<Trigger>
             creators["toc eadric"] = &WotlkDungeonToCTriggerContext::toc_eadric;
             creators["toc paletress shield"] = &WotlkDungeonToCTriggerContext::toc_paletress_shield;
         }
-    private:
+private:
         static Trigger* toc_lance(PlayerbotAI* botAI) { return new ToCLanceTrigger(botAI); }
         static Trigger* toc_ue_lance(PlayerbotAI* botAI) { return new ToCUELanceTrigger(botAI); }
         static Trigger* toc_mount_near(PlayerbotAI* botAI) { return new ToCMountNearTrigger(botAI); }

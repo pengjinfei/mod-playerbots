@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include "ThreatHelpers.h"
 
 Unit* NearestFlameSphere(Player* bot, float range)
 {
@@ -275,19 +276,13 @@ bool NadoxGuardianTrigger::IsActive()
 {
     if (PlayerbotAI::IsHeal(bot)) { return false; }
 
-    Unit* boss = AI_VALUE2(Unit*, "find target", "elder nadox");
-    Unit* guardian = AI_VALUE2(Unit*, "find target", "ahn'kahar guardian");
-
-    return boss && guardian;
+    return FindThreatTarget(bot, "elder nadox") && FindThreatTarget(bot, "ahn'kahar guardian");
 }
 
 bool JedogaVolunteerTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "jedoga shadowseeker");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "jedoga shadowseeker")) { return false; }
 
-    // Volunteer is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -303,8 +298,5 @@ bool JedogaVolunteerTrigger::IsActive()
 
 bool ShadowCrashTrigger::IsActive()
 {
-    Unit* unit = AI_VALUE2(Unit*, "find target", "forgotten one");
-    if (!unit) { return false; }
-
-    return !PlayerbotAI::IsMelee(bot);
+    return FindThreatTarget(bot, "forgotten one") && !PlayerbotAI::IsMelee(bot);
 }

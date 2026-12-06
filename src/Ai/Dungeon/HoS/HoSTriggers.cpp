@@ -21,6 +21,7 @@
 #include "Spell.h"
 #include "ThreatManager.h"
 #include "Timer.h"
+#include "ThreatHelpers.h"
 
 Unit* HoSTribunal::FindPickupProtectorTarget(PlayerbotAI* botAI)
 {
@@ -178,7 +179,7 @@ bool KrystallusHealerReachTankTrigger::IsActive()
 
 bool SjonnirLightningRingTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "sjonnir the ironshaper");
+    Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");
     if (!boss) { return false; }
 
     return boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_LIGHTNING_RING);

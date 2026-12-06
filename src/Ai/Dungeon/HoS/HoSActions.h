@@ -7,13 +7,13 @@
 #ifndef PLAYERBOTS_HOSACTIONS_H
 #define PLAYERBOTS_HOSACTIONS_H
 
-#include "Action.h"
 #include "AttackAction.h"
 #include "HoSTriggers.h"
 #include "PaladinActions.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
+#include "MovementActions.h"
 
 class TribunalPickupProtectorAction : public CastHandOfReckoningAction
 {

@@ -13,8 +13,9 @@
 
 class WotlkDungeonDTKActionContext : public NamedObjectContext<Action>
 {
-    public:
-        WotlkDungeonDTKActionContext() {
+public:
+    WotlkDungeonDTKActionContext()
+    {
             creators["corpse explode spread"] = &WotlkDungeonDTKActionContext::corpse_explode_spread;
             creators["avoid arcane field"] = &WotlkDungeonDTKActionContext::avoid_arcane_field;
             creators["novos positioning"] = &WotlkDungeonDTKActionContext::novos_positioning;
@@ -26,7 +27,7 @@ class WotlkDungeonDTKActionContext : public NamedObjectContext<Action>
             creators["grievous bite heal"] = &WotlkDungeonDTKActionContext::grievous_bite_heal;
             creators["grievous bite reach"] = &WotlkDungeonDTKActionContext::grievous_bite_reach;
         }
-    private:
+private:
         static Action* corpse_explode_spread(PlayerbotAI* botAI) { return new CorpseExplodeSpreadAction(botAI); }
         static Action* avoid_arcane_field(PlayerbotAI* botAI) { return new AvoidArcaneFieldAction(botAI); }
         static Action* novos_positioning(PlayerbotAI* botAI) { return new NovosDefaultPositionAction(botAI); }

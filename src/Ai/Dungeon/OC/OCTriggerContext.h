@@ -12,7 +12,7 @@
 
 class WotlkDungeonOccTriggerContext : public NamedObjectContext<Trigger>
 {
-    public:
+public:
         WotlkDungeonOccTriggerContext()
         {
             creators["unstable sphere"] = &WotlkDungeonOccTriggerContext::unstable_sphere;
@@ -25,7 +25,7 @@ class WotlkDungeonOccTriggerContext : public NamedObjectContext<Trigger>
             creators["arcane explosion"] = &WotlkDungeonOccTriggerContext::arcane_explosion;
             creators["time bomb"] = &WotlkDungeonOccTriggerContext::time_bomb;
         }
-    private:
+private:
         static Trigger* unstable_sphere(PlayerbotAI* botAI) { return new DrakosUnstableSphereTrigger(botAI); }
         static Trigger* drake_mount(PlayerbotAI* botAI) { return new DrakeMountTrigger(botAI); }
         static Trigger* drake_dismount(PlayerbotAI* botAI) { return new DrakeDismountTrigger(botAI); }

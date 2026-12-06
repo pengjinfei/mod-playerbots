@@ -7,8 +7,6 @@
 #ifndef PLAYERBOTS_ANACTIONS_H
 #define PLAYERBOTS_ANACTIONS_H
 
-#include "ANTriggers.h"
-#include "Action.h"
 #include "AttackAction.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"

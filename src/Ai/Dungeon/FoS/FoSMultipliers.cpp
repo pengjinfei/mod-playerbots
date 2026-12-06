@@ -10,10 +10,12 @@
 #include "FoSTriggers.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
-float BronjahmMultiplier::GetValue(Action* action) {
-    Unit* boss = AI_VALUE2(Unit *, "find target", "bronjahm");
-    if (!boss)
+float BronjahmMultiplier::GetValue(Action* action)
+{
+    if (!FindThreatTarget(bot, "bronjahm"))
         return 1.0f;
 
     // Kept on Bronjahm, not off to a fragment - but only once he is the target: with none (the group came to him off
@@ -34,7 +36,6 @@ float BronjahmMultiplier::GetValue(Action* action) {
 
 float AttackFragmentMultiplier::GetValue(Action* action)
 {
-
     Unit* fragment = nullptr;
 
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");

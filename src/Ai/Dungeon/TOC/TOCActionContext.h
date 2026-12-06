@@ -7,14 +7,14 @@
 #ifndef PLAYERBOTS_TOCACTIONCONTEXT_H
 #define PLAYERBOTS_TOCACTIONCONTEXT_H
 
-#include "Action.h"
 #include "NamedObjectContext.h"
 #include "TOCActions.h"
 
 class WotlkDungeonToCActionContext : public NamedObjectContext<Action>
 {
-    public:
-        WotlkDungeonToCActionContext() {
+public:
+    WotlkDungeonToCActionContext()
+    {
             creators["toc lance"] = &WotlkDungeonToCActionContext::toc_lance;
             creators["toc ue lance"] = &WotlkDungeonToCActionContext::toc_ue_lance;
             creators["toc mount"] = &WotlkDungeonToCActionContext::toc_mount;
@@ -22,7 +22,7 @@ class WotlkDungeonToCActionContext : public NamedObjectContext<Action>
             creators["toc eadric"] = &WotlkDungeonToCActionContext::toc_eadric;
             creators["toc paletress shield"] = &WotlkDungeonToCActionContext::toc_paletress_shield;
         }
-    private:
+private:
         static Action* toc_lance(PlayerbotAI* botAI) { return new ToCLanceAction(botAI); }
         static Action* toc_ue_lance(PlayerbotAI* botAI) { return new ToCUELanceAction(botAI); }
         static Action* toc_mount(PlayerbotAI* botAI) { return new ToCMountAction(botAI); }
