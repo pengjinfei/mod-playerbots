@@ -49,6 +49,64 @@ Creature* VioletHoldPortalKeeper(Player* bot)
     return best;
 }
 
+Creature* VioletHoldOpenPortal(Player* bot, float range, bool visibleOnly)
+{
+    std::list<Creature*> portals;
+    bot->GetCreatureListWithEntryInGrid(portals, NPC_TELEPORTATION_PORTAL, range);
+    Creature* nearest = nullptr;
+    for (Creature* portal : portals)
+        if (portal->IsAlive() && (!visibleOnly || portal->IsVisible()) &&
+            (!nearest || bot->GetExactDist(portal) < bot->GetExactDist(nearest)))
+            nearest = portal;
+    return nearest;
+}
+
+Player* VioletHoldTank(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource())
+            if (member->IsAlive() && member->IsInMap(bot) && PlayerbotAI::IsTank(member))
+                return member;
+    return nullptr;
+}
+
+static bool IsVioletHoldKeeper(Unit* unit)
+{
+    return unit && (unit->GetEntry() == NPC_PORTAL_GUARDIAN || unit->GetEntry() == NPC_PORTAL_KEEPER_1 ||
+                    unit->GetEntry() == NPC_PORTAL_KEEPER_2);
+}
+
+bool PortalSpawnTrigger::IsActive()
+{
+    if (!bot->IsInCombat())
+        return false;
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (PlayerbotAI::IsTank(bot))
+    {
+        Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR);
+        return portal && IsVioletHoldKeeper(target) && target->GetVictim() == bot &&
+               target->GetExactDist(portal) < VH_PORTAL_DRAG;
+    }
+    if (PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsRangedDps(bot))
+        return VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR);
+    if (!VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR, false))
+        return false;
+    Unit* victim = target ? target->GetVictim() : nullptr;
+    return !(victim && victim->IsPlayer() && PlayerbotAI::IsTank(victim->ToPlayer()));
+}
+
+bool PortalAwaitTrigger::IsActive()
+{
+    if (bot->IsInCombat() || PlayerbotAI::IsTank(bot))
+        return false;
+    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
+    Player* tank = VioletHoldTank(bot);
+    return portal && tank && tank->GetExactDist(portal) <= VH_PORTAL_DRAG;
+}
+
 bool PortalKeeperTrigger::IsActive()
 {
     return bot->IsInCombat() && botAI->IsDps(bot) && VioletHoldPortalKeeper(bot);

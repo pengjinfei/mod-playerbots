@@ -8,6 +8,25 @@
 #define PLAYERBOTS_VHACTIONS_H
 
 #include "AttackAction.h"
+#include "MovementActions.h"
+
+class MoveFromPortalAction : public MovementAction
+{
+public:
+    MoveFromPortalAction(PlayerbotAI* ai, std::string const name = "move from portal") : MovementAction(ai, name) {}
+    bool Execute(Event event) override;
+    bool isPossible() override;
+
+protected:
+    bool MoveOff(Creature* portal);
+};
+
+class AwaitOffPortalAction : public MoveFromPortalAction
+{
+public:
+    AwaitOffPortalAction(PlayerbotAI* ai) : MoveFromPortalAction(ai, "await off portal") {}
+    bool Execute(Event event) override;
+};
 
 class AttackPortalKeeperAction : public AttackAction
 {

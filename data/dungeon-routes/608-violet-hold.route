@@ -7,7 +7,9 @@ node 0 1808.8 803.9 44.4
 node 22 1830.0 803.5 44.4
 node 46 1854.0 804.0 44.0
 node 84 1892.3 805.7 38.4
-gossip 25 1830.9 799.5 44.4 entry=30658 menu=9998 option=0 # Lieutenant Sinclari: start
+# repeat=1: a broken seal starts the event over (InstanceCleanup) and Sinclari is back at her post offering it; she is
+# spoken to again there (vh-wave-2026-12-07 vh_ghost realm 2 waited 300 s for a wave that never came).
+gossip 25 1830.9 799.5 44.4 entry=30658 menu=9998 option=0 repeat=1 # Lieutenant Sinclari: start
 # A portal held open by a Portal Guardian or Keeper sends three or four Azure invaders every 20 s until it dies: it
 # goes first, wherever it stands round the room. It stays at its portal: the group goes with the leader (held in the
 # middle the healer was 50 yd off and the tank would not engage, run 2309).

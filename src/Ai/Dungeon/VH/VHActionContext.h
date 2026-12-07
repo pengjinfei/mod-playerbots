@@ -19,12 +19,16 @@ public:
         creators["attack ichor globule"] = &WotlkDungeonVHActionContext::attack_ichor_globule;
         creators["attack void sentry"] = &WotlkDungeonVHActionContext::attack_void_sentry;
         creators["attack portal keeper"] = &WotlkDungeonVHActionContext::attack_portal_keeper;
+        creators["move from portal"] = &WotlkDungeonVHActionContext::move_from_portal;
+        creators["await off portal"] = &WotlkDungeonVHActionContext::await_off_portal;
     }
 private:
     static Action* attack_erekem(PlayerbotAI* botAI) { return new AttackErekemAction(botAI); }
     static Action* attack_ichor_globule(PlayerbotAI* botAI) { return new AttackIchorGlobuleAction(botAI); }
     static Action* attack_void_sentry(PlayerbotAI* botAI) { return new AttackVoidSentryAction(botAI); }
     static Action* attack_portal_keeper(PlayerbotAI* botAI) { return new AttackPortalKeeperAction(botAI); }
+    static Action* move_from_portal(PlayerbotAI* botAI) { return new MoveFromPortalAction(botAI); }
+    static Action* await_off_portal(PlayerbotAI* botAI) { return new AwaitOffPortalAction(botAI); }
 };
 
 #endif

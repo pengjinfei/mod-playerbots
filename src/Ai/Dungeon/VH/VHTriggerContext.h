@@ -21,6 +21,8 @@ public:
         creators["shroud of darkness"] = &WotlkDungeonVHTriggerContext::shroud_of_darkness;
         creators["cyanigosa positioning"] = &WotlkDungeonVHTriggerContext::cyanigosa_positioning;
         creators["portal keeper"] = &WotlkDungeonVHTriggerContext::portal_keeper;
+        creators["portal spawn"] = &WotlkDungeonVHTriggerContext::portal_spawn;
+        creators["portal await"] = &WotlkDungeonVHTriggerContext::portal_await;
     }
 private:
     static Trigger* erekem_target(PlayerbotAI* botAI) { return new ErekemTargetTrigger(botAI); }
@@ -29,6 +31,8 @@ private:
     static Trigger* shroud_of_darkness(PlayerbotAI* botAI) { return new ShroudOfDarknessTrigger(botAI); }
     static Trigger* cyanigosa_positioning(PlayerbotAI* botAI) { return new CyanigosaPositioningTrigger(botAI); }
     static Trigger* portal_keeper(PlayerbotAI* botAI) { return new PortalKeeperTrigger(botAI); }
+    static Trigger* portal_spawn(PlayerbotAI* botAI) { return new PortalSpawnTrigger(botAI); }
+    static Trigger* portal_await(PlayerbotAI* botAI) { return new PortalAwaitTrigger(botAI); }
 };
 
 #endif

@@ -97,6 +97,61 @@ bool AttackVoidSentryAction::Execute(Event /*event*/)
     return false;
 }
 
+bool MoveFromPortalAction::Execute(Event /*event*/)
+{
+    // Melee step off a hidden elite portal too: its elites stand on it until the tank has them.
+    bool const visibleOnly = !PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot);
+    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR, visibleOnly);
+    return portal && MoveOff(portal);
+}
+
+bool AwaitOffPortalAction::Execute(Event /*event*/)
+{
+    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
+    Player* tank = VioletHoldTank(bot);
+    if (!portal || !tank || tank->GetExactDist(portal) > VH_PORTAL_DRAG)
+        return false;
+    // Already off it: stay, rather than follow the tank onto the spot the wave steps out on.
+    float const dist = bot->GetExactDist(portal);
+    if (dist >= VH_PORTAL_CLEAR + 2.0f && dist <= VH_PORTAL_STAND + 3.0f)
+        return true;
+    return MoveOff(portal);
+}
+
+bool MoveFromPortalAction::MoveOff(Creature* portal)
+{
+    // A point round the portal on its own ledge (the ledges drop 5-10 yd to the ramps and the floor) that still sees
+    // it, nearest the tank: everyone off it on the tank's side. Each to its own nearest, the priest and mage stood
+    // behind the portal on the ledge and the tank below it, the invaders between them (vh_tankfirst realm 8).
+    Player* tank = PlayerbotAI::IsTank(bot) ? nullptr : VioletHoldTank(bot);
+    Unit* side = tank ? static_cast<Unit*>(tank) : static_cast<Unit*>(bot);
+    float const px = portal->GetPositionX(), py = portal->GetPositionY(), pz = portal->GetPositionZ();
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = -1.0f;
+    for (int i = 0; i < 16; ++i)
+    {
+        float const angle = i * float(M_PI) / 8.0f;
+        float const x = px + VH_PORTAL_STAND * std::cos(angle);
+        float const y = py + VH_PORTAL_STAND * std::sin(angle);
+        float const z = bot->GetMapHeight(x, y, pz + 3.0f, true, 10.0f);
+        if (z <= INVALID_HEIGHT || std::fabs(z - pz) > 3.0f)
+            continue;
+        if (!bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f, bot->GetPhaseMask(),
+                                            LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
+            continue;
+        float const dist = side->GetExactDist(x, y, z);
+        if (bestDist < 0.0f || dist < bestDist)
+        {
+            bestDist = dist;
+            bestX = x;
+            bestY = y;
+            bestZ = z;
+        }
+    }
+    if (bestDist < 0.0f)
+        return false;
+    return MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool AttackPortalKeeperAction::Execute(Event /*event*/)
 {
     Creature* keeper = VioletHoldPortalKeeper(bot);
@@ -104,3 +159,5 @@ bool AttackPortalKeeperAction::Execute(Event /*event*/)
         return false;
     return Attack(keeper);
 }
+
+bool MoveFromPortalAction::isPossible() { return bot->CanFreeMove(); }

@@ -191,6 +191,7 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
             item.gossipEntry = Acore::StringTo<uint32>(Field(tokens, "entry")).value_or(0);
             item.gossipMenu = Acore::StringTo<uint32>(Field(tokens, "menu")).value_or(0);
             item.gossipOption = Acore::StringTo<uint32>(Field(tokens, "option")).value_or(0);
+            item.repeat = Field(tokens, "repeat") == "1";  // talked to again when back offering it at its point
             if (!item.gossipEntry)
             {
                 LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: gossip without entry=", path, lineNumber);

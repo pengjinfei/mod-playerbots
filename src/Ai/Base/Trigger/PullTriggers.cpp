@@ -37,6 +37,11 @@ bool PullEndTrigger::IsActive()
     if (!target || !target->IsInWorld() || !target->IsAlive())
         return true;
 
+    // Fighting someone else, the pull is over: the tank on top of a Portal Keeper that hit the priest held every other
+    // action until the 15 s cap, while the keeper and its adds killed her (Violet Hold, home-mbp vh_tankfirst2 realm 1).
+    if (target->IsInCombat() && target->GetVictim() != bot)
+        return true;
+
     time_t const secondsSincePullStarted = time(nullptr) - strategy->GetPullStartTime();
     if (secondsSincePullStarted >= PullStrategy::GetMaxPullTime())
         return true;
@@ -53,7 +58,11 @@ bool PullEndTrigger::IsActive()
     if (!pullPosition.isSet() || pullPosition.mapId != bot->GetMapId())
         return true;
 
-    return bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z) <= botAI->GetRange("follow");
+    // Once it fights, beyond PULL_BACK_MAX_DISTANCE there is no return to it (ReturnToPullPositionTrigger): waiting for it
+    // held the pull to the cap - the Violet Hold balcony portals are 87 yd from the node behind. Not before: next to big
+    // Zuramat the pull ended before the shield went out and he was never pulled (vh_pullend realms 2, 4, 5).
+    float const distance = bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z);
+    return distance <= botAI->GetRange("follow") || (distance > PULL_BACK_MAX_DISTANCE && target->IsInCombat());
 }
 
 bool ReturnToPullPositionTrigger::IsActive()

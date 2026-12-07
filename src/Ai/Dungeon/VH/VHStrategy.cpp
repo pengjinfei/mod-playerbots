@@ -12,6 +12,11 @@ void WotlkDungeonVHStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Portals: the keeper first
     triggers.push_back(new TriggerNode("portal keeper",
         { NextAction("attack portal keeper", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("portal spawn",
+        { NextAction("move from portal", ACTION_MOVE + 5) }));
+    // Just above "follow" (1.0) so it keeps them off the portal the tank waits at, below eating and drinking (4.x).
+    triggers.push_back(new TriggerNode("portal await",
+        { NextAction("await off portal", 2.0f) }));
 
     // Erekem
     triggers.push_back(new TriggerNode("erekem target",

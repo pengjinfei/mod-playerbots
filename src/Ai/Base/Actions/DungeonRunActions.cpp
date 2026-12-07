@@ -1525,10 +1525,19 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
     DungeonRoute const* route = DungeonRouteMgr::instance().Get(bot->GetMapId());
     DungeonRoutePass const* pass = route ? route->PassAt(AI_VALUE(float, "dungeon run progress")) : nullptr;
 
+    // The dead are not waited for while an encounter is in progress: nobody can resurrect them then (Spell::CheckCast,
+    // SPELL_FAILED_TARGET_CANNOT_BE_RESURRECTED). Cyanigosa sat on the Violet Hold's hold point, in progress and out of
+    // combat, while the group stood by the mage's body for 325 s (vh-wave-2026-12-07 vh_standoff realm 4).
+    InstanceScript* instance = bot->GetInstanceScript();
+    bool const encounterInProgress = instance && instance->IsEncounterInProgress();
+    bool reasonUrgent = false;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
+        std::string why;
         if (!member || !member->IsInWorld() || member->GetMapId() != bot->GetMapId())
+            continue;
+        if (!member->IsAlive() && encounterInProgress)
             continue;
         if (pass && member->IsAlive())
         {
@@ -1546,23 +1555,23 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
         {
             if (member->IsAlive() && MemberHeldNotFighting(member))
                 continue;  // held, not fighting (see MemberHeldNotFighting): walked past, not waited for
-            reason = Acore::StringFormat("{} {}", member->GetName(), member->IsAlive() ? "in combat" : "dead");
+            why = Acore::StringFormat("{} {}", member->GetName(), member->IsAlive() ? "in combat" : "dead");
             if (!member->IsAlive())
-                dead = member;
+                dead = dead ? dead : member;
             else
-                fighting = member;
+                fighting = fighting ? fighting : member;
         }
         // Require the standing interrupt flag so passive MP5 buffs cannot hold the group.
         else if (member->IsSitState() && (member->GetInterruptMask() & AURA_INTERRUPT_FLAG_NOT_SEATED) &&
                  (member->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || member->HasAuraType(SPELL_AURA_MOD_REGEN)))
-            reason = Acore::StringFormat("{} eating or drinking", member->GetName());
+            why = Acore::StringFormat("{} eating or drinking", member->GetName());
         else if (member != bot && _held.count(member->GetGUID()))
         {
             // Waiting at the hold point while the leader pulls: ready there, however far the leader stands.
             if (member->GetExactDist(_holdX, _holdY, _holdZ) > GROUP_RANGE)
             {
-                reason = Acore::StringFormat("{} {:.0f} yd from the hold point", member->GetName(),
-                                             member->GetExactDist(_holdX, _holdY, _holdZ));
+                why = Acore::StringFormat("{} {:.0f} yd from the hold point", member->GetName(),
+                                          member->GetExactDist(_holdX, _holdY, _holdZ));
                 // Sent there again: a reset after a fight cleared its stay, and with the group not ready the hold
                 // was never set again - the shaman stood 40 yd off it in the first hall ten minutes (Ahn'kahet,
                 // run 2107), and 56 yd off after a death (Drak'Tharon Keep, my-mac run100075).
@@ -1582,16 +1591,24 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
             }
         }
         else if (member != bot && bot->GetDistance(member) > GROUP_RANGE)
-            reason = Acore::StringFormat("{} {:.0f} yd away", member->GetName(), bot->GetDistance(member));
+            why = Acore::StringFormat("{} {:.0f} yd away", member->GetName(), bot->GetDistance(member));
         else if (member->GetHealthPct() < READY_HEALTH_PCT)
-            reason = Acore::StringFormat("{} health {:.0f}%", member->GetName(), member->GetHealthPct());
+            why = Acore::StringFormat("{} health {:.0f}%", member->GetName(), member->GetHealthPct());
         else if (member->getPowerType() == POWER_MANA && member->GetMaxPower(POWER_MANA) > 0 &&
                  100.0f * member->GetPower(POWER_MANA) / member->GetMaxPower(POWER_MANA) < READY_MANA_PCT)
-            reason = Acore::StringFormat("{} mana low", member->GetName());
-        if (!reason.empty())
-            return false;
+            why = Acore::StringFormat("{} mana low", member->GetName());
+        // Every member is looked at before the reason is given, the dead and the fought first: a member far off listed
+        // before one under attack hid the fight, and the leader stood out of combat in the middle while a Portal
+        // Guardian killed the priest on a ledge (Violet Hold, vh-wave-2026-12-07 vh_ghost realm 2; 12 stretches of
+        // 8 s or more with the tank out of combat and members fighting, over 32 runs).
+        bool const urgent = member == dead || member == fighting;
+        if (!why.empty() && (reason.empty() || (urgent && !reasonUrgent)))
+        {
+            reason = why;
+            reasonUrgent = urgent;
+        }
     }
-    return true;
+    return reason.empty();
 }
 
 DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& route, Unit*& target,
@@ -1643,7 +1660,13 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
         }
         if (item.gossipEntry)
         {
-            if (_gossipsDone.count(i))
+            // repeat=1: talked to again once back at its post offering it - after a broken seal Lieutenant Sinclari
+            // is back at her spawn and the Violet Hold starts over from her; during the event she offers it from
+            // outside the door, 14 yd off (vh-wave-2026-12-07 vh_ghost realm 2 waited 300 s for a wave).
+            Creature* npc = nullptr;
+            if (_gossipsDone.count(i) &&
+                !(item.repeat && (npc = bot->FindNearestCreature(item.gossipEntry, SUMMON_SIGHT)) &&
+                  npc->HasNpcFlag(UNIT_NPC_FLAG_GOSSIP) && npc->GetExactDist(item.x, item.y, item.z) <= GOSSIP_POST))
                 continue;
             target = nullptr;
             index = i;
