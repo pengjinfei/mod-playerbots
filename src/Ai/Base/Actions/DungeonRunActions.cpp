@@ -519,6 +519,30 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // Waves with none in the room: wait at the hold point for the next.
     if (item->repeat && !target)
     {
+        // Unless the next has shown where it comes from: a Violet Hold portal opens 10 s before its keeper or elites
+        // step out, and players are standing there when they do. Waited for in the middle, the invaders walked past
+        // the group to the seal and broke it over the event (vh-wave-2026-12-07: realms 1 and 6, pull-near 7).
+        if (!item->awaitEntries.empty())
+        {
+            std::list<Creature*> awaited;
+            bot->GetCreatureListWithEntryInGrid(awaited, item->awaitEntries, SUMMON_SIGHT + item->radius);
+            Creature* nearest = nullptr;
+            for (Creature* creature : awaited)
+                if (creature->IsAlive() && creature->GetExactDist(item->x, item->y, item->z) <= item->radius &&
+                    (!nearest || bot->GetExactDist(creature) < bot->GetExactDist(nearest)))
+                    nearest = creature;
+            if (nearest)
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} wave item={} awaited at {} ({:.1f},{:.1f},{:.1f}) dist={:.1f}",
+                              bot->GetName(), index, nearest->GetName(), nearest->GetPositionX(),
+                              nearest->GetPositionY(), nearest->GetPositionZ(), bot->GetExactDist(nearest));
+                if (bot->GetExactDist(nearest) > AWAIT_ARRIVED)
+                    return MoveTo(nearest->GetMapId(), nearest->GetPositionX(), nearest->GetPositionY(),
+                                  nearest->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
+                return false;
+            }
+        }
         if (!AtHold(*item))
             return MoveTo(bot->GetMapId(), item->holdX, item->holdY, item->holdZ, false, false, false, false,
                           MovementPriority::MOVEMENT_NORMAL);
@@ -1167,6 +1191,11 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
     ReleaseGroup();
     PullStrategy* strategy = PullStrategy::Get(botAI);
     if (!strategy || strategy->HasPullStarted() || !strategy->CanDoPullAction(target))
+        return Attack(target);
+    // Already at the tank and not fighting: there is nothing to pull it to. Cyanigosa lands on the Violet Hold centre
+    // where the group waits; the pull ended at once as arrived, she never aggroes on sight, and both stood there until
+    // the run was called off (home-mbp run 100284, realms 4 and 7).
+    if (!target->IsInCombat() && bot->IsWithinMeleeRange(target))
         return Attack(target);
 
     // Only a node on the leader's floor: below a drop the nodes behind are 360 yd up, and a pull back to one sent

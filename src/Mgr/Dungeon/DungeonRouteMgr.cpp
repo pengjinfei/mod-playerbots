@@ -218,6 +218,7 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
         bool const summoned = tokens[0] == "summoned";
         (item.object ? item.objectEntries : summoned ? item.summonEntries : item.bossEntries) =
             ParseIdList(Field(tokens, "entry"));
+        item.awaitEntries = ParseIdList(Field(tokens, "await"));
         if (summoned && item.radius <= 0.0f)
             item.radius = 20.0f;
         if (!item.drop && !item.cross && !item.waitMs && item.spawnIds.empty() && item.bossEntries.empty() &&

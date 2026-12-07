@@ -11,7 +11,20 @@ gossip 25 1830.9 799.5 44.4 entry=30658 menu=9998 option=0 # Lieutenant Sinclari
 # A portal held open by a Portal Guardian or Keeper sends three or four Azure invaders every 20 s until it dies: it
 # goes first, wherever it stands round the room. It stays at its portal: the group goes with the leader (held in the
 # middle the healer was 50 yd off and the tank would not engage, run 2309).
+# Invaders at the seal go before anything else. Each one there takes a point off the seal every 3 s for as long as it
+# lives (spell 58040), and the seal never heals during the event: at 100 it breaks and the event starts over. Fought
+# nearest-first from the middle they were always last - 47 yd off - and lived 23-73 s there; realm 6 broke during
+# Cyanigosa after 242 s of them, realm 1 and the pull-near realm 7 the same way (vh-wave-2026-12-07).
+summoned 89 1845.6 800.7 44.1 radius=20 repeat=1 entry=30661,30961,30662,30962,30663,30918,30664,30963,30666,30667,30668,32191 # at the seal
 summoned 90 1892.3 805.7 38.4 radius=70 repeat=1 entry=30660,30695,30893 # Portal Guardian / Keepers
 # The rest of each wave - the invaders walking to the seal, the elite portals' two or three elites, the released cell
 # boss (and Erekem's guards), Cyanigosa - fought as it comes; none there, the group waits in the middle of the room.
-summoned 91 1892.3 805.7 38.4 radius=70 repeat=1 hold=1892.3,805.7,38.4 entry=30661,30961,30662,30962,30663,30918,30664,30963,30666,30667,30668,32191,29316,29315,29395,29313,29312,29266,29314,31134 # waves
+# With none of a wave in the room, the group waits by the open portal (await=), not in the middle: a portal opens 10 s
+# before its keeper or elites step out beside it, and players stand there when they do (vh-wave-2026-12-07 vh_portal).
+summoned 91 1892.3 805.7 38.4 radius=70 repeat=1 hold=1892.3,805.7,38.4 await=31011 entry=30661,30961,30662,30962,30663,30918,30664,30963,30666,30667,30668,32191,29316,29315,29395,29313,29312,29314,31134 # waves
+# Xevozz is fought at the east rim, 31-33 yd from his Ethereal Spheres' fixed spawn points (spell_target_position
+# 54102/54137/54138, all within 7-23 yd of the middle). Held in the middle, two spheres merged into him at the first
+# check 6 s after he summoned them, and his first Arcane Barrage Volley under Arcane Power hit everyone for 13-20k:
+# 7 wipes out of 7 (vh-wave-2026-12-07). From the rim they need about 10 s, past that first volley. Listed after the
+# waves so that with nothing in the room the group still waits in the middle.
+summoned 91 1917.5 829.0 38.7 radius=70 repeat=1 hold=1917.5,829.0,38.7 entry=29266 # Xevozz

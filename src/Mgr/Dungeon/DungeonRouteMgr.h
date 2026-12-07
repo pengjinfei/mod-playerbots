@@ -59,6 +59,7 @@ struct DungeonRouteItem
     std::vector<uint32> bossEntries;   // creature entries (boss encounters)
     std::vector<uint32> objectEntries; // game object entries (objects)
     std::vector<uint32> summonEntries; // creature entries within radius of the position (script-summoned packs)
+    std::vector<uint32> awaitEntries;  // waves: with none there, wait by the nearest of these (await=<entry,...>)
 };
 
 // pass <from> 0 0 0 to=<along> entry=<entry,...>: a stretch walked through while fighting creatures that come back as

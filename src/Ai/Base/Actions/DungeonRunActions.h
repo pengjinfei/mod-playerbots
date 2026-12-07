@@ -74,6 +74,7 @@ private:
                                                           // (Taldaram's room is 55 yd from the way down to the Twilight hall)
     static constexpr float STRAIGHT_STEP = 6.0f;          // no path starts: step this far straight on and re-path
     static constexpr float HOLD_ARRIVED = 8.0f;           // a member this close to the hold point is there
+    static constexpr float AWAIT_ARRIVED = 4.0f;          // close enough to what a wave is awaited by
     static constexpr float START_NODE_RANGE = 25.0f;      // a leader this close to a route node joins the route there
     static constexpr float START_AT_ENTRANCE = 30.0f;     // ... unless that node is this close to the entrance
     static constexpr uint32 SPOT_WAIT_MS = 120000;        // at a pull spot, wait this long for a pack out of reach
