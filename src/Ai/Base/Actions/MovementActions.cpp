@@ -152,7 +152,7 @@ bool MovementAction::StepTowardsNavmesh(float x, float y, float z)
         float const rise = reach.z - bot->GetPositionZ();
         if (across < MIN_RECOVERY_STEP || across > OFF_NAVMESH_SEARCH || rise >= OFF_NAVMESH_STEP_HEIGHT ||
             rise <= -OFF_NAVMESH_DROP)
-            return false;
+            return StepOntoDestinationPatch(query, x, y, z);
         bot->GetMotionMaster()->MovePoint(0, reach.x, reach.y, reach.z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
         return true;
     }
@@ -178,6 +178,69 @@ bool MovementAction::StepTowardsNavmesh(float x, float y, float z)
         return false;
     bot->GetMotionMaster()->MovePoint(0, stepX, stepY, ground, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
     return true;
+}
+
+// The destination's patch comes nearest overhead, but meets the bot's own height further off: under the ramp to
+// Ahn'kahet's second device the hold point stood 11.7 yd straight above three of the group on a navmesh island, the
+// way back from it ended on the ramp over their heads, and they stood there while the leader gave the hold up and
+// died alone (ak-1208d realm 7). The ramp's foot, 14 yd off at their height, is the leader's own way up. Walk straight
+// to the nearest point of the destination's patch within a step's height, over ground all the way (never across a
+// drop: a patch at the same height across a chasm is not a way).
+bool MovementAction::StepOntoDestinationPatch(dtNavMeshQuery const* query, float x, float y, float z)
+{
+    // Out of combat only: in combat it walked ranged members straight into the pack they were reaching for (Nexus
+    // pack 1190, member-island-step nexus-1208f: 1-10 yd from its centre, against >=14 yd in 12 earlier runs).
+    if (bot->IsInCombat())
+        return false;
+    float const target[3] = {y, z, x};
+    float const extents[3] = {2.0f, 4.0f, 2.0f};
+    float closest[3] = {0.0f, 0.0f, 0.0f};
+    dtQueryFilter const filter;
+    dtPolyRef start = 0;
+    if (!dtStatusSucceed(query->findNearestPoly(target, extents, &filter, &start, closest)) || !start)
+        return false;
+    static constexpr int MAX_PATCH_POLYS = 256;
+    dtPolyRef patch[MAX_PATCH_POLYS];
+    int count = 0;
+    float const radius = bot->GetExactDist(x, y, z) + OFF_NAVMESH_SEARCH;
+    if (!dtStatusSucceed(query->findPolysAroundCircle(start, closest, radius, &filter, patch, nullptr, nullptr, &count,
+                                                      MAX_PATCH_POLYS)))
+        return false;
+    float const self[3] = {bot->GetPositionY(), bot->GetPositionZ(), bot->GetPositionX()};
+    std::vector<std::pair<float, G3D::Vector3>> candidates;
+    for (int i = 0; i < count; ++i)
+    {
+        float point[3];
+        if (!dtStatusSucceed(query->closestPointOnPoly(patch[i], self, point, nullptr)))
+            continue;
+        float const across = bot->GetExactDist2d(point[2], point[0]);
+        if (std::fabs(point[1] - bot->GetPositionZ()) >= OFF_NAVMESH_STEP_HEIGHT || across > OFF_NAVMESH_SEARCH)
+            continue;
+        // Already standing on the destination's patch: not an island, and stepping across it only ping-pongs
+        // between two of its points (Nexus leader at 378,170, member-island-step nexus-1208g realm 7, 200 s).
+        if (across < 2.0f)
+            return false;
+        candidates.emplace_back(across, G3D::Vector3(point[2], point[0], point[1]));
+    }
+    std::sort(candidates.begin(), candidates.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+    for (auto const& [across, point] : candidates)
+    {
+        bool overGround = true;
+        for (float done = 3.0f; done < across && overGround; done += 3.0f)
+        {
+            float const t = done / across;
+            float const sx = bot->GetPositionX() + t * (point.x - bot->GetPositionX());
+            float const sy = bot->GetPositionY() + t * (point.y - bot->GetPositionY());
+            float const sz = bot->GetPositionZ() + t * (point.z - bot->GetPositionZ());
+            float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), sx, sy, sz + 2.0f, true, 8.0f);
+            overGround = ground > INVALID_HEIGHT && sz - ground < OFF_NAVMESH_STEP_HEIGHT;
+        }
+        if (!overGround)
+            continue;
+        bot->GetMotionMaster()->MovePoint(0, point.x, point.y, point.z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
+        return true;
+    }
+    return false;
 }
 
 bool MovementAction::IsSameFloorDestination(float x, float y, float z, bool pathEnd)
