@@ -92,6 +92,10 @@ class PortalSpawnTrigger : public Trigger
 public:
     PortalSpawnTrigger(PlayerbotAI* ai) : Trigger(ai, "portal spawn") {}
     bool IsActive() override;
+
+private:
+    // A keeper the tank stepped off its portal with and that stayed on it, casting: the tank goes back to it.
+    ObjectGuid unfollowedKeeper;
 };
 
 // Out of combat: everyone but the tank waits off the portal the tank waits at, not on it with the tank. Only that

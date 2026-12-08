@@ -86,9 +86,21 @@ bool PortalSpawnTrigger::IsActive()
     Unit* target = AI_VALUE(Unit*, "current target");
     if (PlayerbotAI::IsTank(bot))
     {
-        Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR);
-        return portal && IsVioletHoldKeeper(target) && target->GetVictim() == bot &&
-               target->GetExactDist(portal) < VH_PORTAL_DRAG;
+        if (!IsVioletHoldKeeper(target) || target->GetVictim() != bot || target->GetGUID() == unfollowedKeeper)
+            return false;
+        // Wide enough to still find the keeper's portal from the point off it (one portal is open at a time).
+        Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR + VH_PORTAL_STAND);
+        if (!portal || target->GetExactDist(portal) >= VH_PORTAL_DRAG)
+            return false;
+        // Stepped off and it did not come: a caster stays on its portal and casts at the tank, the melee stood at it
+        // on the portal alone and the next invaders killed the rogue (vh_stairs2 realms 3 and 4). Back to it, so that
+        // what steps out finds the tank there too.
+        if (bot->GetExactDist(portal) >= VH_PORTAL_CLEAR + 2.0f && !target->isMoving())
+        {
+            unfollowedKeeper = target->GetGUID();
+            return false;
+        }
+        return bot->GetExactDist(portal) < VH_PORTAL_CLEAR;
     }
     if (PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsRangedDps(bot))
         return VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR);
