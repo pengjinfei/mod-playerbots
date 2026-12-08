@@ -104,14 +104,40 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     Player* fighting = nullptr;
     // Waves wait only so long: the Violet Hold's invaders walk to the seal, not to the group, and with the group
     // waiting on a dead mage they broke it and the event started over (run 2319). Not at all left the healer no
-    // time between portals to resurrect anyone, and the group was worn down (runs 2322-2325).
+    // time between portals to resurrect anyone, and the group was worn down (runs 2322-2325). Waves that stand where
+    // they spawn wait longer (wavewait=): leaving a drinking member 150 yd back, the tank fought Salramm with half the
+    // group's damage for 3.5 minutes and the fight drifted into the Infinite Corruptor (Culling, run 2551).
     Unit* waveTarget = nullptr;
     GameObject* waveObject = nullptr;
     uint32 waveIndex = 0;
     DungeonRouteItem const* wave = nullptr;
-    bool const ready = GroupReady(waitReason, dead, fighting);
+    bool ready = GroupReady(waitReason, dead, fighting);
     if (!ready)
         wave = NextItem(*route, waveTarget, waveObject, waveIndex);
+    // An escort walking between its offers does not wait for the group, so neither does the leader: only the dead
+    // and the fighting hold it. Arthas walks Fire Street from one offer to the next past five packs; the leader
+    // stopped for the drinkers after one of them and Arthas walked into the next alone and died (cos-1207f realm 7).
+    // Before the offer the group still rests: the "!" waits for it.
+    // GroupReady stops at the first reason: a drinker found first would hide a member under attack behind it.
+    auto const anyDeadOrFighting = [this]()
+    {
+        for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource())
+                if (member->IsInWorld() && member->GetMapId() == bot->GetMapId() &&
+                    (!member->IsAlive() || (member->IsInCombat() && !member->getAttackers().empty())))
+                    return true;
+        return false;
+    };
+    if (!ready && !dead && !fighting && wave && wave->gossipEntry && wave->until && !anyDeadOrFighting())
+        if (Creature* npc = GossipNpc(*wave))
+            if (!npc->HasNpcFlag(UNIT_NPC_FLAG_GOSSIP))
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} with {} on its escort, not waiting: {}",
+                              bot->GetName(), npc->GetName(), waitReason);
+                ready = true;
+                waitReason.clear();
+            }
     // Meet the moving member's floor (Ahn'kahet item 52, realm 3 run 2472); also twilight hold, run 2462.
     static constexpr float BACKTRACK_DISTANCE_PROGRESS = 10.0f;
     auto const resetBacktrack = [this]()
@@ -273,7 +299,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         _waveWaitSinceMs = 0;
     else if (!_waveWaitSinceMs)
         _waveWaitSinceMs = getMSTime();
-    if (!ready && !(waveWaiting && getMSTimeDiff(_waveWaitSinceMs, getMSTime()) >= WAVE_WAIT_MS))
+    if (!ready && !(waveWaiting && getMSTimeDiff(_waveWaitSinceMs, getMSTime()) >=
+                                       (wave->waveWaitMs ? wave->waveWaitMs : WAVE_WAIT_MS)))
     {
         // Go to a member something is fighting out of the leader's sight: the Azure Magus caught the priest 16 yd off
         // the entrance corridor while the others had walked on 40 yd round the corner, and the leader waited there
@@ -333,6 +360,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 }
             }
         }
+        // Waiting for a wave also stops the walk to it: sent 192 yd to Salramm a tick before the priest sat down to
+        // drink, the leader walked on "waiting" and pulled him with her 127 yd behind (Culling, cos-1207f realm 1).
+        if (waveWaiting && !dead && !fighting && bot->isMoving())
+            bot->StopMoving();
         uint32 const now = getMSTime();
         if (getMSTimeDiff(_lastWaitLogMs, now) >= WAIT_LOG_INTERVAL_MS)
         {
@@ -352,6 +383,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     GameObject* object = nullptr;
     uint32 index = 0;
     DungeonRouteItem const* item = NextItem(*route, target, object, index);
+    _openAlong = item ? item->along : 0.0f;
     // A pack the route fights at a hold point: the group waits there and the leader pulls alone, as players stand
     // round the corner while the tank goes for the pull. Following the leader to the pull, the others were caught in
     // the pack (Kolurg, Nexus run 1963; Ahn'kahet's crawlers, run 1972).
@@ -507,10 +539,42 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             }
         }
 
-        Creature* npc = bot->FindNearestCreature(item->gossipEntry, SUMMON_SIGHT);
+        Creature* npc = GossipNpc(*item);
         if (!npc && TraceDue())
             LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} entry={} not within {:.0f} yd (alive)",
                       bot->GetName(), index, item->gossipEntry, SUMMON_SIGHT);
+        // An escort fights its way on and the group fights with it: what attacks the escort attacks no one of the
+        // group, so nothing else engages it. Arthas fought Fire Street alone, the leader beside him and the group out
+        // of combat for five minutes, and died twice; each time he started the street over (Culling, run 2550).
+        // What it is only in combat with counts too: an escort walks no waypoint while in combat, and three Risen
+        // Zombies that engaged Arthas on his way to the Town Hall stood 200 yd back at full health, attacking no one,
+        // and held him there until the run was stopped (run 2553). Out of reach, the leader goes to it.
+        if (item->until && npc && npc->IsInCombat())
+        {
+            Unit* foe = nullptr;
+            auto const consider = [this, &foe](Unit* unit)
+            {
+                if (unit && unit->IsInWorld() && unit->IsAlive() && bot->IsValidAttackTarget(unit) &&
+                    (!foe || bot->GetDistance(unit) < bot->GetDistance(foe)))
+                    foe = unit;
+            };
+            for (Unit* attacker : npc->getAttackers())
+                consider(attacker);
+            for (auto const& [guid, reference] : npc->GetCombatManager().GetPvECombatRefs())
+                consider(reference->GetOther(npc));
+            bool const attacked = foe && Attack(foe);
+            bool const moved = foe && !attacked &&
+                               MoveTo(foe->GetMapId(), foe->GetPositionX(), foe->GetPositionY(), foe->GetPositionZ(),
+                                      false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
+            if (attacked || moved)
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} defending {} from {} dist={:.1f} {}",
+                              bot->GetName(), index, npc->GetName(), foe->GetName(), bot->GetDistance(foe),
+                              attacked ? "attack" : "approach");
+                return true;
+            }
+        }
         if (!npc || bot->GetExactDist(npc) > GOSSIP_DISTANCE)
         {
             float const x = npc ? npc->GetPositionX() : item->x;
@@ -535,7 +599,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         return true;
     }
 
-    // Waves with none in the room: wait at the hold point for the next.
+    // Waves with none in the room: wait at the hold point for the next; without one (a hold point holds the group
+    // back from the pull), at the item's own point - the Culling of Stratholme's waves stand 100-250 yd apart.
     if (item->repeat && !target)
     {
         // Unless the next has shown where it comes from: a Violet Hold portal opens 10 s before its keeper or elites
@@ -556,9 +621,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 return false;
             }
         }
-        if (!AtHold(*item))
-            return MoveTo(bot->GetMapId(), item->holdX, item->holdY, item->holdZ, false, false, false, false,
-                          MovementPriority::MOVEMENT_NORMAL);
+        if (item->hold ? !AtHold(*item) : bot->GetExactDist(item->x, item->y, item->z) > 5.0f)
+            return item->hold ? MoveTo(bot->GetMapId(), item->holdX, item->holdY, item->holdZ, false, false, false,
+                                       false, MovementPriority::MOVEMENT_NORMAL)
+                              : MoveTo(bot->GetMapId(), item->x, item->y, item->z, false, false, false, false,
+                                       MovementPriority::MOVEMENT_NORMAL);
         if (TraceDue())
         {
             LOG_DEBUG("playerbots", "dungeon-run bot={} waiting for the next wave of item={}", bot->GetName(), index);
@@ -1517,6 +1584,13 @@ void DungeonRunAdvanceAction::UpdateProgress(DungeonRoute const& route)
         // the rest of the run (runs 2401, 2402). Re-anchor to what the leader stands on.
         if (!inWindow && (distance >= bestDistance || std::fabs(node.z - bot->GetPositionZ()) > NODE_AHEAD_FLOOR))
             continue;
+        // Never past the open item, though: a route's last stretch can pass by its start - Halls of Stone's way to
+        // Sjonnir runs beside the entrance hall, the Nexus' end beside its start - and standing on those nodes put the
+        // progress at 2121 (2514) within minutes, so the leader walked no skeleton node for the rest of the run; after
+        // Krystallus it pathed 172 yd straight at the next pack and fell into the chasm (hos-1208d realm 5). A leader
+        // that rides past items (Taldaram's platform) lands before the next open one, which this lets through.
+        if (!inWindow && _openAlong > 0.0f && node.along > _openAlong + PROGRESS_WINDOW)
+            continue;
         // The farthest along of the nodes the leader stands on, not the nearest: past Jedoga the recorded path loops
         // in place, a dozen nodes from 2017 to 2242 within 10 yd, and the nearest kept the progress at 2017 while
         // the next one ahead could not be walked to (Ahn'kahet, run 1996).
@@ -1525,6 +1599,23 @@ void DungeonRunAdvanceAction::UpdateProgress(DungeonRoute const& route)
     }
     if (best && best->along > progress)
         SET_AI_VALUE(float, "dungeon run progress", best->along);
+}
+
+// An escort is not waited for out of sight: Arthas, running to the Town Hall after Salramm, was caught 150 yd short of
+// it by a Risen Zombie that had respawned on his path, and the leader at the Town Hall, seeing no Arthas within 80 yd,
+// waited there until the run was stopped (Culling, cos-1208b realms 1, 3, 5 and 7).
+Creature* DungeonRunAdvanceAction::GossipNpc(DungeonRouteItem const& item)
+{
+    if (Creature* npc = bot->FindNearestCreature(item.gossipEntry, SUMMON_SIGHT))
+    {
+        if (item.until)
+            _escortGuid = npc->GetGUID();
+        return npc;
+    }
+    if (!item.until || !_escortGuid)
+        return nullptr;
+    Creature* npc = ObjectAccessor::GetCreature(*bot, _escortGuid);
+    return npc && npc->IsAlive() && npc->GetEntry() == item.gossipEntry ? npc : nullptr;
 }
 
 bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Player*& fighting) const
@@ -1637,6 +1728,12 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
         DungeonRouteItem const& item = route.items[i];
         if (!ItemOpen(route, i) || item.along < _startAlong)
             continue;
+        if (item.until)
+        {
+            InstanceScript* instance = bot->GetInstanceScript();
+            if (instance && instance->GetData(item.untilData) >= item.untilValue)
+                continue;
+        }
         if (item.object)
         {
             // Once seen used it stays done: out of sight again it read as "not loaded yet, walk there" and the leader
@@ -1676,8 +1773,10 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
             // repeat=1: talked to again once back at its post offering it - after a broken seal Lieutenant Sinclari
             // is back at her spawn and the Violet Hold starts over from her; during the event she offers it from
             // outside the door, 14 yd off (vh-wave-2026-12-07 vh_ghost realm 2 waited 300 s for a wave).
+            // With until= the instance says when it is done: the creature walks an escort between its offers and is
+            // talked to again if it starts the leg over (Arthas, the Culling of Stratholme).
             Creature* npc = nullptr;
-            if (_gossipsDone.count(i) &&
+            if (!item.until && _gossipsDone.count(i) &&
                 !(item.repeat && (npc = bot->FindNearestCreature(item.gossipEntry, SUMMON_SIGHT)) &&
                   npc->HasNpcFlag(UNIT_NPC_FLAG_GOSSIP) && npc->GetExactDist(item.x, item.y, item.z) <= GOSSIP_POST))
                 continue;
@@ -1692,6 +1791,14 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
             if (Unit* member = NearestLivingMember(item))
             {
                 target = member;
+                index = i;
+                return &item;
+            }
+            // Waves until the instance moves on hold back what comes after them: the Culling of Stratholme's Town Hall
+            // is not walked to between two waves.
+            if (item.until)
+            {
+                target = nullptr;
                 index = i;
                 return &item;
             }
@@ -1831,7 +1938,8 @@ bool DungeonRunAdvanceAction::InItem(DungeonRouteItem const& item, Unit* unit) c
     if (!creature)
         return false;
     if (!item.summonEntries.empty())
-        return creature->GetExactDist(item.x, item.y, item.z) <= item.radius;
+        return (!item.tempOnly || !creature->GetSpawnId()) &&
+               creature->GetExactDist(item.x, item.y, item.z) <= item.radius;
     return std::find(item.spawnIds.begin(), item.spawnIds.end(), creature->GetSpawnId()) != item.spawnIds.end();
 }
 
@@ -1992,8 +2100,7 @@ Unit* DungeonRunAdvanceAction::NearestLivingMember(DungeonRouteItem const& item)
         bot->GetCreatureListWithEntryInGrid(creatures, item.summonEntries, SUMMON_SIGHT + item.radius);
         for (Creature* creature : creatures)
         {
-            if (!creature->IsAlive() || !bot->IsValidAttackTarget(creature) ||
-                creature->GetExactDist(item.x, item.y, item.z) > item.radius)
+            if (!creature->IsAlive() || !bot->IsValidAttackTarget(creature) || !InItem(item, creature))
                 continue;
             if (!nearest || bot->GetDistance(creature) < bot->GetDistance(nearest))
                 nearest = creature;
@@ -2025,7 +2132,7 @@ bool DungeonRunAdvanceAction::AnySpawnAlive(DungeonRouteItem const& item) const
         std::list<Creature*> creatures;
         bot->GetCreatureListWithEntryInGrid(creatures, item.summonEntries, SUMMON_SIGHT + item.radius);
         for (Creature* creature : creatures)
-            if (creature && creature->IsAlive() && creature->GetExactDist(item.x, item.y, item.z) <= item.radius)
+            if (creature && creature->IsAlive() && InItem(item, creature))
                 return true;
         return false;
     }

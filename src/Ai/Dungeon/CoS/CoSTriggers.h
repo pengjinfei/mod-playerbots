@@ -10,19 +10,6 @@
 #include "DungeonStrategyUtils.h"
 #include "Trigger.h"
 
-enum CullingOfStratholmeIDs
-{
-    // Salramm the Fleshcrafter
-    NPC_GHOUL_MINION                   = 27733,
-};
-
-class ExplodeGhoulTrigger : public Trigger
-{
-public:
-    ExplodeGhoulTrigger(PlayerbotAI* botAI) : Trigger(botAI, "explode ghoul") {}
-    bool IsActive() override;
-};
-
 class EpochRangedTrigger : public Trigger
 {
 public:

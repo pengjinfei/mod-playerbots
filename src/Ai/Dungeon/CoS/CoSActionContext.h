@@ -15,11 +15,9 @@ class WotlkDungeonCoSActionContext : public NamedObjectContext<Action>
 public:
     WotlkDungeonCoSActionContext()
     {
-        creators["explode ghoul spread"] = &WotlkDungeonCoSActionContext::explode_ghoul_spread;
         creators["epoch stack"] = &WotlkDungeonCoSActionContext::epoch_stack;
     }
 private:
-    static Action* explode_ghoul_spread(PlayerbotAI* botAI) { return new ExplodeGhoulSpreadAction(botAI); }
     static Action* epoch_stack(PlayerbotAI* botAI) { return new EpochStackAction(botAI); }
 };
 

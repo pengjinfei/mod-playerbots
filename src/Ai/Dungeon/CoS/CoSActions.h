@@ -9,13 +9,6 @@
 
 #include "MovementActions.h"
 
-class ExplodeGhoulSpreadAction : public MovementAction
-{
-public:
-    ExplodeGhoulSpreadAction(PlayerbotAI* botAI) : MovementAction(botAI, "explode ghoul spread") {}
-    bool Execute(Event event) override;
-};
-
 class EpochStackAction : public MovementAction
 {
 public:
