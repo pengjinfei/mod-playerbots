@@ -95,6 +95,7 @@ public:
     }
 
     std::string const GetTargetName() override { return "party member to heal"; }
+    float GetValue() override;
 };
 
 class PartyMemberCriticalHealthTrigger : public PartyMemberLowHealthTrigger

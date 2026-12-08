@@ -27,6 +27,19 @@ public:
     }
 };
 
+// A member who takes at least double damage (the Black Knight's Marked For Death, +200%) is as close to death as its
+// health divided by that factor: Trial of the Champion toc-1208b lost four ranged to it, each marked, at 56-70% while
+// the healer, with mana to spare, shielded members at 64-83%; one bite on the marked is 7-11k of their 17k.
+float EffectiveHealthPct(Unit const* unit)
+{
+    float const health = unit->GetHealthPct();
+    if (health >= sPlayerbotAIConfig.AlmostFullHealth)
+        return health;
+    float const taken =
+        unit->GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, SPELL_SCHOOL_MASK_ALL);
+    return taken >= 2.0f ? health / taken : health;
+}
+
 namespace
 {
 // 治疗把自己排在最后是会死的。因格瓦尔 2026-09-15 十场实测：治疗在 50% 血以下停留 **94 秒**，
@@ -47,7 +60,7 @@ Unit* PreferSelfWhenHealerIsWounded(Player* bot, Unit* target)
     if (bot->GetHealthPct() >= sPlayerbotAIConfig.MediumHealth)
         return target;
 
-    if (target && target != bot && target->GetHealthPct() <= sPlayerbotAIConfig.LowHealth)
+    if (target && target != bot && EffectiveHealthPct(target) <= sPlayerbotAIConfig.LowHealth)
         return target;
 
     return bot;
@@ -107,7 +120,7 @@ Unit* PartyMemberToHeal::Calculate()
             continue;
         if (player && player->IsAlive())
         {
-            float health = player->GetHealthPct();
+            float health = EffectiveHealthPct(player);
             if (isRaid || health < sPlayerbotAIConfig.MediumHealth || !IsTargetOfSpellCast(player, predicate))
             {
                 float probeValue = 100.0f;
