@@ -21,6 +21,21 @@
 #include "ScriptMgr.h"
 #include "SpellDefines.h"
 
+// The route's awaited creature (await=) alive within the item's radius, nearest the bot: a Violet Hold portal open.
+static Creature* AwaitedCreature(Player* bot, DungeonRouteItem const& item, float sight)
+{
+    if (item.awaitEntries.empty())
+        return nullptr;
+    std::list<Creature*> awaited;
+    bot->GetCreatureListWithEntryInGrid(awaited, item.awaitEntries, sight + item.radius);
+    Creature* nearest = nullptr;
+    for (Creature* creature : awaited)
+        if (creature->IsAlive() && creature->GetExactDist(item.x, item.y, item.z) <= item.radius &&
+            (!nearest || bot->GetExactDist(creature) < bot->GetExactDist(nearest)))
+            nearest = creature;
+    return nearest;
+}
+
 bool DungeonRunAdvanceAction::isUseful()
 {
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
@@ -352,7 +367,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // Only a pack this item itself pulled: "anyone held" let it pick Drak'Tharon's scenery corpses (unselectable,
     // never pulled) next to a held pack and wait on them forever (DTK pack 302, runs after 2026-11-04).
     bool const waitingForPack = !target && item && item->hold && _pullAttempts.count(index) && AnySpawnAlive(*item);
-    if (item && item->hold && (target || waitingForPack) && !GroupFighting())
+    // Waiting by an open portal (await=) the group goes with the leader, not held at the hold point: held in the middle
+    // they stood 60 yd off while the tank waited at the portal, and a mage drinking there was the nearest when its
+    // elites stepped out (Violet Hold, vh_keeperback realm 5). Off the portal itself is the dungeon strategy's.
+    bool const awaiting = item && item->repeat && !target && AwaitedCreature(bot, *item, SUMMON_SIGHT);
+    if (item && item->hold && (target || waitingForPack) && !GroupFighting() && !awaiting)
     {
         bool const heldHere =
             !_held.empty() && _holdX == item->holdX && _holdY == item->holdY && _holdZ == item->holdZ;
@@ -524,13 +543,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // the group to the seal and broke it over the event (vh-wave-2026-12-07: realms 1 and 6, pull-near 7).
         if (!item->awaitEntries.empty())
         {
-            std::list<Creature*> awaited;
-            bot->GetCreatureListWithEntryInGrid(awaited, item->awaitEntries, SUMMON_SIGHT + item->radius);
-            Creature* nearest = nullptr;
-            for (Creature* creature : awaited)
-                if (creature->IsAlive() && creature->GetExactDist(item->x, item->y, item->z) <= item->radius &&
-                    (!nearest || bot->GetExactDist(creature) < bot->GetExactDist(nearest)))
-                    nearest = creature;
+            Creature* nearest = AwaitedCreature(bot, *item, SUMMON_SIGHT);
             if (nearest)
             {
                 if (TraceDue())
