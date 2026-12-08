@@ -8,6 +8,7 @@
 #define PLAYERBOTS_TOCACTIONS_H
 
 #include "AttackAction.h"
+#include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "ObjectGuid.h"
 #include "Position.h"
@@ -101,6 +102,66 @@ class ToCPaletressShieldAction : public AttackAction
 public:
     ToCPaletressShieldAction(PlayerbotAI* botAI) : AttackAction(botAI, "toc paletress shield") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
+// Pain Suppression on the member Marked For Death. The generic "protect party member" never picks it: it wants raw
+// health under 30% and a melee attacker, and the mark's damage is the Black Knight's area Death's Bite.
+class ToCProtectMarkedAction : public CastSpellAction
+{
+public:
+    ToCProtectMarkedAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "pain suppression") {}
+    std::string const getName() override { return "toc protect marked"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
+// Paladin cover for a marked member that nothing else protected (a shaman or priest, or Pain Suppression on cooldown
+// after the same member was marked twice running: toc-1208j realm 1 and 3).
+// Paletress: Holy Fire (2.5k + a 3-4k DoT) goes to a random player within 30 yd. Two healer deaths were Holy Fire plus
+// back-to-back Smites (toc-1208h realm 4, which started that wipe; toc-1208n realm 5: 19k in 2.6 s at 24 yd). The
+// healer stands 34 yd off her; the tank stays next to her or her Memory, within heal range.
+class ToCPaletressRangeAction : public MovementAction
+{
+public:
+    ToCPaletressRangeAction(PlayerbotAI* botAI) : MovementAction(botAI, "toc paletress range") {}
+    bool Execute(Event event) override;
+};
+
+// Grand champions on foot: ranged and the healer fought 3-7 yd from them against the north wall, inside Blast Wave
+// (10 yd), Bladestorm and Fan of Knives (8 yd), and the warrior Intercepts anyone 8-25 yd away every 7 s (its hits on
+// the Intercepted mage/shaman were 12-16k a fight). Stand 28 yd off, towards the arena centre.
+class ToCChampionSpreadAction : public MovementAction
+{
+public:
+    ToCChampionSpreadAction(PlayerbotAI* botAI) : MovementAction(botAI, "toc champion spread") {}
+    bool Execute(Event event) override;
+};
+
+// Bladestorm was the largest champion-fight damage on non-tanks (rogue 20.6k a fight on average, casters 8-13k when it
+// Intercepted them), more than the rogue's 18.5k; in a 1 s overlap with Blast Wave and Fan of Knives it killed.
+class ToCAvoidBladestormAction : public MovementAction
+{
+public:
+    ToCAvoidBladestormAction(PlayerbotAI* botAI) : MovementAction(botAI, "toc avoid bladestorm") {}
+    bool Execute(Event event) override;
+};
+
+class ToCSacrificeMarkedAction : public CastSpellAction
+{
+public:
+    ToCSacrificeMarkedAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hand of sacrifice") {}
+    std::string const getName() override { return "toc sacrifice marked"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
+class ToCDivineSacrificeMarkedAction : public CastSpellAction
+{
+public:
+    ToCDivineSacrificeMarkedAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "divine sacrifice") {}
+    std::string const getName() override { return "toc divine sacrifice marked"; }
+    std::string const GetTargetName() override { return "self target"; }
     bool isUseful() override;
 };
 #endif

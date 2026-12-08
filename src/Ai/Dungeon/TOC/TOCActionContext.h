@@ -21,6 +21,12 @@ public:
         creators["toc mounted"] = &WotlkDungeonToCActionContext::toc_mounted;
         creators["toc eadric"] = &WotlkDungeonToCActionContext::toc_eadric;
         creators["toc paletress shield"] = &WotlkDungeonToCActionContext::toc_paletress_shield;
+        creators["toc protect marked"] = &WotlkDungeonToCActionContext::toc_protect_marked;
+        creators["toc paletress range"] = &WotlkDungeonToCActionContext::toc_paletress_range;
+        creators["toc champion spread"] = &WotlkDungeonToCActionContext::toc_champion_spread;
+        creators["toc avoid bladestorm"] = &WotlkDungeonToCActionContext::toc_avoid_bladestorm;
+        creators["toc sacrifice marked"] = &WotlkDungeonToCActionContext::toc_sacrifice_marked;
+        creators["toc divine sacrifice marked"] = &WotlkDungeonToCActionContext::toc_divine_sacrifice_marked;
     }
 private:
     static Action* toc_lance(PlayerbotAI* botAI) { return new ToCLanceAction(botAI); }
@@ -29,6 +35,12 @@ private:
     static Action* toc_mounted(PlayerbotAI* botAI) { return new ToCMountedAction(botAI); }
     static Action* toc_eadric(PlayerbotAI* botAI) { return new ToCEadricAction(botAI); }
     static Action* toc_paletress_shield(PlayerbotAI* botAI) { return new ToCPaletressShieldAction(botAI); }
+    static Action* toc_protect_marked(PlayerbotAI* botAI) { return new ToCProtectMarkedAction(botAI); }
+    static Action* toc_paletress_range(PlayerbotAI* botAI) { return new ToCPaletressRangeAction(botAI); }
+    static Action* toc_champion_spread(PlayerbotAI* botAI) { return new ToCChampionSpreadAction(botAI); }
+    static Action* toc_avoid_bladestorm(PlayerbotAI* botAI) { return new ToCAvoidBladestormAction(botAI); }
+    static Action* toc_sacrifice_marked(PlayerbotAI* botAI) { return new ToCSacrificeMarkedAction(botAI); }
+    static Action* toc_divine_sacrifice_marked(PlayerbotAI* botAI) { return new ToCDivineSacrificeMarkedAction(botAI); }
 };
 
 #endif

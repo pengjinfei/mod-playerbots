@@ -21,6 +21,12 @@ public:
         creators["toc mounted"] = &WotlkDungeonToCTriggerContext::toc_mounted;
         creators["toc eadric"] = &WotlkDungeonToCTriggerContext::toc_eadric;
         creators["toc paletress shield"] = &WotlkDungeonToCTriggerContext::toc_paletress_shield;
+        creators["toc paletress range"] = &WotlkDungeonToCTriggerContext::toc_paletress_range;
+        creators["toc champion spread"] = &WotlkDungeonToCTriggerContext::toc_champion_spread;
+        creators["toc bladestorm"] = &WotlkDungeonToCTriggerContext::toc_bladestorm;
+        creators["toc memory low"] = &WotlkDungeonToCTriggerContext::toc_memory_low;
+        creators["toc marked"] = &WotlkDungeonToCTriggerContext::toc_marked;
+        creators["toc party member marked"] = &WotlkDungeonToCTriggerContext::toc_party_member_marked;
     }
 private:
     static Trigger* toc_lance(PlayerbotAI* botAI) { return new ToCLanceTrigger(botAI); }
@@ -29,6 +35,12 @@ private:
     static Trigger* toc_mounted(PlayerbotAI* botAI) { return new ToCMountedTrigger(botAI); }
     static Trigger* toc_eadric(PlayerbotAI* botAI) { return new ToCEadricTrigger(botAI); }
     static Trigger* toc_paletress_shield(PlayerbotAI* botAI) { return new ToCPaletressShieldTrigger(botAI); }
+    static Trigger* toc_paletress_range(PlayerbotAI* botAI) { return new ToCPaletressRangeTrigger(botAI); }
+    static Trigger* toc_champion_spread(PlayerbotAI* botAI) { return new ToCChampionSpreadTrigger(botAI); }
+    static Trigger* toc_bladestorm(PlayerbotAI* botAI) { return new ToCBladestormTrigger(botAI); }
+    static Trigger* toc_memory_low(PlayerbotAI* botAI) { return new ToCMemoryLowTrigger(botAI); }
+    static Trigger* toc_marked(PlayerbotAI* botAI) { return new ToCMarkedTrigger(botAI); }
+    static Trigger* toc_party_member_marked(PlayerbotAI* botAI) { return new ToCPartyMemberMarkedTrigger(botAI); }
 };
 
 #endif
