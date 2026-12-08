@@ -124,7 +124,13 @@ bool MoveFromPortalAction::MoveOff(Creature* portal)
     // it, nearest the tank: everyone off it on the tank's side. Each to its own nearest, the priest and mage stood
     // behind the portal on the ledge and the tank below it, the invaders between them (vh_tankfirst realm 8).
     Player* tank = PlayerbotAI::IsTank(bot) ? nullptr : VioletHoldTank(bot);
-    Unit* side = tank ? static_cast<Unit*>(tank) : static_cast<Unit*>(bot);
+    // A tank on the portal is no side: every point is as near it, the first (due east) won and sent the mage up the
+    // stairs and across the portal as the wave stepped out (vh_pullend2b realm 3). Then the nearest to oneself.
+    bool const tankOnPortal = tank && tank->GetExactDist(portal) < VH_PORTAL_CLEAR;
+    Unit* side = tank && !tankOnPortal ? static_cast<Unit*>(tank) : static_cast<Unit*>(bot);
+    // The stairs below the ledge too: the south ledge is a narrow strip, on it the only points are beside the portal,
+    // and the east one won from the stairs as well (vh_awaitside realm 7). The floor below a ledge is still out (10+ yd).
+    float const below = 10.0f;
     float const px = portal->GetPositionX(), py = portal->GetPositionY(), pz = portal->GetPositionZ();
     float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = -1.0f;
     for (int i = 0; i < 16; ++i)
@@ -132,8 +138,8 @@ bool MoveFromPortalAction::MoveOff(Creature* portal)
         float const angle = i * float(M_PI) / 8.0f;
         float const x = px + VH_PORTAL_STAND * std::cos(angle);
         float const y = py + VH_PORTAL_STAND * std::sin(angle);
-        float const z = bot->GetMapHeight(x, y, pz + 3.0f, true, 10.0f);
-        if (z <= INVALID_HEIGHT || std::fabs(z - pz) > 3.0f)
+        float const z = bot->GetMapHeight(x, y, pz + 3.0f, true, 3.0f + below);
+        if (z <= INVALID_HEIGHT || z > pz + 3.0f || z < pz - below)
             continue;
         if (!bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f, bot->GetPhaseMask(),
                                             LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
