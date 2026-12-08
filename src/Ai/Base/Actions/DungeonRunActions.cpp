@@ -9,10 +9,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ConditionMgr.h"
 #include "DetourNavMeshQuery.h"
 #include "DungeonRouteMgr.h"
 #include "InstanceScript.h"
 #include "LastMovementValue.h"
+#include "ObjectMgr.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
@@ -591,6 +593,18 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                           index, npc->GetName());
             return false;
         }
+        // An option the menu would not show this player (its conditions) is not clicked: the Trial of the Champion's
+        // announcer offers the joust only to a player on a mount, as the client lists it.
+        GossipMenuItemsMapBounds const options = sObjectMgr->GetGossipMenuItemsMapBounds(item->gossipMenu);
+        for (auto option = options.first; option != options.second; ++option)
+            if (option->second.OptionID == item->gossipOption &&
+                !sConditionMgr->IsObjectMeetToConditions(bot, npc, option->second.Conditions))
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} {} option={} not offered to it",
+                              bot->GetName(), index, npc->GetName(), item->gossipOption);
+                return false;
+            }
         if (!sScriptMgr->OnGossipSelect(bot, npc, item->gossipMenu, item->gossipOption) && npc->AI())
             npc->AI()->sGossipSelect(bot, item->gossipMenu, item->gossipOption);
         _gossipsDone.insert(index);
