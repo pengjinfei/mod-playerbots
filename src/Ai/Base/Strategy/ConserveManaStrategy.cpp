@@ -6,6 +6,7 @@
 
 #include "ConserveManaStrategy.h"
 #include "GenericSpellActions.h"
+#include "PartyMemberToHeal.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 
@@ -65,7 +66,7 @@ float HealerAutoSaveManaMultiplier::GetValue(Action* action)
     if (!target)
         return 1.0f;
     bool isTank = target->ToPlayer() ? PlayerbotAI::IsTank(target->ToPlayer()) : false;
-    uint8 health = target->GetHealthPct();
+    uint8 health = EffectiveHealthPct(target);
     HealingManaEfficiency manaEfficiency = healingAction->manaEfficiency;
     uint8 estAmount = healingAction->estAmount;
     uint8 lossAmount = 100 - health;
@@ -84,7 +85,11 @@ float HealerAutoSaveManaMultiplier::GetValue(Action* action)
         if (health >= sPlayerbotAIConfig.MediumHealth &&
             (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::MEDIUM))
             return 0.0f;
-        if (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::LOW)
+        // Below low health any heal goes, as for a tank: without this floor Flash Heal never went to a non-tank under
+        // the mana threshold, and at 55% mana the priest shielded others while a marked mage at 14% effective health
+        // died to the next Death's Bite (Trial of the Champion toc-1208e realm 1; realm 4 the priest itself).
+        if (health >= sPlayerbotAIConfig.LowHealth &&
+            (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::LOW))
             return 0.0f;
     }
     return 1.0f;
