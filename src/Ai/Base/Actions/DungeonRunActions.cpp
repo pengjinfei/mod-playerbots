@@ -43,7 +43,10 @@ bool DungeonRunAdvanceAction::isUseful()
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
         ReleaseGroup();
     // Let the existing recovery approach combat holders excluded by the target selector's LOS check.
-    return bot->IsAlive() && (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty()) &&
+    // Not while charmed: the packs read as friends, so every summoned pack left was taken as cleared - the Argent
+    // Priestess mind-controlled the leader mid-fight and the east soldiers were never pulled (toc-1208c realm 4).
+    return bot->IsAlive() && !bot->IsCharmed() &&
+           (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty()) &&
            DungeonRouteMgr::instance().Get(bot->GetMapId());
 }
 
