@@ -182,6 +182,7 @@ private:
     float _holdX = 0.0f, _holdY = 0.0f, _holdZ = 0.0f;
     bool _started = false;          // the first tick of the run has been seen
     float _startAlong = 0.0f;       // joined the route here; items before it are not walked back to
+    float _openAlong = 0.0f;        // along of the item last returned as next; 0 before the first and once cleared
     uint32 _sentItem = UINT32_MAX;  // sent pack being waited for, and since when
     uint32 _sentSinceMs = 0;
     uint32 _spotItem = UINT32_MAX;    // the item waited for at its pull spot

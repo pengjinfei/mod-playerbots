@@ -368,6 +368,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     GameObject* object = nullptr;
     uint32 index = 0;
     DungeonRouteItem const* item = NextItem(*route, target, object, index);
+    _openAlong = item ? item->along : 0.0f;
     // A pack the route fights at a hold point: the group waits there and the leader pulls alone, as players stand
     // round the corner while the tank goes for the pull. Following the leader to the pull, the others were caught in
     // the pack (Kolurg, Nexus run 1963; Ahn'kahet's crawlers, run 1972).
@@ -1540,6 +1541,13 @@ void DungeonRunAdvanceAction::UpdateProgress(DungeonRoute const& route)
         // the leader 280 yd along the route in one move and no window covers that, so the progress stayed at 859 for
         // the rest of the run (runs 2401, 2402). Re-anchor to what the leader stands on.
         if (!inWindow && (distance >= bestDistance || std::fabs(node.z - bot->GetPositionZ()) > NODE_AHEAD_FLOOR))
+            continue;
+        // Never past the open item, though: a route's last stretch can pass by its start - Halls of Stone's way to
+        // Sjonnir runs beside the entrance hall, the Nexus' end beside its start - and standing on those nodes put the
+        // progress at 2121 (2514) within minutes, so the leader walked no skeleton node for the rest of the run; after
+        // Krystallus it pathed 172 yd straight at the next pack and fell into the chasm (hos-1208d realm 5). A leader
+        // that rides past items (Taldaram's platform) lands before the next open one, which this lets through.
+        if (!inWindow && _openAlong > 0.0f && node.along > _openAlong + PROGRESS_WINDOW)
             continue;
         // The farthest along of the nodes the leader stands on, not the nearest: past Jedoga the recorded path loops
         // in place, a dozen nodes from 2017 to 2242 within 10 yd, and the nearest kept the progress at 2017 while
