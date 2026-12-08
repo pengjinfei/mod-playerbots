@@ -179,6 +179,24 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
         item.hold = ParsePoint(Field(tokens, "hold"), item.holdX, item.holdY, item.holdZ);
         item.from = ParsePoint(Field(tokens, "from"), item.fromX, item.fromY, item.fromZ);
         item.cross = tokens[0] == "cross";
+        if (std::string_view const until = Field(tokens, "until"); !until.empty())
+        {
+            size_t const colon = until.find(':');
+            Optional<uint32> data = Acore::StringTo<uint32>(until.substr(0, colon));
+            Optional<uint32> value =
+                colon == std::string_view::npos ? Optional<uint32>() : Acore::StringTo<uint32>(until.substr(colon + 1));
+            if (!data || !value)
+            {
+                LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: until=<data>:<value> expected", path,
+                          lineNumber);
+                return false;
+            }
+            item.until = true;
+            item.untilData = *data;
+            item.untilValue = *value;
+        }
+        item.tempOnly = Field(tokens, "temp") == "1";
+        item.waveWaitMs = 1000 * Acore::StringTo<uint32>(Field(tokens, "wavewait")).value_or(0);
         // from=<x>,<y>,<z>: where the walkway starts, on the navmesh; the group gathers there and walks over together.
         if (item.cross && !item.from)
         {

@@ -135,6 +135,8 @@ private:
     bool GroupReady(std::string& reason, Player*& dead, Player*& fighting) const;
     bool GroupFighting() const;
     bool AtHold(DungeonRouteItem const& item) const;  // over the hold point, within the spot height tolerance
+    // The creature a gossip item talks to: in sight, or for an escort (until=) the one last seen, however far.
+    Creature* GossipNpc(DungeonRouteItem const& item);
     // First item on the path (not a side pack, not skipped) with a living, attackable member, or an object still to
     // be used; sets the member nearest to the bot, or the object when it is in sight.
     DungeonRouteItem const* NextItem(DungeonRoute const& route, Unit*& target, GameObject*& object,
@@ -189,6 +191,7 @@ private:
     // 会来回翻（谁离包心最近就钉谁），于是 `waited` 永远归零、`timeout` 永不触发、领队在 hold 上站到底
     // （安卡赫特实测：realm4 整场 `cc gate open` 0 次，而 STALL TRACE 显示 atHold=true pulls=0 moving=false）。
     float _ccGateAlong = -1.0f;
+    ObjectGuid _escortGuid;           // the escort last seen in sight (GossipNpc)
     ObjectGuid _fightingSince;        // the member the group has waited for in combat, and since when
     uint32 _fightingSinceMs = 0;
     uint32 _clearItem = UINT32_MAX;   // the item whose clear= patrol was last measured...

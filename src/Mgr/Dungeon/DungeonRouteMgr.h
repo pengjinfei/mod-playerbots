@@ -45,6 +45,11 @@ struct DungeonRouteItem
     uint32 gossipOption = 0;           // ...option=<n> it picks
     Optional<uint32> gossipWaitBossActive;  // wait_boss_active=<id>: defer while this encounter is in progress
     bool repeat = false;               // repeat=1 (summoned): waves - never done; none there, wait at hold= or go on
+    bool until = false;                // until=<data>:<value>: done once the instance's GetData(data) >= value; a
+    uint32 untilData = 0;              // gossip stays by its creature and clicks again whenever offered (an escort),
+    uint32 untilValue = 0;             // waves wait (at hold=, else here) and hold back later items
+    bool tempOnly = false;             // temp=1 (summoned): script summons only, not static spawns of the same entries
+    uint32 waveWaitMs = 0;             // wavewait=<s> (repeat): how long a wave waits for the group (default 20 s)
     float pullDistance = 0.0f;         // pull=<yd>: engage from this far instead of the default
     bool noCc = false;                 // cc=0: no crowd control before the pull (a stealthed sapper is seen first)
     uint32 awaySpawn = 0;              // away=<spawnId>:<yd>: go to the pull spot only while that unit (a patrol)...
