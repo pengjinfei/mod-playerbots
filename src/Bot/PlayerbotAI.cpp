@@ -128,6 +128,19 @@ void PacketHandlingHelper::AddPacket(WorldPacket const& packet)
         queue.push(WorldPacket(packet));
 }
 
+// A spell the target reflects comes back at the caster. Azure Raider's Magic Reflection (60158, 100%, 5 s, no dispel
+// type: Purge, Dispel Magic and Spellsteal cannot take it) had the vh_keeperback2 realm 7 mage kill himself with Fireball
+// and Frostfire Bolt (22k). Same reflect rule as Spell::Spell's m_canReflect; a reflect of 50% or more counts.
+static bool TargetReflects(Unit* target, SpellInfo const* spellInfo)
+{
+    return spellInfo->DmgClass == SPELL_DAMAGE_CLASS_MAGIC && !spellInfo->HasAttribute(SPELL_ATTR0_IS_ABILITY) &&
+           !spellInfo->HasAttribute(SPELL_ATTR1_NO_REFLECTION) && !spellInfo->HasAttribute(SPELL_ATTR0_NO_IMMUNITIES) &&
+           !spellInfo->IsPassive() && (!spellInfo->IsPositive() || spellInfo->HasEffect(SPELL_EFFECT_DISPEL)) &&
+           target->GetTotalAuraModifier(SPELL_AURA_REFLECT_SPELLS) +
+                   target->GetTotalAuraModifierByMiscMask(SPELL_AURA_REFLECT_SPELLS_SCHOOL, spellInfo->GetSchoolMask()) >=
+               50;
+}
+
 PlayerbotAI::PlayerbotAI()
     : PlayerbotAIBase(true),
       bot(nullptr),
@@ -562,6 +575,14 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
                 Unit* spellTarget = currentSpell->m_targets.GetUnitTarget();
                 // Interrupt if target is dead or spell can't target dead units
                 if (spellTarget && !spellTarget->IsAlive() && !spellInfo->IsAllowingDeadTarget())
+                {
+                    bot->InterruptSpell(currentSpell->GetCurrentContainer());
+                    YieldThread(bot, GetReactDelay());
+                    return;
+                }
+
+                // The target put up a reflect after the cast began: 23 of the 26 reflected casts left in vh_reflect.
+                if (spellTarget && spellTarget != bot && TargetReflects(spellTarget, spellInfo))
                 {
                     bot->InterruptSpell(currentSpell->GetCurrentContainer());
                     YieldThread(bot, GetReactDelay());
@@ -3754,6 +3775,9 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
             }
             // Otherwise, allow Deep Freeze even if immune
         }
+
+        if (target != bot && TargetReflects(target, spellInfo))
+            return false;
 
         if (bot != target && ServerFacade::instance().GetDistance2d(bot, target) > sPlayerbotAIConfig.SightDistance)
         {
