@@ -12,6 +12,19 @@
 #include "PoSTriggers.h"
 #include "ThreatHelpers.h"
 
+float ColdwraithMultiplier::GetValue(Action* action)
+{
+    if (!PlayerbotAI::IsDps(bot))
+        return 1.0f;
+    if (!dynamic_cast<DpsAssistAction*>(action) && action->getThreatType() != Action::ActionThreatType::Aoe)
+        return 1.0f;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        if (Unit* unit = botAI->GetUnit(guid))
+            if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive())
+                return 0.0f;
+    return 1.0f;
+}
+
 float IckAndKrickMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "ick");

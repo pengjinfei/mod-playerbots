@@ -271,6 +271,19 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
     return false;
 }
 
+bool AttackColdwraithAction::Execute(Event /*event*/)
+{
+    Unit* nearest = nullptr;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive() &&
+            (!nearest || bot->GetDistance(unit) < bot->GetDistance(nearest)))
+            nearest = unit;
+    }
+    return nearest && Attack(nearest);
+}
+
 bool TyrannusAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "scourgelord tyrannus");

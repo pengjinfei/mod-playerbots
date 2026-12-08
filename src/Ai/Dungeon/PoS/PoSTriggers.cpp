@@ -48,6 +48,23 @@ bool FreezingCircleTrigger::IsActive()
     return stalker && stalker->IsAlive();
 }
 
+bool ColdwraithFirstTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsDps(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (target && target->GetEntry() == NPC_WRATHBONE_COLDWRAITH && target->IsAlive())
+        return false;
+
+    // Only casters already in the fight: "attackers" keeps an unpulled pack out of it.
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        if (Unit* unit = botAI->GetUnit(guid))
+            if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive())
+                return true;
+    return false;
+}
+
 bool TyrannusTrigger::IsActive()
 {
     return FindThreatTarget(bot, "scourgelord tyrannus");

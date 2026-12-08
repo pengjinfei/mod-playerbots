@@ -16,4 +16,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+// "coldwraith first" alone flapped: dps assist took the target back every other tick (pos_cwfirst realm 3, 60
+// switches per bot, Coldwraiths barely hit). As AN's KrikthirMultiplier does for the watchers.
+class ColdwraithMultiplier : public Multiplier
+{
+public:
+    ColdwraithMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "coldwraith") {}
+    float GetValue(Action* action) override;
+};
+
 #endif

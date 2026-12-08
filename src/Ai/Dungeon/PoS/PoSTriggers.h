@@ -22,6 +22,7 @@ enum PitOfSaronIDs
     NPC_TYRANNUS                        = 36658,
     NPC_RIMEFANG                        = 36661,
     NPC_FROSTBITE_STALKER               = 20061,  // Wrathbone Coldwraith's Freezing Circle
+    NPC_WRATHBONE_COLDWRAITH            = 36842,
 
     //GameObjects
     GO_SARONITE_ROCK                    = 196485,
@@ -64,6 +65,17 @@ class FreezingCircleTrigger : public Trigger
 {
 public:
     FreezingCircleTrigger(PlayerbotAI* ai) : Trigger(ai, "freezing circle") {}
+
+    bool IsActive() override;
+};
+
+// The ambushes after Ick and the tunnel bring Wrathbone Coldwraiths: casters that stay 25-30 yd back and Frostbolt
+// the tank every 3.5 s (heroic 70277, 5-8k). In the heroic second ambush that was 40-64% of what the tank took, and
+// the one run of eight that got through had its ranged on them (7 interrupts, both dead) - pos_base 2026-12-08.
+class ColdwraithFirstTrigger : public Trigger
+{
+public:
+    ColdwraithFirstTrigger(PlayerbotAI* botAI) : Trigger(botAI, "coldwraith first") {}
 
     bool IsActive() override;
 };

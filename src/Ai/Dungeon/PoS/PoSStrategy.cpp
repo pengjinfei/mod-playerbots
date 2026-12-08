@@ -19,6 +19,10 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("freezing circle",
         { NextAction("freezing circle", ACTION_RAID + 6) }));
 
+    // Same weight as AN's Krik'thir watchers priority: above dps assist, below the dodges.
+    triggers.push_back(new TriggerNode("coldwraith first",
+        { NextAction("attack coldwraith", ACTION_RAID + 4) }));
+
     triggers.push_back(new TriggerNode("tyrannus",
         { NextAction("tyrannus", ACTION_RAID + 5) }));
 }
@@ -26,4 +30,5 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void WotlkDungeonPoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new IckAndKrickMultiplier(botAI));
+    multipliers.push_back(new ColdwraithMultiplier(botAI));
 }

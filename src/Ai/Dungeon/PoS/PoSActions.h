@@ -42,6 +42,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class AttackColdwraithAction : public AttackAction
+{
+public:
+    AttackColdwraithAction(PlayerbotAI* botAI) : AttackAction(botAI, "attack coldwraith") {}
+    bool Execute(Event event) override;
+};
+
 class TyrannusAction : public AttackAction
 {
 public:
