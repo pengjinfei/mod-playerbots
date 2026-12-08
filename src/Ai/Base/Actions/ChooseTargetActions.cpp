@@ -60,7 +60,7 @@ bool DropTargetAction::isUseful()
     // reachable attacker (mirrors the engine-sync rule in PlayerbotAI::UpdateAIInternal, so the two never flap).
     if (context->GetValue<Unit*>("current target")->Get() != nullptr)
         return true;
-    return !bot->IsInCombat() || context->GetValue<GuidVector>("attackers")->Get().empty();
+    return !botAI->HasFight();
 }
 
 bool DropTargetAction::Execute(Event /*event*/)
@@ -88,7 +88,7 @@ bool DropTargetAction::Execute(Event /*event*/)
     // Dropping a target does not end the fight: stay in the combat engine while still in combat (the group is still
     // fighting), otherwise healers lose their heal strategies until something attacks again. PlayerbotAI::UpdateAIInternal
     // enforces the same invariant; this just avoids a one-tick flap.
-    if (!bot->IsInCombat() || context->GetValue<GuidVector>("attackers")->Get().empty())
+    if (!botAI->HasFight())
         botAI->ChangeEngine(BOT_STATE_NON_COMBAT);
     if (bot->getClass() == CLASS_HUNTER) // Check for Hunter Class
     {

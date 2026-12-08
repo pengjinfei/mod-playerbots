@@ -5,6 +5,7 @@
  */
 
 #include "HealthTriggers.h"
+#include "PartyMemberToHeal.h"
 #include "Playerbots.h"
 
 bool HealthInRangeTrigger::IsActive()
@@ -13,6 +14,13 @@ bool HealthInRangeTrigger::IsActive()
 }
 
 float HealthInRangeTrigger::GetValue() { return AI_VALUE2(uint8, "health", GetTargetName()); }
+
+// The member chosen by effective health is also judged by it: a marked member at 56% is one bite from death.
+float PartyMemberLowHealthTrigger::GetValue()
+{
+    Unit* target = GetTarget();
+    return target ? EffectiveHealthPct(target) : HealthInRangeTrigger::GetValue();
+}
 
 namespace
 {

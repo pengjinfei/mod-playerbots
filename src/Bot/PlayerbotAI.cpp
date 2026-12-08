@@ -1879,8 +1879,8 @@ void PlayerbotAI::DoNextAction(bool min)
     // Only when there is something to fight: "attackers" (threat-list units in LOS). A bot flagged in combat with no
     // reachable attacker (run 496: tank pulling a ghoul behind a door, pull_rejected los=false) must stay in the
     // non-combat engine, where the pull/approach flow lives; forcing it into the combat engine deadlocked the pull.
-    if (currentEngine == engines[BOT_STATE_NON_COMBAT] && bot->IsInCombat() &&
-        !aiObjectContext->GetValue<GuidVector>("attackers")->Get().empty())
+    // A healer also counts its group's fight out of sight (HasFight).
+    if (currentEngine == engines[BOT_STATE_NON_COMBAT] && HasFight())
     {
         Unit* currentTarget = aiObjectContext->GetValue<Unit*>("current target")->Get();
         if (currentTarget != nullptr)
@@ -5303,6 +5303,32 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     // deterministic rotation — bot is active if its hash falls below the threshold
     uint32 ActivityNumber = GetFixedBotNumber(100);
     return ActivityNumber < mod;
+}
+
+// A healer fights when its group does, seen or not: Trial of the Champion's herald, where the grand champions are
+// fought, stands 5 yd south of a line-of-sight wall across the arena, and a priest knocked behind it by Blast Wave saw
+// no attacker, dropped to the non-combat engine (no heals, no walking back into sight) and stood there 23 s at full
+// mana while the shaman died (toc-1208d realm 6; toc-1208b realm 5: 14 s, tank down to 7%). In the combat engine
+// "reach party member to heal" walks it back. Not for the others: a tank with no attacker in sight pulls from the
+// non-combat engine (run 496). Same reach as "party member to heal no los".
+bool PlayerbotAI::HasFight()
+{
+    if (!bot->IsInCombat())
+        return false;
+    if (!aiObjectContext->GetValue<GuidVector>("attackers")->Get().empty())
+        return true;
+    Group* group = bot->GetGroup();
+    if (!group || !IsHeal(bot))
+        return false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && member->IsInCombat() && member->IsInMap(bot) &&
+            bot->GetDistance2d(member) < sPlayerbotAIConfig.HealDistance * 2 &&
+            !member->GetThreatMgr().GetThreatenedByMeList().empty())
+            return true;
+    }
+    return false;
 }
 
 bool PlayerbotAI::AllowActivity(ActivityType activityType, bool checkNow)

@@ -9,10 +9,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ConditionMgr.h"
 #include "DetourNavMeshQuery.h"
 #include "DungeonRouteMgr.h"
 #include "InstanceScript.h"
 #include "LastMovementValue.h"
+#include "ObjectMgr.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
@@ -41,7 +43,10 @@ bool DungeonRunAdvanceAction::isUseful()
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
         ReleaseGroup();
     // Let the existing recovery approach combat holders excluded by the target selector's LOS check.
-    return bot->IsAlive() && (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty()) &&
+    // Not while charmed: the packs read as friends, so every summoned pack left was taken as cleared - the Argent
+    // Priestess mind-controlled the leader mid-fight and the east soldiers were never pulled (toc-1208c realm 4).
+    return bot->IsAlive() && !bot->IsCharmed() &&
+           (!bot->IsInCombat() || AI_VALUE_REF(GuidVector, "attackers").empty()) &&
            DungeonRouteMgr::instance().Get(bot->GetMapId());
 }
 
@@ -591,6 +596,18 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                           index, npc->GetName());
             return false;
         }
+        // An option the menu would not show this player (its conditions) is not clicked: the Trial of the Champion's
+        // announcer offers the joust only to a player on a mount, as the client lists it.
+        GossipMenuItemsMapBounds const options = sObjectMgr->GetGossipMenuItemsMapBounds(item->gossipMenu);
+        for (auto option = options.first; option != options.second; ++option)
+            if (option->second.OptionID == item->gossipOption &&
+                !sConditionMgr->IsObjectMeetToConditions(bot, npc, option->second.Conditions))
+            {
+                if (TraceDue())
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} gossip item={} {} option={} not offered to it",
+                              bot->GetName(), index, npc->GetName(), item->gossipOption);
+                return false;
+            }
         if (!sScriptMgr->OnGossipSelect(bot, npc, item->gossipMenu, item->gossipOption) && npc->AI())
             npc->AI()->sGossipSelect(bot, item->gossipMenu, item->gossipOption);
         _gossipsDone.insert(index);

@@ -90,3 +90,18 @@ float PaletressShieldMultiplier::GetValue(Action* action)
 
     return 1.0f;
 }
+
+float ToCHeroismMultiplier::GetValue(Action* action)
+{
+    std::string const name = action->getName();
+    if (name != "heroism" && name != "bloodlust")
+        return 1.0f;
+
+    // It went on the argent trash at ~330 s (10 min cooldown), so it was never up for the ~55 s Memory phase, where
+    // random Holy Smites and the Memory's spells kill non-tanks (toc-1208b..i: 6 of 28 Paletress fights had deaths).
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (target && target->GetEntry() == NPC_BLACK_KNIGHT)
+        return 1.0f;
+
+    return IsPaletressMemoryPhase(botAI, bot) ? 1.0f : 0.0f;
+}
