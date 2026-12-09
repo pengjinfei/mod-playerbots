@@ -19,6 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSTriggerContext::tyrannus;
         creators["garfrost permafrost"] = &WotlkDungeonPoSTriggerContext::garfrost_permafrost;
         creators["freezing circle"] = &WotlkDungeonPoSTriggerContext::freezing_circle;
+        creators["deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
         creators["coldwraith first"] = &WotlkDungeonPoSTriggerContext::coldwraith_first;
     }
 
@@ -27,6 +28,7 @@ private:
     static Trigger* tyrannus(PlayerbotAI* botAI) { return new TyrannusTrigger(botAI); }
     static Trigger* garfrost_permafrost(PlayerbotAI* botAI) { return new GarfrostPermafrostTrigger(botAI); }
     static Trigger* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleTrigger(botAI); }
+    static Trigger* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeTrigger(botAI); }
     static Trigger* coldwraith_first(PlayerbotAI* botAI) { return new ColdwraithFirstTrigger(botAI); }
 };
 

@@ -41,6 +41,10 @@ enum PitOfSaronIDs
     RIMEFANG_SPELL_HOARFROST_HC2        = 69645,
     SPELL_PERMAFROST_AURA               = 68786,
     SPELL_PERMAFROST_AURA_HC            = 70336,
+    SPELL_DEEP_FREEZE_AURA              = 70381,
+    SPELL_DEEP_FREEZE_AURA_HC           = 72930,
+    SPELL_WEAKENED_SOUL_POS             = 6788,
+    SPELL_PAIN_SUPPRESSION_POS          = 33206,
 };
 
 class IckAndKrickTrigger : public Trigger
@@ -55,6 +59,20 @@ class GarfrostPermafrostTrigger : public Trigger
 {
 public:
     GarfrostPermafrostTrigger(PlayerbotAI* ai) : Trigger(ai, "garfrost permafrost") {}
+
+    bool IsActive() override;
+};
+
+// Deep Freeze (72930) bursts after 14 s for 6000 frost (70384), and in the mace phase Garfrost's Forge Frostborn Mace
+// adds 200% to his frost damage (70335, aura 79 school 16): about 18k, more with Permafrost stacks (aura 87, frost).
+// Mage and shaman have 16.5-17.2k health, so clearing the stacks is not enough: 3 of 3 Garfrost deaths in
+// pos_garfhide were a full-health caster with 0-4 stacks. The target needs a shield or a cooldown before the burst.
+Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze);
+
+class DeepFreezeTrigger : public Trigger
+{
+public:
+    DeepFreezeTrigger(PlayerbotAI* ai) : Trigger(ai, "deep freeze") {}
 
     bool IsActive() override;
 };

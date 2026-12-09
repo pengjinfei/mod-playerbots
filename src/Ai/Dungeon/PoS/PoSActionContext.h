@@ -19,6 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSActionContext::tyrannus;
         creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
         creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
+        creators["deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
         creators["attack coldwraith"] = &WotlkDungeonPoSActionContext::attack_coldwraith;
     }
 private:
@@ -26,6 +27,7 @@ private:
     static Action* tyrannus(PlayerbotAI* botAI) { return new TyrannusAction(botAI); }
     static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }
     static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
+    static Action* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeAction(botAI); }
     static Action* attack_coldwraith(PlayerbotAI* botAI) { return new AttackColdwraithAction(botAI); }
 };
 

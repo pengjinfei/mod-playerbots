@@ -35,6 +35,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class DeepFreezeAction : public Action
+{
+public:
+    DeepFreezeAction(PlayerbotAI* botAI) : Action(botAI, "deep freeze") {}
+    bool Execute(Event event) override;
+};
+
 class FreezingCircleAction : public MovementAction
 {
 public:
@@ -56,5 +63,6 @@ public:
     bool Execute(Event event) override;
 
     bool RangedSpread(bool rangedSpread);
+    bool KeepOutOfSlaveFight();
 };
 #endif

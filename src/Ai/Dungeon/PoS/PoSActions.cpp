@@ -134,12 +134,26 @@ bool IckAndKrickAction::Pursuit(bool pursuit, Unit* boss)
 
 bool IckAndKrickAction::PoisonNova(bool poisonNova, Unit* boss)
 {
-    if (bot->GetExactDist2d(boss) < 20.0f && poisonNova)
-        return MoveAway(boss, 11.0f);
-    else if (poisonNova)
+    if (!poisonNova)
+        return false;
+
+    // The nova reaches 15 yd (70434). An 11 yd step from melee range left every victim 10-14 yd out: 7 deaths in 40
+    // heroic runs, each 24-29k at once (pos-run-2026-12-08). Go to a ring well outside it instead, straight out first.
+    constexpr float safe = 22.0f;
+    if (bot->GetExactDist2d(boss) >= safe - 1.0f)
         return true;
 
-    return false;
+    float const away = boss->GetAngle(bot);
+    for (float turn : {0.0f, 0.524f, -0.524f, 1.047f, -1.047f, 1.571f, -1.571f, 2.094f, -2.094f, 2.618f, -2.618f, 3.142f})
+    {
+        float const angle = away + turn;
+        float const x = boss->GetPositionX() + safe * std::cos(angle);
+        float const y = boss->GetPositionY() + safe * std::sin(angle);
+        if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                   MovementPriority::MOVEMENT_COMBAT))
+            return true;
+    }
+    return MoveAway(boss, safe - bot->GetExactDist2d(boss));
 }
 
 bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
@@ -290,6 +304,9 @@ bool TyrannusAction::Execute(Event /*event*/)
     if (!boss)
         return false;
 
+    if (PlayerbotAI::IsRanged(bot) && KeepOutOfSlaveFight())
+        return true;
+
     bool rangedSpread = false;
 
     if (PlayerbotAI::IsRanged(bot) && boss->HealthBelowPct(99))
@@ -298,7 +315,37 @@ bool TyrannusAction::Execute(Event /*event*/)
     if (rangedSpread && RangedSpread(rangedSpread))
         return true;
 
+    // Damage dealers on Tyrannus, not on the Fallen Warriors the general keeps summoning (see TyrannusMultiplier).
+    if (PlayerbotAI::IsDps(bot) && AI_VALUE(Unit*, "current target") != boss)
+        return Attack(boss);
+
     return false;
+}
+
+// The general keeps summoning Fallen Warriors at (1061,103) that walk to about (1052,123) to fight the freed slaves,
+// and they take a player standing within ~16 yd instead. The intro puts everyone in combat while Tyrannus is still
+// up in the air, so a healer at the edge of heal range stays where it stood: in both Tyrannus wipes of pos_wait the
+// priest stood 13-21 yd from that spot when the Warriors came, they took it, and the tank went over to pick them up
+// with Tyrannus in tow. Ranged move out to the landing side while the tank is out of it.
+bool TyrannusAction::KeepOutOfSlaveFight()
+{
+    constexpr float laneX = 1052.0f, laneY = 123.0f;  // where the Warriors meet the slaves
+    constexpr float landX = 1017.0f, landY = 169.0f;  // where Tyrannus lands on the tank
+    constexpr float keepAway = 24.0f;  // start: the Warriors took players 13-21 yd from there
+    constexpr float parkAt = 34.0f;    // stop: dodging an Icy Blast patch (7 yd) from here stays outside keepAway
+
+    if (bot->GetMapId() != 658 || bot->GetDistance2d(laneX, laneY) >= keepAway)
+        return false;
+
+    // A tank fighting in there already has the Warriors; a healer kept out of range would only walk back in.
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (tank && tank != bot && tank->IsAlive() && tank->GetDistance2d(laneX, laneY) < keepAway)
+        return false;
+
+    float const dx = landX - laneX, dy = landY - laneY;
+    float const len = std::hypot(dx, dy);
+    return MoveTo(bot->GetMapId(), laneX + dx / len * parkAt, laneY + dy / len * parkAt, bot->GetPositionZ(), false, false,
+                  false, false, MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool TyrannusAction::RangedSpread(bool rangedSpread)
@@ -375,6 +422,28 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
 
     return MoveTo(bot->GetMapId(), bestSpot.GetPositionX(), bestSpot.GetPositionY(), bestSpot.GetPositionZ(), false,
                   false, false, true, MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool DeepFreezeAction::Execute(Event /*event*/)
+{
+    Aura* deepFreeze = nullptr;
+    Unit* frozen = DeepFreezeVictim(botAI, bot, deepFreeze);
+    if (!frozen)
+        return false;
+
+    if (frozen == bot && bot->getClass() == CLASS_MAGE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CastSpell("ice block", bot);
+    if (frozen == bot && bot->getClass() == CLASS_ROGUE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CastSpell("cloak of shadows", bot);
+
+    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
+        return false;
+    if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
+        return botAI->CastSpell("power word: shield", frozen);
+    if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
+        botAI->CanCastSpell("pain suppression", frozen))
+        return botAI->CastSpell("pain suppression", frozen);
+    return frozen->GetHealthPct() < 100.0f && botAI->CastSpell("flash heal", frozen);
 }
 
 bool FreezingCircleAction::Execute(Event /*event*/)

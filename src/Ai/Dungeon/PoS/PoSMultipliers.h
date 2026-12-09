@@ -25,4 +25,14 @@ public:
     float GetValue(Action* action) override;
 };
 
+// During Tyrannus the friendly general summons a Fallen Warrior every 3 s (up to 3) to fight the freed slaves
+// (pit_of_saron.cpp EVENT_GENERAL_SUMMON_FALLEN_WARRIOR). Dps assist and area attacks pulled them onto the group:
+// 13 of them in one 108 s fight, 4 of 8 runs wiped at Tyrannus (pos_noaw). Damage dealers stay on Tyrannus.
+class TyrannusMultiplier : public Multiplier
+{
+public:
+    TyrannusMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "tyrannus focus") {}
+    float GetValue(Action* action) override;
+};
+
 #endif

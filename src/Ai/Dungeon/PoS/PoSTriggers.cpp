@@ -15,29 +15,86 @@ bool IckAndKrickTrigger::IsActive()
 
 bool GarfrostPermafrostTrigger::IsActive()
 {
-    // Permafrost skips any target with a Saronite Rock between it and Garfrost. A healer behind a rock loses line of
-    // sight to the tank, and melee damage dealers stepping out cost more damage than the stacks they save (heroic
-    // run1288-1291 with melee hiding: 0/4, boss at 39-69%, against 1/3 ranged-only), so ranged and the tank use it.
-    // The tank goes later and takes Garfrost with him: the boss has to walk around the rock, and each stack lasts
-    // only 3 s without a refresh (70336), so a few seconds out of his line of sight clear them all.
-    bool const tank = botAI->IsTank(bot);
-    if (!tank && (botAI->IsHeal(bot) || !botAI->IsRanged(bot)))
-        return false;
-
-    // Hide once the stacks start to hurt; behind the rock they are no longer refreshed, the aura runs out
-    // and the trigger releases the bot back to its rotation.
-    uint8 const hideAtStacks = tank ? 8 : 6;
-    Aura* permafrost = bot->GetAura(SPELL_PERMAFROST_AURA_HC);
-    if (!permafrost)
-        permafrost = bot->GetAura(SPELL_PERMAFROST_AURA);
-    if (!permafrost || permafrost->GetStackAmount() < hideAtStacks)
-        return false;
-
+    // Permafrost skips any target with a Saronite Rock between it and Garfrost, and each stack lasts only 3 s without
+    // a refresh (70336), so a few seconds behind a rock clear them all. The tank takes Garfrost with him (the boss
+    // walks round the rock). Each stack also raises damage taken (aura 87), and Deep Freeze (72930) bursts after
+    // 14 s for 6000 frost (70384) that the stacks multiply: 4.8-5.8k on a cleared tank or mage, 28-67k on a rogue
+    // or priest still carrying them. Melee and the healer used to stay out (heroic run1288-1291, low gear, the
+    // boss outlived the lost damage) and took 17 of 17 Garfrost deaths in 38 h5g fights (pos-run-2026-12-08,
+    // stacks up to 30 or a Deep Freeze burst), so everyone hides now.
     Unit* boss = FindThreatTarget(bot, "forgemaster garfrost");
     if (!boss || !boss->IsInCombat())
         return false;
 
+    Aura* permafrost = bot->GetAura(SPELL_PERMAFROST_AURA_HC);
+    if (!permafrost)
+        permafrost = bot->GetAura(SPELL_PERMAFROST_AURA);
+    uint8 const stacks = permafrost ? permafrost->GetStackAmount() : 0;
+
+    Aura* deepFreeze = bot->GetAura(SPELL_DEEP_FREEZE_AURA_HC);
+    if (!deepFreeze)
+        deepFreeze = bot->GetAura(SPELL_DEEP_FREEZE_AURA);
+
+    // Behind the rock the stacks stop refreshing and drop, which releases the trigger; a Deep Freeze target stays
+    // for the burst's last 6 s so it lands on no stacks.
+    bool hide;
+    if (deepFreeze && (stacks >= 2 || deepFreeze->GetDuration() <= 6 * IN_MILLISECONDS))
+        hide = true;
+    else
+    {
+        uint8 const hideAtStacks = botAI->IsTank(bot) ? 8 : botAI->IsRanged(bot) && !botAI->IsHeal(bot) ? 6 : 10;
+        hide = stacks >= hideAtStacks;
+    }
+    if (!hide)
+        return false;
+
     return bot->FindNearestGameObject(GO_SARONITE_ROCK, 80.0f) != nullptr;
+}
+
+Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze)
+{
+    Unit* boss = FindThreatTarget(bot, "forgemaster garfrost");
+    if (!boss || !boss->IsInCombat())
+        return nullptr;
+
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("group members")->Get())
+    {
+        Unit* member = botAI->GetUnit(guid);
+        if (!member || !member->IsAlive())
+            continue;
+        deepFreeze = member->GetAura(SPELL_DEEP_FREEZE_AURA_HC);
+        if (!deepFreeze)
+            deepFreeze = member->GetAura(SPELL_DEEP_FREEZE_AURA);
+        if (deepFreeze)
+            return member;
+    }
+    return nullptr;
+}
+
+bool DeepFreezeTrigger::IsActive()
+{
+    Aura* deepFreeze = nullptr;
+    Unit* frozen = DeepFreezeVictim(botAI, bot, deepFreeze);
+    if (!frozen)
+        return false;
+
+    // Ice Block makes the mage immune when the burst lands.
+    if (frozen == bot && bot->getClass() == CLASS_MAGE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CanCastSpell("ice block", bot);
+    // Cloak of Shadows: 90% to resist the burst; the debuff has no dispel type, so it stays (rogue took 35.6k at 12 Permafrost, pos_icy r7).
+    if (frozen == bot && bot->getClass() == CLASS_ROGUE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CanCastSpell("cloak of shadows", bot);
+
+    // Only the burst's last 6 s: a shield put on early was broken by Permafrost ticks 5 s before it, and Weakened Soul
+    // kept a second one off; the rogue took the 17.5k at 14.4k of 18.5k health (pos_noaw realm 8).
+    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
+        return false;
+    if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
+        return true;
+    if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
+        botAI->CanCastSpell("pain suppression", frozen))
+        return true;
+    return frozen->GetHealthPct() < 100.0f && botAI->CanCastSpell("flash heal", frozen);
 }
 
 bool FreezingCircleTrigger::IsActive()

@@ -25,6 +25,16 @@ float ColdwraithMultiplier::GetValue(Action* action)
     return 1.0f;
 }
 
+float TyrannusMultiplier::GetValue(Action* action)
+{
+    if (!PlayerbotAI::IsDps(bot))
+        return 1.0f;
+    if (!dynamic_cast<DpsAssistAction*>(action) && action->getThreatType() != Action::ActionThreatType::Aoe)
+        return 1.0f;
+    Unit* boss = FindThreatTarget(bot, "scourgelord tyrannus");
+    return boss && boss->IsAlive() && boss->IsInCombat() ? 0.0f : 1.0f;
+}
+
 float IckAndKrickMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "ick");

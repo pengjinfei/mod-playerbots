@@ -16,6 +16,10 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("garfrost permafrost",
         { NextAction("garfrost hide behind rock", ACTION_RAID + 1) }));
 
+    // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
+    triggers.push_back(new TriggerNode("deep freeze",
+        { NextAction("deep freeze", ACTION_EMERGENCY + 3) }));
+
     triggers.push_back(new TriggerNode("freezing circle",
         { NextAction("freezing circle", ACTION_RAID + 6) }));
 
@@ -31,4 +35,5 @@ void WotlkDungeonPoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
 {
     multipliers.push_back(new IckAndKrickMultiplier(botAI));
     multipliers.push_back(new ColdwraithMultiplier(botAI));
+    multipliers.push_back(new TyrannusMultiplier(botAI));
 }
