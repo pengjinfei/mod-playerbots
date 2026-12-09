@@ -45,6 +45,9 @@ enum PitOfSaronIDs
     SPELL_DEEP_FREEZE_AURA_HC           = 72930,
     SPELL_WEAKENED_SOUL_POS             = 6788,
     SPELL_PAIN_SUPPRESSION_POS          = 33206,
+    SPELL_GLACIAL_STRIKE                = 70292,
+    SPELL_GLACIAL_STRIKE_HC             = 71316,
+    SPELL_GLACIAL_STRIKE_HC2            = 71317,
 };
 
 class IckAndKrickTrigger : public Trigger
@@ -69,6 +72,20 @@ public:
 // pos_garfhide were a full-health caster with 0-4 stacks. The target needs a shield or a cooldown before the burst.
 Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze);
 bool HealerCanReach(Player* bot, Unit* target);
+// A group member under Glacial Strike below full health, the lowest first; null when none.
+Unit* GlacialStrikeVictim(PlayerbotAI* botAI);
+
+// Glacial Strike (70292, Ymirjar Skycaller; 71316/71317) leaves 15% of max health every 3 s that stops only when a
+// tick finds the target at full health (spell_pos_glacial_strike_aura); its caster's death does not end it. Healers
+// topped the tank up to 80-90% and left it: 26 of 64 runs had the tank taking it for up to 31 ticks (126k, pos_appr
+// r1), out of combat too, and it killed him at Garfrost (pos_dflos2 r8). The healer brings the victim to full.
+class GlacialStrikeTrigger : public Trigger
+{
+public:
+    GlacialStrikeTrigger(PlayerbotAI* ai) : Trigger(ai, "glacial strike") {}
+
+    bool IsActive() override;
+};
 constexpr float HOARFROST_CLEAR = 8.0f + 3.0f;  // Hoarfrost radius (69645) and a margin
 // The target of the Hoarfrost Rimefang is casting, with the cast's time left; null when he is not casting it.
 Unit* HoarfrostTarget(Player* bot, int32& castLeft);

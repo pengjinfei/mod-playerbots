@@ -42,6 +42,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class GlacialStrikeAction : public Action
+{
+public:
+    GlacialStrikeAction(PlayerbotAI* botAI) : Action(botAI, "glacial strike") {}
+    bool Execute(Event event) override;
+};
+
 class DeepFreezeAction : public MovementAction
 {
 public:

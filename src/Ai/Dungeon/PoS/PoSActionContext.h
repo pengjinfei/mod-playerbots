@@ -21,6 +21,7 @@ public:
         creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
         creators["hoarfrost"] = &WotlkDungeonPoSActionContext::hoarfrost;
+        creators["glacial strike"] = &WotlkDungeonPoSActionContext::glacial_strike;
         creators["attack coldwraith"] = &WotlkDungeonPoSActionContext::attack_coldwraith;
     }
 private:
@@ -30,6 +31,7 @@ private:
     static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
     static Action* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeAction(botAI); }
     static Action* hoarfrost(PlayerbotAI* botAI) { return new HoarfrostAction(botAI); }
+    static Action* glacial_strike(PlayerbotAI* botAI) { return new GlacialStrikeAction(botAI); }
     static Action* attack_coldwraith(PlayerbotAI* botAI) { return new AttackColdwraithAction(botAI); }
 };
 

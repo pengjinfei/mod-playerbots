@@ -18,6 +18,10 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
     // Not "deep freeze": a mage resolved that to its own frost spell action, so it never Ice Blocked (pos_walk r7).
+    // Between the critical (30) and medium (20) heals.
+    triggers.push_back(new TriggerNode("glacial strike",
+        { NextAction("glacial strike", ACTION_MEDIUM_HEAL + 5) }));
+
     triggers.push_back(new TriggerNode("hoarfrost",
         { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
 

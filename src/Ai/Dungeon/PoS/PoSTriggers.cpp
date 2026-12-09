@@ -114,6 +114,25 @@ bool HealerCanReach(Player* bot, Unit* target)
     return bot->GetExactDist(target) < sPlayerbotAIConfig.HealDistance && bot->IsWithinLOSInMap(target);
 }
 
+Unit* GlacialStrikeVictim(PlayerbotAI* botAI)
+{
+    Unit* victim = nullptr;
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("group members")->Get())
+    {
+        Unit* member = botAI->GetUnit(guid);
+        if (!member || !member->IsAlive() || member->IsFullHealth())
+            continue;
+        if (!member->HasAura(SPELL_GLACIAL_STRIKE) && !member->HasAura(SPELL_GLACIAL_STRIKE_HC) &&
+            !member->HasAura(SPELL_GLACIAL_STRIKE_HC2))
+            continue;
+        if (!victim || member->GetHealthPct() < victim->GetHealthPct())
+            victim = member;
+    }
+    return victim;
+}
+
+bool GlacialStrikeTrigger::IsActive() { return botAI->IsHeal(bot) && GlacialStrikeVictim(botAI); }
+
 bool DeepFreezeTrigger::IsActive()
 {
     Aura* deepFreeze = nullptr;

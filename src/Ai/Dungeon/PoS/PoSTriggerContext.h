@@ -21,6 +21,7 @@ public:
         creators["freezing circle"] = &WotlkDungeonPoSTriggerContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
         creators["hoarfrost"] = &WotlkDungeonPoSTriggerContext::hoarfrost;
+        creators["glacial strike"] = &WotlkDungeonPoSTriggerContext::glacial_strike;
         creators["coldwraith first"] = &WotlkDungeonPoSTriggerContext::coldwraith_first;
     }
 
@@ -31,6 +32,7 @@ private:
     static Trigger* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleTrigger(botAI); }
     static Trigger* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeTrigger(botAI); }
     static Trigger* hoarfrost(PlayerbotAI* botAI) { return new HoarfrostTrigger(botAI); }
+    static Trigger* glacial_strike(PlayerbotAI* botAI) { return new GlacialStrikeTrigger(botAI); }
     static Trigger* coldwraith_first(PlayerbotAI* botAI) { return new ColdwraithFirstTrigger(botAI); }
 };
 

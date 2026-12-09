@@ -539,6 +539,17 @@ bool HoarfrostAction::Execute(Event /*event*/)
     return false;
 }
 
+bool GlacialStrikeAction::Execute(Event /*event*/)
+{
+    Unit* victim = GlacialStrikeVictim(botAI);
+    if (!victim)
+        return false;
+    for (char const* heal : {"flash heal", "flash of light", "lesser healing wave", "regrowth"})
+        if (botAI->CanCastSpell(heal, victim))
+            return botAI->CastSpell(heal, victim);
+    return false;
+}
+
 bool DeepFreezeAction::Execute(Event /*event*/)
 {
     Aura* deepFreeze = nullptr;
