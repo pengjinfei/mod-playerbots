@@ -305,7 +305,7 @@ bool TyrannusAction::Execute(Event /*event*/)
     if (!boss)
         return false;
 
-    if (PlayerbotAI::IsRanged(bot) && KeepOutOfSlaveFight())
+    if (PlayerbotAI::IsRanged(bot) && (KeepOutOfSlaveFight() || ApproachAroundPatches(boss)))
         return true;
 
     bool rangedSpread = false;
@@ -355,6 +355,70 @@ bool TyrannusAction::KeepOutOfSlaveFight()
     float const len = std::hypot(dx, dy);
     return MoveTo(bot->GetMapId(), laneX + dx / len * parkAt, laneY + dy / len * parkAt, bot->GetPositionZ(), false, false,
                   false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
+// Forceful Smash knocks the tank back and Tyrannus follows, so the ranged end up 30-45 yd away and walk straight back
+// through the Icy Blast patches (69628, 7 yd, 60 s, -76% speed, ~2.5k a second): the shaman (16k health) died that way
+// three times in pos_conf r8 and pos_merge r4/r7. Go round them to a clear spot in range; with no clear way, leave it
+// to the default movement as before.
+bool TyrannusAction::ApproachAroundPatches(Unit* boss)
+{
+    bool const healer = botAI->IsHeal(bot);
+    Unit* center = healer ? AI_VALUE(Unit*, "main tank") : boss;
+    if (!center || center == bot || !center->IsAlive())
+        return false;
+    float const reach = (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 4.0f;
+    float const dist = bot->GetExactDist2d(center);
+    if (dist <= reach + 3.0f)
+        return false;
+
+    std::vector<Position> patches = EncounterHelpers::GetDynamicObjectPositions(bot, 80.0f, 69628);
+    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 80.0f, 69238);
+    patches.insert(patches.end(), normal.begin(), normal.end());
+    if (patches.empty())
+        return false;
+
+    constexpr float clear = 7.0f + 1.5f;
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY();
+    auto blocked = [&](float x, float y)
+    {
+        for (Position const& p : patches)
+        {
+            if (p.GetExactDist2d(x, y) < clear)
+                return true;
+            if (p.GetExactDist2d(bx, by) < 7.0f)
+                continue;  // the patch the bot stands in: it has to leave it anyway
+            float const sx = x - bx, sy = y - by;
+            float const t = std::clamp(((p.GetPositionX() - bx) * sx + (p.GetPositionY() - by) * sy) / (sx * sx + sy * sy),
+                                       0.0f, 1.0f);
+            if (p.GetExactDist2d(bx + t * sx, by + t * sy) < clear)
+                return true;
+        }
+        return false;
+    };
+
+    float const toBot = center->GetAngle(bot);
+    float bestLen = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
+    for (int step = 0; step <= 8; ++step)
+        for (int sign : {1, -1})
+        {
+            if (step == 0 && sign == -1)
+                continue;
+            float const angle = toBot + sign * step * float(M_PI) / 12.0f;
+            float const x = center->GetPositionX() + std::cos(angle) * reach;
+            float const y = center->GetPositionY() + std::sin(angle) * reach;
+            if (blocked(x, y))
+                continue;
+            if (step == 0)
+                return false;  // the straight way in is clear: nothing to change
+            float const len = std::hypot(x - bx, y - by);
+            if (len < bestLen)
+                bestLen = len, tx = x, ty = y;
+        }
+    if (bestLen == std::numeric_limits<float>::max())
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool TyrannusAction::RangedSpread(bool rangedSpread)
