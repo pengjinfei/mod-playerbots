@@ -465,8 +465,10 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
     // Stand this far behind the rock, on the far side from Garfrost; the script needs the rock within
     // 4 yards of the line between him and the target.
     constexpr float hideDistance = 3.0f;
-    // Keep the hiding spot within spell and heal range of the fight.
-    constexpr float maxBossDistance = 35.0f;
+    // Keep the hiding spot within spell and heal range of the fight. Garfrost follows the tank, so the tank takes
+    // any rock: after his last jump to the forge (~640,-210) every rock lay 39-49 yd off, nobody had a spot, the
+    // stacks ran to 18-29 and a Deep Freeze on 18 stacks hit the priest for 80k (pos_appr3 r6).
+    float const maxBossDistance = botAI->IsTank(bot) ? 80.0f : 35.0f;
 
     float bestTravel = std::numeric_limits<float>::max();
     Position bestSpot;
