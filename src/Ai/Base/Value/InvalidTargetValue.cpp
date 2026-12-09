@@ -6,6 +6,7 @@
 
 #include "InvalidTargetValue.h"
 #include "AttackersValue.h"
+#include "DungeonRunStrategy.h"
 #include "Playerbots.h"
 #include "PvpValues.h"
 #include "Unit.h"
@@ -22,6 +23,12 @@ bool InvalidTargetValue::Calculate()
 
     if (target && qualifier == "current target")
     {
+        // A target its spells may not open on, with no fight on, holds the bot in the combat engine for good: nothing
+        // there drops it and following is out of combat. An elemental shaman kept a Risen Zombie that had left combat
+        // at the Town Hall door, stood 44 yd off the group for four minutes and was killed alone by Salramm, who
+        // spawned beside her (Culling, cos-1208c realm 4).
+        if (!bot->IsInCombat() && !DungeonRunStrategy::CanAssistTarget(botAI, target))
+            return true;
         return target->GetMapId() != bot->GetMapId() || target->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
                target->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE) || target->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2) ||
                !target->IsVisible() || !target->IsAlive() || target->IsPolymorphed() ||

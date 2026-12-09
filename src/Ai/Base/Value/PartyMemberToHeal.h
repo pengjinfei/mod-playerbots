@@ -13,6 +13,9 @@ class Pet;
 class PlayerbotAI;
 class Unit;
 
+// Health in percent, divided by the damage-taken factor once that is at least 2 (below almost full health only).
+float EffectiveHealthPct(Unit const* unit);
+
 class PartyMemberToHeal : public PartyMemberValue
 {
 public:

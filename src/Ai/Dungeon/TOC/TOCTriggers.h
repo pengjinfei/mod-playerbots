@@ -23,6 +23,13 @@ enum TocC_IDs
     SPELL_RADIANCE                  = 66935,
     SPELL_PALETRESS_REFLECTIVE_SHIELD = 66515,
 
+    // The Black Knight, phase 3
+    SPELL_MARKED_FOR_DEATH          = 67823,
+    SPELL_BLADESTORM                = 63784,
+    SPELL_OLD_WOUNDS                = 66620,
+    SPELL_OLD_WOUNDS_H              = 67679,
+    SPELL_MARKED_FOR_DEATH_H        = 67882,
+
     // Objects
     OBJECT_LANCE_RACK               = 196398,
 
@@ -127,11 +134,76 @@ public:
     bool IsActive() override;
 };
 
+// Paletress's Reflective Shield is up and her Memory is alive.
+bool IsPaletressMemoryPhase(PlayerbotAI* botAI, Player* bot);
+
 class ToCPaletressShieldTrigger : public Trigger
 {
 public:
     ToCPaletressShieldTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc paletress shield") {}
     bool IsActive() override;
+};
+
+// The group member under the Black Knight's Marked For Death (+200% damage taken, 10 s, a new random target every 9 s).
+Player* FindMarkedMember(Player* bot);
+
+// A marked member with at least 2 s of the mark left and no Pain Suppression, Ice Block, Cloak of Shadows or Hand of
+// Sacrifice on it, 0.5 s into the mark (time for its own Ice Block, Cloak or Pain Suppression).
+Player* FindUnprotectedMarkedMember(Player* bot);
+
+// The healer within 32 yd of Paletress (Holy Fire picks a random player within 30 yd, edge to edge).
+class ToCPaletressRangeTrigger : public Trigger
+{
+public:
+    ToCPaletressRangeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc paletress range") {}
+    bool IsActive() override;
+};
+
+// The grand champions on foot (ground fight) among the bot's attackers: their centroid and the nearest one's distance.
+// Centre distance kept from the warrior champion: Intercept's 25 yd plus both object sizes.
+constexpr float WARRIOR_KEEP_AWAY = 28.0f;
+
+// warrior: Mokra or Jacob on foot, whose Intercept (every 7 s) takes the first player 8-25 yd away (plus both sizes).
+bool FindGroundChampions(PlayerbotAI* botAI, Player* bot, Position& centroid, float& nearest, Unit*& warrior);
+
+class ToCChampionSpreadTrigger : public Trigger
+{
+public:
+    ToCChampionSpreadTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc champion spread") {}
+    bool IsActive() override;
+};
+
+// A grand champion (the warrior) in Bladestorm (8 yd, 6 s) within 11 yd of the bot.
+Unit* FindNearbyBladestorm(PlayerbotAI* botAI, Player* bot);
+
+class ToCBladestormTrigger : public Trigger
+{
+public:
+    ToCBladestormTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc bladestorm") {}
+    bool IsActive() override;
+};
+
+// Memory phase while bleeding from Old Wounds or below 50% health: Smite, Shadows of the Past and Holy Fire are spells
+// that can land together on top of the bleed.
+class ToCMemoryLowTrigger : public Trigger
+{
+public:
+    ToCMemoryLowTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc memory low") {}
+    bool IsActive() override;
+};
+
+class ToCMarkedTrigger : public Trigger
+{
+public:
+    ToCMarkedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc marked") {}
+    bool IsActive() override;
+};
+
+class ToCPartyMemberMarkedTrigger : public Trigger
+{
+public:
+    ToCPartyMemberMarkedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc party member marked") {}
+    bool IsActive() override { return FindMarkedMember(bot) != nullptr; }
 };
 
 #endif

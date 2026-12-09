@@ -631,6 +631,14 @@ bool ToCMountedAction::Execute(Event /*event*/)
         return RefreshDefend(vehicleBase, now);
     }
 
+    // Shields first below full stacks, even if that holds the next Charge back up to 2 s (shared category): with
+    // Charge ready the cycle below only flees, approaches or charges, so a rider kept inside Charge range keeps fleeing
+    // and never re-shields. Each stack is -30% damage taken (3 stacks: 10%, 2: 40%). Before a mount was lost it sat
+    // below 3 stacks with Defend off cooldown 34% of the time (12% for all riders), then Charge 8.5k + Thrust 8k killed
+    // the 50k mount and the rider on foot (toc-1208b/d/e; below 2 stacks only in 1208g-p: 2 deaths in 1208p).
+    if (CastDefend(vehicleBase, DEFEND_MAX_STACKS, UINT32_MAX))
+        return true;
+
     uint32 chargeId = JoustSpellId(vehicleBase, JOUST_SPELL_CHARGE);
     uint32 chargeWait = chargeId ? CooldownLeft(vehicleBase, chargeId) : UINT32_MAX;
     float dist = bot->GetDistance2d(target);
@@ -773,4 +781,111 @@ bool ToCPaletressShieldAction::Execute(Event /*event*/)
             return Attack(unit);
     }
     return false;
+}
+
+Unit* ToCProtectMarkedAction::GetTarget() { return FindMarkedMember(bot); }
+
+bool ToCProtectMarkedAction::isUseful()
+{
+    Unit* target = GetTarget();
+    return target && !botAI->HasAura("pain suppression", target) && CastSpellAction::isUseful();
+}
+
+Unit* ToCSacrificeMarkedAction::GetTarget() { return FindUnprotectedMarkedMember(bot); }
+
+bool ToCSacrificeMarkedAction::isUseful()
+{
+    Unit* target = GetTarget();
+    return target && target != bot && CastSpellAction::isUseful();
+}
+
+bool ToCDivineSacrificeMarkedAction::isUseful()
+{
+    Player* marked = FindUnprotectedMarkedMember(bot);
+    return marked && marked != bot && !bot->HasAura(64205 /*divine sacrifice*/) && CastSpellAction::isUseful();
+}
+
+bool ToCAvoidBladestormAction::Execute(Event /*event*/)
+{
+    Unit* warrior = FindNearbyBladestorm(botAI, bot);
+    if (!warrior)
+        return false;
+
+    float const distance = bot->GetExactDist2d(warrior);
+    return MoveAway(warrior, 11.0f - distance);
+}
+
+bool ToCChampionSpreadAction::Execute(Event /*event*/)
+{
+    Position centroid;
+    float nearest;
+    Unit* warrior;
+    if (!FindGroundChampions(botAI, bot, centroid, nearest, warrior))
+        return false;
+
+    // Towards the arena centre (the fight starts at the north wall), each ranged bot on its own bearing.
+    float angle = centroid.GetAngle(&ARENA_CENTER);
+    if (centroid.GetExactDist2d(ARENA_CENTER) < 5.0f)
+        angle = centroid.GetAngle(bot);
+    angle += (static_cast<int32>(bot->GetGUID().GetCounter() % 3) - 1) * 0.5f;
+
+    float const limit = ARENA_RADIUS - ARENA_MARGIN;
+    float x = centroid.GetPositionX() + std::cos(angle) * 28.0f;
+    float y = centroid.GetPositionY() + std::sin(angle) * 28.0f;
+    // Out of the warrior's Intercept band too: in toc-1208s-x it took a ranged bot or the healer 14-22 times a batch,
+    // then Bladestorm or Mortal Strike on it (4 deaths in t-x).
+    if (warrior && warrior->GetExactDist2d(x, y) < WARRIOR_KEEP_AWAY + 3.0f)
+    {
+        float away = warrior->GetAngle(x, y);
+        x = warrior->GetPositionX() + std::cos(away) * (WARRIOR_KEEP_AWAY + 3.0f);
+        y = warrior->GetPositionY() + std::sin(away) * (WARRIOR_KEEP_AWAY + 3.0f);
+    }
+    if (ARENA_CENTER.GetExactDist2d(x, y) > limit)
+    {
+        float edge = ARENA_CENTER.GetAngle(x, y);
+        x = ARENA_CENTER.GetPositionX() + std::cos(edge) * limit;
+        y = ARENA_CENTER.GetPositionY() + std::sin(edge) * limit;
+    }
+    if (bot->GetExactDist2d(x, y) < 1.5f)
+        return false;  // already there (or clamped back onto the bot): let the rotation run
+
+    float z = bot->GetPositionZ();
+    bot->UpdateAllowedPositionZ(x, y, z);
+    return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool ToCPaletressRangeAction::Execute(Event /*event*/)
+{
+    Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
+    if (!boss)
+        return false;
+
+    float const range = 34.0f;
+    float const angle = boss->GetAngle(bot);
+    float const limit = ARENA_RADIUS - ARENA_MARGIN;
+    float x = boss->GetPositionX() + std::cos(angle) * range;
+    float y = boss->GetPositionY() + std::sin(angle) * range;
+    if (ARENA_CENTER.GetExactDist2d(x, y) > limit)
+    {
+        // Straight back leaves the arena: take the nearer point on the rim that is still `range` from the boss.
+        // Clamping the straight line to the rim landed inside 32 yd, so the healer re-ran this move in place every tick
+        // instead of healing (toc-1208q realm 8: 10 s without a heal, rogue died).
+        float const d = ARENA_CENTER.GetExactDist2d(boss);
+        float const a = (d * d + limit * limit - range * range) / (2.0f * d);
+        if (d < 0.1f || std::fabs(a) > limit)
+            return false;
+        float const h = std::sqrt(limit * limit - a * a);
+        float const toBoss = ARENA_CENTER.GetAngle(boss);
+        float const mx = ARENA_CENTER.GetPositionX() + std::cos(toBoss) * a;
+        float const my = ARENA_CENTER.GetPositionY() + std::sin(toBoss) * a;
+        float const px = -std::sin(toBoss) * h, py = std::cos(toBoss) * h;
+        bool const first = bot->GetExactDist2d(mx + px, my + py) <= bot->GetExactDist2d(mx - px, my - py);
+        x = first ? mx + px : mx - px;
+        y = first ? my + py : my - py;
+    }
+    if (boss->GetExactDist2d(x, y) < bot->GetExactDist2d(boss) + 1.0f)
+        return false;  // no farther spot: let the heals run
+    float z = bot->GetPositionZ();
+    bot->UpdateAllowedPositionZ(x, y, z);
+    return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
 }

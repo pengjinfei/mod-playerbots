@@ -9,28 +9,6 @@
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
-bool ExplodeGhoulSpreadAction::Execute(Event /*event*/)
-{
-    if (!FindThreatTarget(bot, "salramm the fleshcrafter")) { return false; }
-
-    float distance = 10.0f;
-    float distanceExtra = 2.0f;
-    GuidVector corpses = AI_VALUE(GuidVector, "nearest corpses");
-    for (auto i = corpses.begin(); i != corpses.end(); ++i)
-    {
-        Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_GHOUL_MINION)
-        {
-            float currentDistance = bot->GetExactDist2d(unit);
-            if (currentDistance < distance + distanceExtra)
-            {
-                return MoveAway(unit, distance + distanceExtra - currentDistance);
-            }
-        }
-    }
-    return false;
-}
-
 bool EpochStackAction::isUseful()
 {
     // Minimum hunter range is 5, but values too close to this seem to cause issues..

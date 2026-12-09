@@ -8,27 +8,6 @@
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
-bool ExplodeGhoulTrigger::IsActive()
-{
-    if (!FindThreatTarget(bot, "salramm the fleshcrafter")) { return false; }
-
-    float distance = 10.0f;
-    float distanceExtra = 2.0f;
-    GuidVector corpses = AI_VALUE(GuidVector, "nearest corpses");
-    for (auto i = corpses.begin(); i != corpses.end(); ++i)
-    {
-        Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_GHOUL_MINION)
-        {
-            if (bot->GetExactDist2d(unit) < distance + distanceExtra)
-            {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 bool EpochRangedTrigger::IsActive()
 {
     return !PlayerbotAI::IsMelee(bot) && FindThreatTarget(bot, "chrono-lord epoch");

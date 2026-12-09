@@ -1,0 +1,28 @@
+# Route for map 650, written by hand: the Trial of the Champion is one arena and its fights come to it. The entrance
+# (areatrigger 5505) is the north portcullis; the herald (Arelas Brightstar 35005 for an Alliance group, DB 35004)
+# stands in the middle. Each stage starts at his gossip, menu 10614 (instance_trial_of_the_champion.cpp, conditions):
+#   option 3 "skip the pageantry", progress 0, only to a player riding a mount: the joust (three waves of mounted
+#     minions, three mounted champions), then the champions on foot; done when all three yield (progress 6);
+#   option 1, progress 6: nine Argent soldiers, then Eadric or Paletress at random; done when one yields (8);
+#   option 2, progress 8: the Black Knight's gryphon lands, he kills the herald and attacks; done at 9 (boss state 2).
+# Option 3 only skips the opening speeches and the champions' parade, not the joust. The wotlk-toc strategy takes a
+# lance and a mount before the leader may click it. A wipe starts the stage over (InstanceCleanup) and the herald
+# offers it again; the first and last clicks wait on until=: the instance's GetData(4) (instance progress).
+# node <along_yd> <x> <y> <z>
+node 0 805.2 618.0 412.4
+node 57 748.3 619.5 411.2
+gossip 57 748.3 619.5 411.2 entry=35005 menu=10614 option=3 until=4:6 # herald: the Grand Champions
+# The Argent Challenge: a wipe ends the run, so this click is made once (until= would hold the leader by the herald,
+# who walks to (735.8,661.9) - 40 yd from the east soldiers, who were never pulled and the run stood, toc-1208a).
+gossip 57 748.3 619.5 411.2 entry=35005 menu=10614 option=1 # herald: the Argent Challenge
+# Nine soldiers come through the main gate 4 s after the click and walk to three groups of three, 27 yd apart (west,
+# middle, east; npc_argent_soldier waypoints); they can be attacked 12.5 s after that. A summoned item not seen yet
+# reads as cleared, so stand until they are in place. Then one group at a time, each pulled from the south half of
+# the arena so it comes 37+ yd from the next one: pulled where they stand, the middle and the west came together
+# (toc-1208a realms 1-3; realm 3 wiped to five of them). The heroic Priestess mind-controls, the Monk's Final
+# Meditation shields him at 1 hp.
+wait 57 746.0 624.0 411.1 ms=25000
+summoned 57 746.6 650.2 411.7 radius=8 from=746.0,624.0,411.1 pull=28 entry=35309,35305,35307 # soldiers, middle
+summoned 57 718.0 649.0 411.9 radius=8 from=724.0,624.0,411.2 pull=28 entry=35309,35305,35307 # soldiers, west
+summoned 57 775.3 648.5 411.9 radius=8 from=769.0,624.0,411.2 pull=28 entry=35309,35305,35307 # soldiers, east
+gossip 57 748.3 619.5 411.2 entry=35005 menu=10614 option=2 until=4:9 # herald: the Black Knight

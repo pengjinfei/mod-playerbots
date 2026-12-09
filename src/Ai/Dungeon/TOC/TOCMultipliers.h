@@ -17,6 +17,14 @@ public:
     float GetValue(Action* action) override;
 };
 
+// Heroism/Bloodlust only for Paletress's Memory or the Black Knight.
+class ToCHeroismMultiplier : public Multiplier
+{
+public:
+    ToCHeroismMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "toc heroism") {}
+    float GetValue(Action* action) override;
+};
+
 class ToCJoustMultiplier : public Multiplier
 {
 public:

@@ -1,0 +1,74 @@
+# Route for map 595, written by hand: the Culling of Stratholme is Arthas's escort, so the skeleton is his own path
+# (script_waypoint 26499, waypoints 8-56; along counts from waypoint 8 at the city gate, where the intro skip leaves
+# the party). Progress is the instance's GetData(0) (culling_of_stratholme.h): 3 at the gate, 4 after the city
+# intro, 5 Meathook dead, 6 Salramm dead, 7 at the Town Hall, 8 Epoch dead, 9 out of the secret passage, 10 before
+# Mal'Ganis, 11 done. Arthas's OnGossipSelect takes the action alone (GOSSIP_ACTION_INFO_DEF + 1..6) and does not
+# check the progress, so every click is held to its leg by until=; until the leg is over the leader stays by him,
+# which is the escort.
+# node <along_yd> <x> <y> <z>
+node 0 2050.7 1287.3 142.7 # wp8
+node 31 2081.4 1287.8 141.3 # wp9
+node 41 2087.7 1280.3 140.7 # wp10
+node 46 2092.2 1276.7 140.5 # wp11
+node 55 2099.9 1280.2 138.6 # wp12
+node 77 2120.8 1287.0 136.3 # wp13
+node 122 2165.1 1279.3 133.4 # wp14
+node 172 2186.4 1234.4 136.5 # wp15
+node 208 2210.4 1207.5 136.3 # wp16
+node 253 2243.6 1177.7 137.1 # wp17
+node 296 2286.9 1177.3 137.6 # wp18
+node 330 2320.4 1180.0 133.9 # wp19
+node 377 2365.6 1194.8 132.0 # wp20
+node 381 2366.6 1197.8 134.4 # wp21
+node 410 2394.0 1205.2 134.1 # wp22
+node 412 2395.8 1206.3 134.0 # wp23
+node 460 2442.0 1219.2 134.0 # wp24
+node 492 2447.1 1191.2 148.1 # wp25
+node 494 2449.3 1191.1 148.1 # wp26
+node 525 2418.5 1196.1 148.1 # wp27
+node 543 2401.2 1191.7 148.1 # wp28
+node 578 2409.2 1157.4 148.2 # wp29
+node 615 2417.6 1121.0 148.1 # wp30
+node 621 2423.1 1119.4 148.1 # wp31
+node 647 2447.8 1112.7 148.1 # wp32
+node 659 2457.1 1120.9 150.0 # wp33
+node 666 2459.7 1127.0 150.0 # wp34
+node 677 2469.6 1122.3 150.0 # wp35
+node 678 2470.4 1122.8 150.0 # wp36
+node 679 2471.7 1123.1 150.0 # wp37
+node 691 2483.2 1125.0 149.9 # wp38
+node 717 2487.9 1099.8 144.9 # wp39
+node 728 2498.3 1101.9 144.6 # wp40
+node 755 2492.1 1128.2 140.0 # wp41
+node 764 2500.3 1130.2 140.0 # wp42
+node 775 2503.0 1119.2 140.0 # wp43
+node 792 2517.8 1122.7 132.1 # wp44
+node 816 2540.5 1129.1 130.9 # wp45
+node 856 2568.6 1157.8 126.9 # wp46
+node 921 2556.1 1222.1 125.4 # wp47
+node 1003 2521.5 1295.2 130.6 # wp48
+node 1059 2504.4 1348.7 132.9 # wp49
+node 1158 2450.6 1431.5 131.4 # wp50
+node 1258 2353.5 1404.8 128.5 # wp51
+node 1282 2329.9 1406.3 128.0 # wp52
+node 1282 2329.9 1406.3 128.0 # wp53
+node 1289 2327.4 1412.5 127.7 # wp54
+node 1360 2303.0 1480.1 128.1 # wp55
+node 1384 2296.7 1502.4 128.4 # wp56
+# At the gate: "Yes, my Prince. We are ready." - the city intro, then waves from 20 s after it ends.
+gossip 1 2050.7 1287.3 142.7 entry=26499 menu=1 option=1001 until=0:4 # Arthas: the city gate
+# Ten waves of four at four streets 100-250 yd apart (Wave locations, culling_of_stratholme.cpp): A (2170,1255),
+# B (2256,1160), C (2350,1200), D (2139,1357); Meathook is the fifth, Salramm the tenth, both at C. Summoned in the
+# same call as the last wave's fourth death and they stand where they are put, so the group goes to them. temp=1:
+# about 100 static Risen Zombies line Fire Street and the infected citizens keep their spawn ids. Arthas stays at
+# waypoint 11 for all of it.
+summoned 60 2186.4 1234.4 136.5 radius=190 repeat=1 temp=1 until=0:6 wavewait=120 entry=27737,31208,28249,31179,28200,31184,28199,31188,27734,31187,28201,31200,27729,31178,27736,31199,26529,31211,26530,31212 # waves, Meathook, Salramm
+# Salramm dead, Arthas leaves waypoint 11 for the Town Hall 10 s later. He is updated only with a player near: met at
+# waypoint 16, between the two (mod-dungeon-clear: from the Town Hall door he never woke). "Lead the way" opens a
+# second menu whose option (INFO_DEF + 3) starts the Town Hall; then three Infinite citizens, five time-rift sets
+# upstairs and Chrono-Lord Epoch, all set in combat with the zone.
+gossip 208 2365.6 1194.8 132.0 entry=26499 menu=1 option=1003 until=0:8 # Arthas: the Town Hall (wp20), Epoch
+gossip 621 2423.1 1119.4 148.1 entry=26499 menu=1 option=1004 until=0:9 # Arthas: the secret passage
+# Fire Street: the static Scourge go for Arthas, who fights his way along it.
+gossip 816 2540.5 1129.1 130.9 entry=26499 menu=1 option=1005 until=0:10 # Arthas: Fire Street
+gossip 1289 2327.4 1412.5 127.7 entry=26499 menu=1 option=1006 until=0:11 # Arthas: Mal'Ganis
