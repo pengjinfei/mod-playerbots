@@ -197,6 +197,25 @@ std::vector<Position> IcyBlastPatches(Player* bot)
     return patches;
 }
 
+std::vector<Position> FallingIcicles(Player* bot)
+{
+    std::list<Creature*> icicles;
+    bot->GetCreatureListWithEntryInGrid(icicles, NPC_COLLAPSING_ICICLE, 20.0f);
+    std::vector<Position> falling;
+    for (Creature* icicle : icicles)
+        if (icicle->IsAlive() && icicle->GetDisplayId() == icicle->GetNativeDisplayId())
+            falling.push_back(icicle->GetPosition());
+    return falling;
+}
+
+bool CollapsingIcicleTrigger::IsActive()
+{
+    for (Position const& icicle : FallingIcicles(bot))
+        if (icicle.GetExactDist2d(bot) < ICICLE_CLEAR)
+            return true;
+    return false;
+}
+
 bool RimefangIcyBlastTrigger::IsActive()
 {
     if (!FindThreatTarget(bot, "scourgelord tyrannus"))

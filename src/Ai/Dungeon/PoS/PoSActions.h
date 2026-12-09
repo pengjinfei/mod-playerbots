@@ -70,6 +70,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class CollapsingIcicleAction : public MovementAction
+{
+public:
+    CollapsingIcicleAction(PlayerbotAI* botAI) : MovementAction(botAI, "collapsing icicle") {}
+    bool Execute(Event event) override;
+};
+
 class RimefangIcyBlastAction : public MovementAction
 {
 public:

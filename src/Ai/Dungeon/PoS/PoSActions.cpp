@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <tuple>
+#include <vector>
 
 #include "GameObject.h"
 #include "EncounterHelpers.h"
@@ -299,6 +301,64 @@ bool AttackColdwraithAction::Execute(Event /*event*/)
     return nearest && Attack(nearest);
 }
 
+namespace
+{
+// The nearest spot `clear` yd from every hazard and in sight, within `reach` of `center` where one exists (2 per yd
+// beyond it), out to `maxStep` yd. False when there is none.
+bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float clear, Unit* center, float reach,
+                      float maxStep, float& tx, float& ty)
+{
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
+    std::vector<std::tuple<float, float, float>> spots;
+    for (float step = 3.0f; step <= maxStep; step += 1.5f)
+        for (int i = 0; i < 24; ++i)
+        {
+            float const angle = i * float(M_PI) / 12.0f;
+            float const x = bx + std::cos(angle) * step, y = by + std::sin(angle) * step;
+            if (std::any_of(hazards.begin(), hazards.end(),
+                            [&](Position const& h) { return h.GetExactDist2d(x, y) < clear; }))
+                continue;
+            float cost = step;
+            if (center)
+                cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
+            spots.emplace_back(cost, x, y);
+        }
+    std::sort(spots.begin(), spots.end());
+    // A spot behind the tunnel wall is no way out; check sight only for the best few.
+    for (auto const& [cost, x, y] : spots)
+        if (bot->IsWithinLOS(x, y, bz))
+        {
+            tx = x, ty = y;
+            return true;
+        }
+    return false;
+}
+
+float ReachFor(PlayerbotAI* botAI, Player* bot)
+{
+    if (!PlayerbotAI::IsRanged(bot))
+        return 4.0f;
+    return (botAI->IsHeal(bot) ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f;
+}
+}  // namespace
+
+bool CollapsingIcicleAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const icicles = FallingIcicles(bot);
+    if (icicles.empty())
+        return false;
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : AI_VALUE(Unit*, "current target");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float tx, ty;
+    if (!NearestClearSpot(bot, icicles, ICICLE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
+}
+
 // The general avoid-aoe steps out of the one patch the bot stands in, by its radius plus a yard, without looking at
 // the others: where the patches joined up the bots, slowed by 76%, walked from one into the next and died there
 // (pos_wgap r2 priest, 13.5k in 6 s between patches 16 yd apart; pos_glac r6/r7, pos_glac2 r7, pos_wgap r1). Take
@@ -308,39 +368,13 @@ bool RimefangIcyBlastAction::Execute(Event /*event*/)
     std::vector<Position> const patches = IcyBlastPatches(bot);
     if (patches.empty())
         return false;
-
-    bool const healer = botAI->IsHeal(bot);
     Unit* center = botAI->IsTank(bot) ? nullptr
-                   : healer          ? AI_VALUE(Unit*, "main tank")
-                                     : FindThreatTarget(bot, "scourgelord tyrannus");
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : FindThreatTarget(bot, "scourgelord tyrannus");
     if (center && (center == bot || !center->IsAlive()))
         center = nullptr;
-    float const reach = !PlayerbotAI::IsRanged(bot) ? 4.0f
-                        : (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f;
-
-    float const bx = bot->GetPositionX(), by = bot->GetPositionY();
-    float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
-    for (float step = 3.0f; step <= 18.0f; step += 1.5f)
-        for (int i = 0; i < 24; ++i)
-        {
-            float const angle = i * float(M_PI) / 12.0f;
-            float const x = bx + std::cos(angle) * step, y = by + std::sin(angle) * step;
-            bool clear = true;
-            for (Position const& patch : patches)
-                if (patch.GetExactDist2d(x, y) < ICY_BLAST_CLEAR + 0.5f)
-                {
-                    clear = false;
-                    break;
-                }
-            if (!clear)
-                continue;
-            float cost = step;
-            if (center)
-                cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
-            if (cost < bestCost)
-                bestCost = cost, tx = x, ty = y;
-        }
-    if (bestCost == std::numeric_limits<float>::max())
+    float tx, ty;
+    if (!NearestClearSpot(bot, patches, ICY_BLAST_CLEAR + 0.5f, center, ReachFor(botAI, bot), 18.0f, tx, ty))
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
                   MovementPriority::MOVEMENT_COMBAT);

@@ -24,6 +24,9 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("rimefang icy blast",
         { NextAction("rimefang icy blast", ACTION_EMERGENCY + 1) }));
 
+    triggers.push_back(new TriggerNode("collapsing icicle",
+        { NextAction("collapsing icicle", ACTION_EMERGENCY + 1) }));
+
     triggers.push_back(new TriggerNode("hoarfrost",
         { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
 
