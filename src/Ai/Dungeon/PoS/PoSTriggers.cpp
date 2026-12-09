@@ -109,6 +109,11 @@ bool HoarfrostTrigger::IsActive()
     return target != bot && !botAI->IsTank(bot) && bot->GetExactDist2d(target) < HOARFROST_CLEAR;
 }
 
+bool HealerCanReach(Player* bot, Unit* target)
+{
+    return bot->GetExactDist(target) < sPlayerbotAIConfig.HealDistance && bot->IsWithinLOSInMap(target);
+}
+
 bool DeepFreezeTrigger::IsActive()
 {
     Aura* deepFreeze = nullptr;
@@ -127,6 +132,10 @@ bool DeepFreezeTrigger::IsActive()
     // kept a second one off; the rogue took the 17.5k at 14.4k of 18.5k health (pos_noaw realm 8).
     if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
         return false;
+    // A healer behind its own rock cannot see the target, and every check below failed on sight: the shaman took
+    // the 17.5k with no shield or Pain Suppression offered (pos_merge2 r3). Go where it can.
+    if (frozen != bot && !HealerCanReach(bot, frozen))
+        return true;
     if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
         return true;
     if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&

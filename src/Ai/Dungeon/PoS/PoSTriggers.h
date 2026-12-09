@@ -68,6 +68,7 @@ public:
 // Mage and shaman have 16.5-17.2k health, so clearing the stacks is not enough: 3 of 3 Garfrost deaths in
 // pos_garfhide were a full-health caster with 0-4 stacks. The target needs a shield or a cooldown before the burst.
 Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze);
+bool HealerCanReach(Player* bot, Unit* target);
 constexpr float HOARFROST_CLEAR = 8.0f + 3.0f;  // Hoarfrost radius (69645) and a margin
 // The target of the Hoarfrost Rimefang is casting, with the cast's time left; null when he is not casting it.
 Unit* HoarfrostTarget(Player* bot, int32& castLeft);

@@ -553,6 +553,9 @@ bool DeepFreezeAction::Execute(Event /*event*/)
 
     if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
         return false;
+    if (frozen != bot && !HealerCanReach(bot, frozen))
+        return MoveTo(frozen->GetMapId(), frozen->GetPositionX(), frozen->GetPositionY(), frozen->GetPositionZ(), false,
+                      false, false, false, MovementPriority::MOVEMENT_COMBAT);
     if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
         return botAI->CastSpell("power word: shield", frozen);
     if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
