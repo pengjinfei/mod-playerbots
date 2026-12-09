@@ -357,10 +357,11 @@ bool TyrannusAction::KeepOutOfSlaveFight()
                   false, false, MovementPriority::MOVEMENT_COMBAT);
 }
 
-// Forceful Smash knocks the tank back and Tyrannus follows, so the ranged end up 30-45 yd away and walk straight back
+// Forceful Smash knocks the tank back and Tyrannus follows, so the ranged end up 30-56 yd away and walk straight back
 // through the Icy Blast patches (69628, 7 yd, 60 s, -76% speed, ~2.5k a second): the shaman (16k health) died that way
-// three times in pos_conf r8 and pos_merge r4/r7. Go round them to a clear spot in range; with no clear way, leave it
-// to the default movement as before.
+// three times in pos_conf r8 and pos_merge r4/r7. Go round them to a spot in range. When every way in crosses a patch
+// take the one crossing fewest: with "clear or nothing" the bots kept walking straight through a patch field and died
+// there 30-56 yd out (pos_dflos r7, pos_dflos2 r1, pos_glac r6/r7, 17-25k of Icy Blast in their last 10 s).
 bool TyrannusAction::ApproachAroundPatches(Unit* boss)
 {
     bool const healer = botAI->IsHeal(bot);
@@ -380,42 +381,46 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
 
     constexpr float clear = 7.0f + 1.5f;
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
-    auto blocked = [&](float x, float y)
+    // Patches on the way from the bot to (x, y), not counting the one it stands in; -1 when (x, y) is in one.
+    auto crossings = [&](float x, float y)
     {
+        int count = 0;
         for (Position const& p : patches)
         {
             if (p.GetExactDist2d(x, y) < clear)
-                return true;
+                return -1;
             if (p.GetExactDist2d(bx, by) < 7.0f)
-                continue;  // the patch the bot stands in: it has to leave it anyway
+                continue;
             float const sx = x - bx, sy = y - by;
             float const t = std::clamp(((p.GetPositionX() - bx) * sx + (p.GetPositionY() - by) * sy) / (sx * sx + sy * sy),
                                        0.0f, 1.0f);
             if (p.GetExactDist2d(bx + t * sx, by + t * sy) < clear)
-                return true;
+                ++count;
         }
-        return false;
+        return count;
     };
 
     float const toBot = center->GetAngle(bot);
-    float bestLen = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
-    for (int step = 0; step <= 8; ++step)
-        for (int sign : {1, -1})
-        {
-            if (step == 0 && sign == -1)
-                continue;
-            float const angle = toBot + sign * step * float(M_PI) / 12.0f;
-            float const x = center->GetPositionX() + std::cos(angle) * reach;
-            float const y = center->GetPositionY() + std::sin(angle) * reach;
-            if (blocked(x, y))
-                continue;
-            if (step == 0)
-                return false;  // the straight way in is clear: nothing to change
-            float const len = std::hypot(x - bx, y - by);
-            if (len < bestLen)
-                bestLen = len, tx = x, ty = y;
-        }
-    if (bestLen == std::numeric_limits<float>::max())
+    float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
+    for (float radius : {reach, reach - 6.0f, reach - 12.0f})
+        for (int step = 0; step <= 12; ++step)
+            for (int sign : {1, -1})
+            {
+                if (step == 0 && sign == -1)
+                    continue;
+                float const angle = toBot + sign * step * float(M_PI) / 12.0f;
+                float const x = center->GetPositionX() + std::cos(angle) * radius;
+                float const y = center->GetPositionY() + std::sin(angle) * radius;
+                int const crossed = crossings(x, y);
+                if (crossed < 0)
+                    continue;
+                if (crossed == 0 && step == 0 && radius == reach)
+                    return false;  // the straight way in is clear: nothing to change
+                float const cost = crossed * 100.0f + std::hypot(x - bx, y - by);
+                if (cost < bestCost)
+                    bestCost = cost, tx = x, ty = y;
+            }
+    if (bestCost == std::numeric_limits<float>::max())
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
                   MovementPriority::MOVEMENT_COMBAT);
