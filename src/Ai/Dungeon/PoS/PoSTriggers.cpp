@@ -6,6 +6,7 @@
 
 #include "PoSTriggers.h"
 #include "Playerbots.h"
+#include "EncounterHelpers.h"
 #include "ThreatHelpers.h"
 
 bool IckAndKrickTrigger::IsActive()
@@ -185,6 +186,24 @@ bool ColdwraithFirstTrigger::IsActive()
         if (Unit* unit = botAI->GetUnit(guid))
             if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive())
                 return true;
+    return false;
+}
+
+std::vector<Position> IcyBlastPatches(Player* bot)
+{
+    std::vector<Position> patches = EncounterHelpers::GetDynamicObjectPositions(bot, 60.0f, 69628);
+    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 60.0f, 69238);
+    patches.insert(patches.end(), normal.begin(), normal.end());
+    return patches;
+}
+
+bool RimefangIcyBlastTrigger::IsActive()
+{
+    if (!FindThreatTarget(bot, "scourgelord tyrannus"))
+        return false;
+    for (Position const& patch : IcyBlastPatches(bot))
+        if (patch.GetExactDist2d(bot) < ICY_BLAST_CLEAR)
+            return true;
     return false;
 }
 

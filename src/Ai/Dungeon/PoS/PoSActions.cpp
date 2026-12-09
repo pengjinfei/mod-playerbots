@@ -299,6 +299,53 @@ bool AttackColdwraithAction::Execute(Event /*event*/)
     return nearest && Attack(nearest);
 }
 
+// The general avoid-aoe steps out of the one patch the bot stands in, by its radius plus a yard, without looking at
+// the others: where the patches joined up the bots, slowed by 76%, walked from one into the next and died there
+// (pos_wgap r2 priest, 13.5k in 6 s between patches 16 yd apart; pos_glac r6/r7, pos_glac2 r7, pos_wgap r1). Take
+// the nearest spot clear of every patch, keeping within range of the fight where one exists.
+bool RimefangIcyBlastAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const patches = IcyBlastPatches(bot);
+    if (patches.empty())
+        return false;
+
+    bool const healer = botAI->IsHeal(bot);
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : healer          ? AI_VALUE(Unit*, "main tank")
+                                     : FindThreatTarget(bot, "scourgelord tyrannus");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float const reach = !PlayerbotAI::IsRanged(bot) ? 4.0f
+                        : (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f;
+
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY();
+    float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
+    for (float step = 3.0f; step <= 18.0f; step += 1.5f)
+        for (int i = 0; i < 24; ++i)
+        {
+            float const angle = i * float(M_PI) / 12.0f;
+            float const x = bx + std::cos(angle) * step, y = by + std::sin(angle) * step;
+            bool clear = true;
+            for (Position const& patch : patches)
+                if (patch.GetExactDist2d(x, y) < ICY_BLAST_CLEAR + 0.5f)
+                {
+                    clear = false;
+                    break;
+                }
+            if (!clear)
+                continue;
+            float cost = step;
+            if (center)
+                cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
+            if (cost < bestCost)
+                bestCost = cost, tx = x, ty = y;
+        }
+    if (bestCost == std::numeric_limits<float>::max())
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool TyrannusAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "scourgelord tyrannus");
@@ -373,13 +420,11 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
     if (dist <= reach + 3.0f)
         return false;
 
-    std::vector<Position> patches = EncounterHelpers::GetDynamicObjectPositions(bot, 80.0f, 69628);
-    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 80.0f, 69238);
-    patches.insert(patches.end(), normal.begin(), normal.end());
+    std::vector<Position> const patches = IcyBlastPatches(bot);
     if (patches.empty())
         return false;
 
-    constexpr float clear = 7.0f + 1.5f;
+    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
     // Patches on the way from the bot to (x, y), not counting the one it stands in; -1 when (x, y) is in one.
     auto crossings = [&](float x, float y)
@@ -389,7 +434,7 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
         {
             if (p.GetExactDist2d(x, y) < clear)
                 return -1;
-            if (p.GetExactDist2d(bx, by) < 7.0f)
+            if (p.GetExactDist2d(bx, by) < ICY_BLAST_CLEAR)
                 continue;
             float const sx = x - bx, sy = y - by;
             float const t = std::clamp(((p.GetPositionX() - bx) * sx + (p.GetPositionY() - by) * sy) / (sx * sx + sy * sy),

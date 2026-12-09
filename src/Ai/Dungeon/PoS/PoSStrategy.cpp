@@ -16,15 +16,19 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("garfrost permafrost",
         { NextAction("garfrost hide behind rock", ACTION_RAID + 1) }));
 
-    // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
-    // Not "deep freeze": a mage resolved that to its own frost spell action, so it never Ice Blocked (pos_walk r7).
     // Between the critical (30) and medium (20) heals.
     triggers.push_back(new TriggerNode("glacial strike",
         { NextAction("glacial strike", ACTION_MEDIUM_HEAL + 5) }));
 
+    // Above the general avoid aoe (90), which steps out of one patch into the next.
+    triggers.push_back(new TriggerNode("rimefang icy blast",
+        { NextAction("rimefang icy blast", ACTION_EMERGENCY + 1) }));
+
     triggers.push_back(new TriggerNode("hoarfrost",
         { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
 
+    // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
+    // Not "deep freeze": a mage resolved that to its own frost spell action, so it never Ice Blocked (pos_walk r7).
     triggers.push_back(new TriggerNode("garfrost deep freeze",
         { NextAction("garfrost deep freeze", ACTION_EMERGENCY + 3) }));
 

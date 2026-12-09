@@ -133,6 +133,19 @@ public:
     bool IsActive() override;
 };
 
+// Rimefang's Icy Blast patches (69628 heroic, 69238 normal): 60 s, -76% speed, ~2.2-2.5k a second. Ticks landed
+// up to 9 yd from where the blast was aimed (h5g 16 runs: most at 5-9 yd), so clear means 10 yd from the centre.
+constexpr float ICY_BLAST_CLEAR = 10.0f;
+std::vector<Position> IcyBlastPatches(Player* bot);
+
+class RimefangIcyBlastTrigger : public Trigger
+{
+public:
+    RimefangIcyBlastTrigger(PlayerbotAI* botAI) : Trigger(botAI, "rimefang icy blast") {}
+
+    bool IsActive() override;
+};
+
 class TyrannusTrigger : public Trigger
 {
 public:
