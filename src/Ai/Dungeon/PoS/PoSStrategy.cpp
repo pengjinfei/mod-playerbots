@@ -24,6 +24,10 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("rimefang icy blast",
         { NextAction("rimefang icy blast", ACTION_EMERGENCY + 1) }));
 
+    // Above the boss and focus actions: one interrupt saves a 15k Shadow Bolt.
+    triggers.push_back(new TriggerNode("necrolyte cast",
+        { NextAction("interrupt necrolyte", ACTION_RAID + 7) }));
+
     triggers.push_back(new TriggerNode("collapsing icicle",
         { NextAction("collapsing icicle", ACTION_EMERGENCY + 1) }));
 

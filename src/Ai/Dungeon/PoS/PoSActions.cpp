@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "GameObject.h"
+#include "MgTShared.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "PoSTriggers.h"
@@ -341,6 +342,13 @@ float ReachFor(PlayerbotAI* botAI, Player* bot)
     return (botAI->IsHeal(bot) ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f;
 }
 }  // namespace
+
+// Kick, Counterspell, Wind Shear and the like; no stuns (urgency 0).
+bool NecrolyteCastAction::Execute(Event /*event*/)
+{
+    Unit* necrolyte = CastingNecrolyte(bot);
+    return necrolyte && !MagistersTerrace::CastInterrupt(botAI, necrolyte, 0).empty();
+}
 
 bool CollapsingIcicleAction::Execute(Event /*event*/)
 {

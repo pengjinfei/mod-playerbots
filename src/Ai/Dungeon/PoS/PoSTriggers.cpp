@@ -197,6 +197,18 @@ std::vector<Position> IcyBlastPatches(Player* bot)
     return patches;
 }
 
+Unit* CastingNecrolyte(Player* bot)
+{
+    std::list<Creature*> necrolytes;
+    bot->GetCreatureListWithEntryInGrid(necrolytes, NPC_DEATHWHISPER_NECROLYTE, 30.0f);
+    for (Creature* necrolyte : necrolytes)
+        if (necrolyte->IsAlive() && necrolyte->IsInCombat() && necrolyte->IsNonMeleeSpellCast(true))
+            return necrolyte;
+    return nullptr;
+}
+
+bool NecrolyteCastTrigger::IsActive() { return CastingNecrolyte(bot); }
+
 std::vector<Position> FallingIcicles(Player* bot)
 {
     std::list<Creature*> icicles;

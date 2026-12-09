@@ -145,6 +145,20 @@ constexpr uint32 NPC_COLLAPSING_ICICLE = 36847;
 constexpr float ICICLE_CLEAR = 9.5f;
 std::vector<Position> FallingIcicles(Player* bot);
 
+// Deathwhisper Necrolyte (36788): Shadow Bolt (70270 heroic) is a 3 s cast for 6.7k on average and 15-17k on a crit;
+// nobody interrupted it unless it was their own target, and it killed a mage or shaman in 4 of 48 heroic runs
+// (pos_appr2 r1, pos_rock r7, pos_icyesc r8, pos_icicle r8).
+constexpr uint32 NPC_DEATHWHISPER_NECROLYTE = 36788;
+Unit* CastingNecrolyte(Player* bot);
+
+class NecrolyteCastTrigger : public Trigger
+{
+public:
+    NecrolyteCastTrigger(PlayerbotAI* botAI) : Trigger(botAI, "necrolyte cast") {}
+
+    bool IsActive() override;
+};
+
 class CollapsingIcicleTrigger : public Trigger
 {
 public:

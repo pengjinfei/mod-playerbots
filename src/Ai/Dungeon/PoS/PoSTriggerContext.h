@@ -19,6 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSTriggerContext::tyrannus;
         creators["rimefang icy blast"] = &WotlkDungeonPoSTriggerContext::rimefang_icy_blast;
         creators["collapsing icicle"] = &WotlkDungeonPoSTriggerContext::collapsing_icicle;
+        creators["necrolyte cast"] = &WotlkDungeonPoSTriggerContext::necrolyte_cast;
         creators["garfrost permafrost"] = &WotlkDungeonPoSTriggerContext::garfrost_permafrost;
         creators["freezing circle"] = &WotlkDungeonPoSTriggerContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
@@ -32,6 +33,7 @@ private:
     static Trigger* tyrannus(PlayerbotAI* botAI) { return new TyrannusTrigger(botAI); }
     static Trigger* rimefang_icy_blast(PlayerbotAI* botAI) { return new RimefangIcyBlastTrigger(botAI); }
     static Trigger* collapsing_icicle(PlayerbotAI* botAI) { return new CollapsingIcicleTrigger(botAI); }
+    static Trigger* necrolyte_cast(PlayerbotAI* botAI) { return new NecrolyteCastTrigger(botAI); }
     static Trigger* garfrost_permafrost(PlayerbotAI* botAI) { return new GarfrostPermafrostTrigger(botAI); }
     static Trigger* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleTrigger(botAI); }
     static Trigger* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeTrigger(botAI); }

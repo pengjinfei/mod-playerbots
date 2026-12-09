@@ -19,6 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSActionContext::tyrannus;
         creators["rimefang icy blast"] = &WotlkDungeonPoSActionContext::rimefang_icy_blast;
         creators["collapsing icicle"] = &WotlkDungeonPoSActionContext::collapsing_icicle;
+        creators["interrupt necrolyte"] = &WotlkDungeonPoSActionContext::interrupt_necrolyte;
         creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
         creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
@@ -31,6 +32,7 @@ private:
     static Action* tyrannus(PlayerbotAI* botAI) { return new TyrannusAction(botAI); }
     static Action* rimefang_icy_blast(PlayerbotAI* botAI) { return new RimefangIcyBlastAction(botAI); }
     static Action* collapsing_icicle(PlayerbotAI* botAI) { return new CollapsingIcicleAction(botAI); }
+    static Action* interrupt_necrolyte(PlayerbotAI* botAI) { return new NecrolyteCastAction(botAI); }
     static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }
     static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
     static Action* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeAction(botAI); }

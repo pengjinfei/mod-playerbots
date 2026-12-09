@@ -70,6 +70,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class NecrolyteCastAction : public Action
+{
+public:
+    NecrolyteCastAction(PlayerbotAI* botAI) : Action(botAI, "interrupt necrolyte") {}
+    bool Execute(Event event) override;
+};
+
 class CollapsingIcicleAction : public MovementAction
 {
 public:
