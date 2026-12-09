@@ -508,11 +508,15 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return MoveTo(bot->GetMapId(), item->x, item->y, item->z, false, false, false, false,
                           MovementPriority::MOVEMENT_NORMAL);
         uint32 const now = getMSTime();
-        if (_waitItem != index)
+        // Only time stood there counts: a fight in between restarts it. Pit of Saron's wait for the Krick scene ran
+        // through a 240 s Ick fight and was over when Ick died; the leader reached the first ambush's trigger 60 s
+        // before Tyrannus reached his mark, the ambush never came and neither did the second (pos_rock r4).
+        if (_waitItem != index || getMSTimeDiff(_waitLastMs, now) > WAIT_GAP_MS)
         {
             _waitItem = index;
             _waitSinceMs = now;
         }
+        _waitLastMs = now;
         if (getMSTimeDiff(_waitSinceMs, now) < item->waitMs)
             return false;
         _waitsDone.insert(index);
