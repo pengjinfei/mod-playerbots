@@ -304,6 +304,9 @@ bool AttackColdwraithAction::Execute(Event /*event*/)
 
 namespace
 {
+// The hazard escapes below move at MOVEMENT_FORCED: at MOVEMENT_COMBAT MoveTo refused them while an earlier combat move's
+// estimated travel time ran (IsWaitingForLastMove), even after the bot had stopped to cast; 85% of the Icy Blast
+// escapes failed and the priest died standing in a patch (pos_toxic r8).
 // The nearest spot `clear` yd from every hazard and in sight, within `reach` of `center` where one exists (2 per yd
 // beyond it), out to `maxStep` yd. False when there is none.
 bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float clear, Unit* center, float reach,
@@ -357,7 +360,7 @@ bool KrickToxicWasteAction::Execute(Event /*event*/)
     if (!NearestClearSpot(bot, pools, TOXIC_WASTE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
-                  MovementPriority::MOVEMENT_COMBAT);
+                  MovementPriority::MOVEMENT_FORCED);
 }
 
 // Melee swings and a cast already started would still be copied onto the tank; the multiplier keeps them from starting.
@@ -389,7 +392,7 @@ bool CollapsingIcicleAction::Execute(Event /*event*/)
     if (!NearestClearSpot(bot, icicles, ICICLE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
-                  MovementPriority::MOVEMENT_COMBAT);
+                  MovementPriority::MOVEMENT_FORCED);
 }
 
 // The general avoid-aoe steps out of the one patch the bot stands in, by its radius plus a yard, without looking at
@@ -410,7 +413,7 @@ bool RimefangIcyBlastAction::Execute(Event /*event*/)
     if (!NearestClearSpot(bot, patches, ICY_BLAST_CLEAR + 0.5f, center, ReachFor(botAI, bot), 18.0f, tx, ty))
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
-                  MovementPriority::MOVEMENT_COMBAT);
+                  MovementPriority::MOVEMENT_FORCED);
 }
 
 bool TyrannusAction::Execute(Event /*event*/)
