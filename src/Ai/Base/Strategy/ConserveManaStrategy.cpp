@@ -84,7 +84,11 @@ float HealerAutoSaveManaMultiplier::GetValue(Action* action)
         if (health >= sPlayerbotAIConfig.MediumHealth &&
             (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::MEDIUM))
             return 0.0f;
-        if (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::LOW)
+        // Below low health any heal goes, as for a tank: without this floor Flash Heal never went to a non-tank under
+        // the mana threshold (Trial of the Champion toc-1208e; Pit of Saron pos_painsup realm 4, the priest at 54% mana
+        // standing idle in Icy Blast down to 35% health and dying).
+        if (health >= sPlayerbotAIConfig.LowHealth &&
+            (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::LOW))
             return 0.0f;
     }
     return 1.0f;
