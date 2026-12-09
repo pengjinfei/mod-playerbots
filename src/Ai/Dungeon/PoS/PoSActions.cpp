@@ -394,7 +394,12 @@ bool TyrannusAction::Execute(Event /*event*/)
     if (!boss)
         return false;
 
-    if (PlayerbotAI::IsRanged(bot) && (KeepOutOfSlaveFight() || ApproachAroundPatches(boss)))
+    // The tank too: Forceful Smash knocks him ~20 yd and he stayed where he landed, so Tyrannus fought in the Warriors'
+    // lane and up to three of them took the tank (both wipes of pos_necro, pos_appr3 r7; the tank took Warrior damage
+    // only in runs where he came within 18 yd of their walk). Walking back to the landing side brings Tyrannus along.
+    if ((PlayerbotAI::IsRanged(bot) || botAI->IsTank(bot)) && KeepOutOfSlaveFight())
+        return true;
+    if (PlayerbotAI::IsRanged(bot) && ApproachAroundPatches(boss))
         return true;
 
     bool rangedSpread = false;
