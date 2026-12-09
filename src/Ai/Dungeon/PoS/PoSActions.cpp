@@ -360,6 +360,14 @@ bool KrickToxicWasteAction::Execute(Event /*event*/)
                   MovementPriority::MOVEMENT_COMBAT);
 }
 
+// Melee swings and a cast already started would still be copied onto the tank; the multiplier keeps them from starting.
+bool OverlordsBrandAction::Execute(Event /*event*/)
+{
+    bot->InterruptNonMeleeSpells(false);
+    bot->AttackStop();
+    return true;
+}
+
 // Kick, Counterspell, Wind Shear and the like; no stuns (urgency 0).
 bool NecrolyteCastAction::Execute(Event /*event*/)
 {

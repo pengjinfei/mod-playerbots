@@ -21,6 +21,7 @@ public:
         creators["collapsing icicle"] = &WotlkDungeonPoSTriggerContext::collapsing_icicle;
         creators["necrolyte cast"] = &WotlkDungeonPoSTriggerContext::necrolyte_cast;
         creators["krick toxic waste"] = &WotlkDungeonPoSTriggerContext::krick_toxic_waste;
+        creators["overlords brand"] = &WotlkDungeonPoSTriggerContext::overlords_brand;
         creators["garfrost permafrost"] = &WotlkDungeonPoSTriggerContext::garfrost_permafrost;
         creators["freezing circle"] = &WotlkDungeonPoSTriggerContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
@@ -36,6 +37,7 @@ private:
     static Trigger* collapsing_icicle(PlayerbotAI* botAI) { return new CollapsingIcicleTrigger(botAI); }
     static Trigger* necrolyte_cast(PlayerbotAI* botAI) { return new NecrolyteCastTrigger(botAI); }
     static Trigger* krick_toxic_waste(PlayerbotAI* botAI) { return new KrickToxicWasteTrigger(botAI); }
+    static Trigger* overlords_brand(PlayerbotAI* botAI) { return new OverlordsBrandTrigger(botAI); }
     static Trigger* garfrost_permafrost(PlayerbotAI* botAI) { return new GarfrostPermafrostTrigger(botAI); }
     static Trigger* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleTrigger(botAI); }
     static Trigger* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeTrigger(botAI); }

@@ -35,4 +35,12 @@ public:
     float GetValue(Action* action) override;
 };
 
+// Branded damage dealers stop: no attack, no damage spell (see SPELL_OVERLORDS_BRAND). Tank and healer carry on.
+class OverlordsBrandMultiplier : public Multiplier
+{
+public:
+    OverlordsBrandMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "overlords brand") {}
+    float GetValue(Action* action) override;
+};
+
 #endif

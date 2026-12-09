@@ -21,6 +21,7 @@ public:
         creators["collapsing icicle"] = &WotlkDungeonPoSActionContext::collapsing_icicle;
         creators["interrupt necrolyte"] = &WotlkDungeonPoSActionContext::interrupt_necrolyte;
         creators["krick toxic waste"] = &WotlkDungeonPoSActionContext::krick_toxic_waste;
+        creators["stop for overlords brand"] = &WotlkDungeonPoSActionContext::stop_for_overlords_brand;
         creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
         creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
         creators["garfrost deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
@@ -35,6 +36,7 @@ private:
     static Action* collapsing_icicle(PlayerbotAI* botAI) { return new CollapsingIcicleAction(botAI); }
     static Action* interrupt_necrolyte(PlayerbotAI* botAI) { return new NecrolyteCastAction(botAI); }
     static Action* krick_toxic_waste(PlayerbotAI* botAI) { return new KrickToxicWasteAction(botAI); }
+    static Action* stop_for_overlords_brand(PlayerbotAI* botAI) { return new OverlordsBrandAction(botAI); }
     static Action* garfrost_hide_behind_rock(PlayerbotAI* botAI) { return new GarfrostHideBehindRockAction(botAI); }
     static Action* freezing_circle(PlayerbotAI* botAI) { return new FreezingCircleAction(botAI); }
     static Action* deep_freeze(PlayerbotAI* botAI) { return new DeepFreezeAction(botAI); }

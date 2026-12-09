@@ -197,6 +197,16 @@ std::vector<Position> IcyBlastPatches(Player* bot)
     return patches;
 }
 
+bool BrandedDamageDealer(Player* bot)
+{
+    return PlayerbotAI::IsDps(bot) && (bot->HasAura(SPELL_OVERLORDS_BRAND) || bot->HasAura(SPELL_OVERLORDS_BRAND_DOT));
+}
+
+bool OverlordsBrandTrigger::IsActive()
+{
+    return BrandedDamageDealer(bot) && (bot->GetVictim() || bot->IsNonMeleeSpellCast(false));
+}
+
 std::vector<Position> ToxicWastePools(Player* bot)
 {
     std::vector<Position> pools = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 70436);

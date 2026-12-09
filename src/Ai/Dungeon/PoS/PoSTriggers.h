@@ -149,6 +149,21 @@ std::vector<Position> FallingIcicles(Player* bot);
 // nobody interrupted it unless it was their own target, and it killed a mage or shaman in 4 of 48 heroic runs
 // (pos_appr2 r1, pos_rock r7, pos_icyesc r8, pos_icicle r8).
 constexpr uint32 NPC_DEATHWHISPER_NECROLYTE = 36788;
+
+// Overlord's Brand (69172, DoT part 69173; spell_generic.cpp): for 8 s every hit the branded player lands is dealt
+// again to Tyrannus's victim (69189) and every heal heals Tyrannus 5.5 times. Damage dealers kept attacking: 650 copies
+// and 150-210k on the tank a batch of 8 heroic runs, 83-102k of it from the shaman alone (pos_head1, pos_toxic2).
+constexpr uint32 SPELL_OVERLORDS_BRAND = 69172;
+constexpr uint32 SPELL_OVERLORDS_BRAND_DOT = 69173;
+bool BrandedDamageDealer(Player* bot);
+
+class OverlordsBrandTrigger : public Trigger
+{
+public:
+    OverlordsBrandTrigger(PlayerbotAI* botAI) : Trigger(botAI, "overlords brand") {}
+
+    bool IsActive() override;
+};
 Unit* CastingNecrolyte(Player* bot);
 
 // Krick's Toxic Waste (69024, 70436 heroic): 4 yd pools, 5-6k a tick, every 3-5 s on a player. The general

@@ -49,6 +49,9 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("coldwraith first",
         { NextAction("attack coldwraith", ACTION_RAID + 4) }));
 
+    triggers.push_back(new TriggerNode("overlords brand",
+        { NextAction("stop for overlords brand", ACTION_RAID + 8) }));
+
     triggers.push_back(new TriggerNode("tyrannus",
         { NextAction("tyrannus", ACTION_RAID + 5) }));
 }
@@ -58,4 +61,5 @@ void WotlkDungeonPoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new IckAndKrickMultiplier(botAI));
     multipliers.push_back(new ColdwraithMultiplier(botAI));
     multipliers.push_back(new TyrannusMultiplier(botAI));
+    multipliers.push_back(new OverlordsBrandMultiplier(botAI));
 }

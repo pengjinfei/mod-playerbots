@@ -77,6 +77,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class OverlordsBrandAction : public Action
+{
+public:
+    OverlordsBrandAction(PlayerbotAI* botAI) : Action(botAI, "stop for overlords brand") {}
+    bool Execute(Event event) override;
+};
+
 class NecrolyteCastAction : public Action
 {
 public:

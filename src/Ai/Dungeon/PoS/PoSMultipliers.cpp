@@ -5,6 +5,7 @@
  */
 
 #include "PoSMultipliers.h"
+#include "AttackAction.h"
 #include "ChooseTargetActions.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
@@ -33,6 +34,16 @@ float TyrannusMultiplier::GetValue(Action* action)
         return 1.0f;
     Unit* boss = FindThreatTarget(bot, "scourgelord tyrannus");
     return boss && boss->IsAlive() && boss->IsInCombat() ? 0.0f : 1.0f;
+}
+
+float OverlordsBrandMultiplier::GetValue(Action* action)
+{
+    if (!BrandedDamageDealer(bot))
+        return 1.0f;
+    return dynamic_cast<AttackAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ||
+                   action->getThreatType() != Action::ActionThreatType::None
+               ? 0.0f
+               : 1.0f;
 }
 
 float IckAndKrickMultiplier::GetValue(Action* action)
