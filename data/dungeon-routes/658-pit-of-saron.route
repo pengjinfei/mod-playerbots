@@ -117,7 +117,7 @@ node 1272 962.2 -103.3 596.0
 node 1288 976.6 -110.3 598.4
 node 1307 988.8 -120.6 608.5
 node 1326 1003.8 -125.2 618.7
-pack 1330 998.8 -133.6 616.1 radius=5.9 side=0 elite=2 spawns=201982,202174 # 2xFallen Warrior
+pack 1330 998.8 -133.6 616.1 radius=5.9 side=0 elite=2 spawns=201982,202174 hold=962.2,-103.3,596.0 pull=33 from=981.4,-113.4,599.9 # 2xFallen Warrior (hold: the tank walked up to 9 yd and held one; the other took the ranged following it - mage pos_wait r2, shaman pos_lane2 r6 died under the icicles)
 node 1343 1013.9 -125.7 622.8
 pack 1352 1019.1 -121.8 623.8 radius=0.0 side=0 elite=1 spawns=201889 # 1xWrathbone Skeleton
 node 1360 1026.8 -116.7 626.6
@@ -148,9 +148,11 @@ node 1646 1033.1 145.9 628.7
 node 1662 1024.1 159.1 628.7
 node 1685 1017.3 169.0 642.9
 summoned 1680 1000.0 170.0 628.5 radius=45 entry=36658  # Scourgelord Tyrannus
-summoned 960 899.0 65.0 540.0 radius=28 entry=36892,36840,36893 sent=1 hold=845.0,70.0,516.8 from=853.0,52.0,514.4 pull=33  # first ambush
+summoned 960 899.0 65.0 540.0 radius=28 entry=36892,36840,36893 sent=1 hold=845.0,70.0,516.8 from=853.0,52.0,514.4 pull=33 cc=0  # first ambush (cc=0: the sap mark sent the rogue alone under the ledge to the unreleased Ymirjar, killed when they dropped - pos_painsup r3/r7)
 summoned 1000 937.8 21.2 574.6 radius=15 entry=36841,36842 sent=1 hold=947.0,44.0,569.3 from=947.0,44.0,569.3 pull=33 cc=0  # second ambush, lower
+wait 1020 947.0 44.0 569.3 ms=120000  # between the halves: the upper six stand at (926,-46) until approached; with the cooldowns spent on the lower half the upper wiped 4 of 8 (pos_noaw)
 summoned 1040 926.1 -46.6 591.2 radius=15 entry=36841,36842 sent=1 hold=930.5,-18.0,585.5 from=930.5,-18.0,585.5 pull=33 cc=0  # second ambush, upper
 wait 950 820.0 100.0 509.5 ms=100000
-wait 990 948.0 62.0 566.0 ms=2000
+summoned 985 899.0 65.0 540.0 radius=45 entry=36892,36840,36893 pull=33 cc=0  # first-ambush stragglers: a Ymirjar left out of combat on the slope never comes down (919.7,89.1,559.0 in pos_focus r4/pos_wait r7; 879.5,41.2,521.4 in pos_lane r6), and the second ambush waits for all of the first to die
+wait 990 948.0 62.0 566.0 ms=90000  # rest before the second ambush: Pain Suppression (3 min) and Divine Protection were spent on the first ambush 90 s earlier (pos_painsup/pos_noaw)
 wait 1662 1024.1 159.1 628.7 ms=2000  # inside Tyrannus event trigger 5633 (1006.9,179.0 r 51.5): 1630 is 58 yd out, and Tyrannus, unattackable until it fires, reads as cleared within 80 yd
