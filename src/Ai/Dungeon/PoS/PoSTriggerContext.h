@@ -19,7 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSTriggerContext::tyrannus;
         creators["garfrost permafrost"] = &WotlkDungeonPoSTriggerContext::garfrost_permafrost;
         creators["freezing circle"] = &WotlkDungeonPoSTriggerContext::freezing_circle;
-        creators["deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
+        creators["garfrost deep freeze"] = &WotlkDungeonPoSTriggerContext::deep_freeze;
         creators["hoarfrost"] = &WotlkDungeonPoSTriggerContext::hoarfrost;
         creators["coldwraith first"] = &WotlkDungeonPoSTriggerContext::coldwraith_first;
     }

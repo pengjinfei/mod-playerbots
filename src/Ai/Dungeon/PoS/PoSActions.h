@@ -45,7 +45,7 @@ public:
 class DeepFreezeAction : public Action
 {
 public:
-    DeepFreezeAction(PlayerbotAI* botAI) : Action(botAI, "deep freeze") {}
+    DeepFreezeAction(PlayerbotAI* botAI) : Action(botAI, "garfrost deep freeze") {}
     bool Execute(Event event) override;
 };
 

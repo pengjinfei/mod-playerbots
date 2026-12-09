@@ -89,7 +89,7 @@ public:
 class DeepFreezeTrigger : public Trigger
 {
 public:
-    DeepFreezeTrigger(PlayerbotAI* ai) : Trigger(ai, "deep freeze") {}
+    DeepFreezeTrigger(PlayerbotAI* ai) : Trigger(ai, "garfrost deep freeze") {}
 
     bool IsActive() override;
 };

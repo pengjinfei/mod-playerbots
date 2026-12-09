@@ -17,11 +17,12 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("garfrost hide behind rock", ACTION_RAID + 1) }));
 
     // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
+    // Not "deep freeze": a mage resolved that to its own frost spell action, so it never Ice Blocked (pos_walk r7).
     triggers.push_back(new TriggerNode("hoarfrost",
         { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
 
-    triggers.push_back(new TriggerNode("deep freeze",
-        { NextAction("deep freeze", ACTION_EMERGENCY + 3) }));
+    triggers.push_back(new TriggerNode("garfrost deep freeze",
+        { NextAction("garfrost deep freeze", ACTION_EMERGENCY + 3) }));
 
     triggers.push_back(new TriggerNode("freezing circle",
         { NextAction("freezing circle", ACTION_RAID + 6) }));

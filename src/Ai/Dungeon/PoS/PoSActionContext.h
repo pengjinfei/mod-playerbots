@@ -19,7 +19,7 @@ public:
         creators["tyrannus"] = &WotlkDungeonPoSActionContext::tyrannus;
         creators["garfrost hide behind rock"] = &WotlkDungeonPoSActionContext::garfrost_hide_behind_rock;
         creators["freezing circle"] = &WotlkDungeonPoSActionContext::freezing_circle;
-        creators["deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
+        creators["garfrost deep freeze"] = &WotlkDungeonPoSActionContext::deep_freeze;
         creators["hoarfrost"] = &WotlkDungeonPoSActionContext::hoarfrost;
         creators["attack coldwraith"] = &WotlkDungeonPoSActionContext::attack_coldwraith;
     }
