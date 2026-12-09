@@ -6,6 +6,7 @@
 
 #include "PoSActions.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -329,12 +330,20 @@ bool TyrannusAction::Execute(Event /*event*/)
 // with Tyrannus in tow. Ranged move out to the landing side while the tank is out of it.
 bool TyrannusAction::KeepOutOfSlaveFight()
 {
-    constexpr float laneX = 1052.0f, laneY = 123.0f;  // where the Warriors meet the slaves
-    constexpr float landX = 1017.0f, landY = 169.0f;  // where Tyrannus lands on the tank
+    constexpr float spawnX = 1061.0f, spawnY = 103.0f;  // where the general summons them
+    constexpr float laneX = 1052.0f, laneY = 123.0f;    // where the Warriors meet the slaves
+    constexpr float landX = 1017.0f, landY = 169.0f;    // where Tyrannus lands on the tank
     constexpr float keepAway = 24.0f;  // start: the Warriors took players 13-21 yd from there
     constexpr float parkAt = 34.0f;    // stop: dodging an Icy Blast patch (7 yd) from here stays outside keepAway
 
-    if (bot->GetMapId() != 658 || bot->GetDistance2d(laneX, laneY) >= keepAway)
+    if (bot->GetMapId() != 658)
+        return false;
+    // Distance to their whole walk, spawn to lane: in pos_hoar r3 the intro caught the priest 7 yd from the spawn
+    // point, 28 yd from the lane, and the first Warrior took it there.
+    float const wx = laneX - spawnX, wy = laneY - spawnY;
+    float const t = std::clamp(((bot->GetPositionX() - spawnX) * wx + (bot->GetPositionY() - spawnY) * wy) /
+                                   (wx * wx + wy * wy), 0.0f, 1.0f);
+    if (bot->GetDistance2d(spawnX + t * wx, spawnY + t * wy) >= keepAway)
         return false;
 
     // A tank fighting in there already has the Warriors; a healer kept out of range would only walk back in.
@@ -422,6 +431,48 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
 
     return MoveTo(bot->GetMapId(), bestSpot.GetPositionX(), bestSpot.GetPositionY(), bestSpot.GetPositionZ(), false,
                   false, false, true, MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool HoarfrostAction::Execute(Event /*event*/)
+{
+    int32 castLeft = 0;
+    Unit* target = HoarfrostTarget(bot, castLeft);
+    if (!target || !target->IsAlive())
+        return false;
+
+    if (target == bot)
+        if (char const* save = HoarfrostSelfSave(botAI, bot, castLeft))
+            return botAI->CastSpell(save, bot);
+
+    if (botAI->IsHeal(bot))
+    {
+        if (!target->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", target))
+            return botAI->CastSpell("power word: shield", target);
+        if (target->GetHealthPct() < 100.0f && botAI->CanCastSpell("flash heal", target))
+            return botAI->CastSpell("flash heal", target);
+        return false;
+    }
+
+    if (target == bot || bot->GetExactDist2d(target) >= HOARFROST_CLEAR)
+        return false;
+    // Straight away from the target, clear of Icy Blast patches (69628 heroic, 69238): a stun would hold the bot in one.
+    std::vector<Position> patches = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 69628);
+    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 69238);
+    patches.insert(patches.end(), normal.begin(), normal.end());
+    float const away = bot->GetExactDist2d(target) > 0.5f ? target->GetAngle(bot) : bot->GetOrientation();
+    for (float turn : {0.0f, 0.524f, -0.524f, 1.047f, -1.047f, 1.571f, -1.571f})
+    {
+        float const x = target->GetPositionX() + std::cos(away + turn) * (HOARFROST_CLEAR + 1.0f);
+        float const y = target->GetPositionY() + std::sin(away + turn) * (HOARFROST_CLEAR + 1.0f);
+        bool clear = true;
+        for (Position const& patch : patches)
+            if (patch.GetExactDist2d(x, y) < 8.5f)
+                clear = false;
+        if (clear && MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                            MovementPriority::MOVEMENT_COMBAT))
+            return true;
+    }
+    return false;
 }
 
 bool DeepFreezeAction::Execute(Event /*event*/)

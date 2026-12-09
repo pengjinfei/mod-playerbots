@@ -71,6 +71,44 @@ Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze)
     return nullptr;
 }
 
+Unit* HoarfrostTarget(Player* bot, int32& castLeft)
+{
+    if (!bot->IsInCombat())
+        return nullptr;
+    Creature* rimefang = bot->FindNearestCreature(NPC_RIMEFANG, 200.0f);
+    if (!rimefang)
+        return nullptr;
+    Spell* spell = rimefang->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (!spell || spell->GetSpellInfo()->Id != RIMEFANG_SPELL_HOARFROST)
+        return nullptr;
+    castLeft = spell->GetCastTimeRemaining();
+    return spell->m_targets.GetUnitTarget();
+}
+
+char const* HoarfrostSelfSave(PlayerbotAI* botAI, Player* bot, int32 castLeft)
+{
+    // Only when the hit could kill: 9.8k at most, and a stun after it.
+    if (castLeft > 1500 || bot->GetHealth() >= 12000)
+        return nullptr;
+    char const* spell = bot->getClass() == CLASS_MAGE    ? "ice block"
+                        : bot->getClass() == CLASS_ROGUE ? "cloak of shadows"
+                                                         : nullptr;
+    return spell && botAI->CanCastSpell(spell, bot) ? spell : nullptr;
+}
+
+bool HoarfrostTrigger::IsActive()
+{
+    int32 castLeft = 0;
+    Unit* target = HoarfrostTarget(bot, castLeft);
+    if (!target || !target->IsAlive())
+        return false;
+    if (target == bot && HoarfrostSelfSave(botAI, bot, castLeft))
+        return true;
+    if (botAI->IsHeal(bot))
+        return true;
+    return target != bot && !botAI->IsTank(bot) && bot->GetExactDist2d(target) < HOARFROST_CLEAR;
+}
+
 bool DeepFreezeTrigger::IsActive()
 {
     Aura* deepFreeze = nullptr;

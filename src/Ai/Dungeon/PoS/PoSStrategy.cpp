@@ -17,6 +17,9 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("garfrost hide behind rock", ACTION_RAID + 1) }));
 
     // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
+    triggers.push_back(new TriggerNode("hoarfrost",
+        { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
+
     triggers.push_back(new TriggerNode("deep freeze",
         { NextAction("deep freeze", ACTION_EMERGENCY + 3) }));
 

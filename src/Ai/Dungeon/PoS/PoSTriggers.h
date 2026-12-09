@@ -68,6 +68,23 @@ public:
 // Mage and shaman have 16.5-17.2k health, so clearing the stacks is not enough: 3 of 3 Garfrost deaths in
 // pos_garfhide were a full-health caster with 0-4 stacks. The target needs a shield or a cooldown before the burst.
 Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze);
+constexpr float HOARFROST_CLEAR = 8.0f + 3.0f;  // Hoarfrost radius (69645) and a margin
+// The target of the Hoarfrost Rimefang is casting, with the cast's time left; null when he is not casting it.
+Unit* HoarfrostTarget(Player* bot, int32& castLeft);
+// Ice Block or Cloak of Shadows for a Hoarfrost target low enough to die to it, in the cast's last 1.5 s.
+char const* HoarfrostSelfSave(PlayerbotAI* botAI, Player* bot, int32 castLeft);
+
+// Rimefang's Hoarfrost (69246): a 5 s cast on a random player, then 7.9-9.8k frost and a 5 s stun on everyone within
+// 8 yd of him (69645). Not dodgeable by the target, but a mage already down from an Icy Blast patch died to it in
+// both pos_cand Rimefang deaths, and 8 of 48 casts hit two or three (pos_hold, pos_cand). During the cast the
+// healer tops the target up and the others step away from him.
+class HoarfrostTrigger : public Trigger
+{
+public:
+    HoarfrostTrigger(PlayerbotAI* ai) : Trigger(ai, "hoarfrost") {}
+
+    bool IsActive() override;
+};
 
 class DeepFreezeTrigger : public Trigger
 {
