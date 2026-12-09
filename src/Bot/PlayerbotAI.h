@@ -585,6 +585,9 @@ public:
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
     bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);
+    // In combat with something to fight: an attacker in sight or, for a healer, a member within reach being attacked.
+    // The one rule for running the combat engine (engine-sync and drop target).
+    bool HasFight();
 
     // Check if player is safe to use.
     bool IsSafe(Player* player);
