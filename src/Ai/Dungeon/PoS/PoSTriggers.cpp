@@ -197,6 +197,30 @@ std::vector<Position> IcyBlastPatches(Player* bot)
     return patches;
 }
 
+std::vector<Position> ToxicWastePools(Player* bot)
+{
+    std::vector<Position> pools = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 70436);
+    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 69024);
+    pools.insert(pools.end(), normal.begin(), normal.end());
+    return pools;
+}
+
+// Not for Ick's Pursuit target or during Poison Nova: the Ick action runs those, away from him. Pools outlive Ick:
+// the group stood in them through Krick's outro (19 of 124 ticks in pos_toxic).
+bool KrickToxicWasteTrigger::IsActive()
+{
+    Unit* ick = FindThreatTarget(bot, "ick");
+    if (bot->HasAura(SPELL_PURSUIT) ||
+        (ick && ick->HasUnitState(UNIT_STATE_CASTING) &&
+         (ick->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS) ||
+          ick->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS_HC))))
+        return false;
+    for (Position const& pool : ToxicWastePools(bot))
+        if (pool.GetExactDist2d(bot) < TOXIC_WASTE_CLEAR)
+            return true;
+    return false;
+}
+
 Unit* CastingNecrolyte(Player* bot)
 {
     std::list<Creature*> necrolytes;

@@ -28,6 +28,9 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("necrolyte cast",
         { NextAction("interrupt necrolyte", ACTION_RAID + 7) }));
 
+    triggers.push_back(new TriggerNode("krick toxic waste",
+        { NextAction("krick toxic waste", ACTION_EMERGENCY + 1) }));
+
     triggers.push_back(new TriggerNode("collapsing icicle",
         { NextAction("collapsing icicle", ACTION_EMERGENCY + 1) }));
 

@@ -343,6 +343,23 @@ float ReachFor(PlayerbotAI* botAI, Player* bot)
 }
 }  // namespace
 
+bool KrickToxicWasteAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const pools = ToxicWastePools(bot);
+    if (pools.empty())
+        return false;
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : FindThreatTarget(bot, "ick");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float tx, ty;
+    if (!NearestClearSpot(bot, pools, TOXIC_WASTE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
+}
+
 // Kick, Counterspell, Wind Shear and the like; no stuns (urgency 0).
 bool NecrolyteCastAction::Execute(Event /*event*/)
 {

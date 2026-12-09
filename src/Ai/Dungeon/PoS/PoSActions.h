@@ -70,6 +70,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class KrickToxicWasteAction : public MovementAction
+{
+public:
+    KrickToxicWasteAction(PlayerbotAI* botAI) : MovementAction(botAI, "krick toxic waste") {}
+    bool Execute(Event event) override;
+};
+
 class NecrolyteCastAction : public Action
 {
 public:

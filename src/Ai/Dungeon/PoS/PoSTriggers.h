@@ -151,6 +151,22 @@ std::vector<Position> FallingIcicles(Player* bot);
 constexpr uint32 NPC_DEATHWHISPER_NECROLYTE = 36788;
 Unit* CastingNecrolyte(Player* bot);
 
+// Krick's Toxic Waste (69024, 70436 heroic): 4 yd pools, 5-6k a tick, every 3-5 s on a player. The general
+// avoid-aoe stepped radius + 1 yd from the bot, or failed: 90-107 ticks and 300-420k a batch of 8 heroic runs, the
+// tank alone 300k over 16 (pos_necro, pos_tlane), and it was in two of the four Ick deaths of the last 32 runs.
+// Ticks land up to 6 yd from the cast point (90 of 132 ticks in pos_head1 were 4-7 yd out), so 5.5 yd left the
+// bots inside (pos_toxic).
+constexpr float TOXIC_WASTE_CLEAR = 7.5f;
+std::vector<Position> ToxicWastePools(Player* bot);
+
+class KrickToxicWasteTrigger : public Trigger
+{
+public:
+    KrickToxicWasteTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krick toxic waste") {}
+
+    bool IsActive() override;
+};
+
 class NecrolyteCastTrigger : public Trigger
 {
 public:
