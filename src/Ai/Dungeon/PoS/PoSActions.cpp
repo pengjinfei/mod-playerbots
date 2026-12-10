@@ -129,7 +129,7 @@ bool IckAndKrickAction::Pursuit(bool pursuit, Unit* boss)
 
         EncounterHelpers::StandDown(botAI);
         return MoveTo(bot->GetMapId(), targetPos.GetPositionX(), targetPos.GetPositionY(), bot->GetPositionZ(),
-                      false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+                      false, false, false, false, MovementPriority::MOVEMENT_FORCED);
 
     }
 
@@ -145,7 +145,17 @@ bool IckAndKrickAction::PoisonNova(bool poisonNova, Unit* boss)
     // heroic runs, each 24-29k at once (pos-run-2026-12-08). Go to a ring well outside it instead, straight out first.
     constexpr float safe = 22.0f;
     if (bot->GetExactDist2d(boss) >= safe - 1.0f)
+    {
+        // A walk begun before the cast keeps going: the shaman left 36 yd out a second before it and was at 5 yd when
+        // it went off (pos_nova r8). Stop it if it ends inside the ring.
+        if (bot->movespline && !bot->movespline->Finalized())
+        {
+            G3D::Vector3 const to = bot->movespline->FinalDestination();
+            if (boss->GetExactDist2d(to.x, to.y) < safe)
+                bot->StopMoving();
+        }
         return true;
+    }
 
     float const away = boss->GetAngle(bot);
     for (float turn : {0.0f, 0.524f, -0.524f, 1.047f, -1.047f, 1.571f, -1.571f, 2.094f, -2.094f, 2.618f, -2.618f, 3.142f})
@@ -154,7 +164,7 @@ bool IckAndKrickAction::PoisonNova(bool poisonNova, Unit* boss)
         float const x = boss->GetPositionX() + safe * std::cos(angle);
         float const y = boss->GetPositionY() + safe * std::sin(angle);
         if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
-                   MovementPriority::MOVEMENT_COMBAT))
+                   MovementPriority::MOVEMENT_FORCED))
             return true;
     }
     return MoveAway(boss, safe - bot->GetExactDist2d(boss));

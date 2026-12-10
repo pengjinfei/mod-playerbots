@@ -55,8 +55,15 @@ float IckAndKrickMultiplier::GetValue(Action* action)
     if (dynamic_cast<IckAndKrickAction*>(action))
         return 1.0f;
 
-    if (boss->HasUnitState(UNIT_STATE_CASTING) && (boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS) || boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS_HC)) && bot->GetExactDist2d(boss) < 20.0f)
+    bool const poisonNova = boss->HasUnitState(UNIT_STATE_CASTING) &&
+                            (boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS) || boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA_POS_HC));
+    if (poisonNova && bot->GetExactDist2d(boss) < 20.0f)
         return 0.0f;  // Cancel all other actions when we need to handle Poison Nova
+    // Nobody outside walks in while it is cast: the priest at 36 yd went to heal the tank, crossed Ick and took the
+    // 28.8k nova at 13 yd (pos_amb r7).
+    if (poisonNova && dynamic_cast<MovementAction*>(action) && !dynamic_cast<KrickToxicWasteAction*>(action) &&
+        !dynamic_cast<AvoidAoeAction*>(action))
+        return 0.0f;
 
     if (bot->GetExactDist2d(boss) < 15.0f && bot->HasAura(SPELL_PURSUIT) && !PlayerbotAI::IsTank(bot))
         return 0.0f;  // Cancel all other actions when we need to handle Pursuit
