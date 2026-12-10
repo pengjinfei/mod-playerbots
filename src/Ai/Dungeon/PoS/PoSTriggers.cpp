@@ -207,6 +207,19 @@ bool OverlordsBrandTrigger::IsActive()
     return BrandedDamageDealer(bot) && (bot->GetVictim() || bot->IsNonMeleeSpellCast(false));
 }
 
+bool TankDefensiveTrigger::IsActive()
+{
+    if (bot->getClass() != CLASS_PALADIN || !botAI->IsTank(bot) || bot->GetHealthPct() >= 60.0f)
+        return false;
+
+    uint32 onMe = 0;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        if (Unit* unit = botAI->GetUnit(guid))
+            if (unit->IsAlive() && unit->GetVictim() == bot)
+                ++onMe;
+    return onMe >= 3;
+}
+
 std::vector<Position> ToxicWastePools(Player* bot)
 {
     std::vector<Position> pools = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 70436);

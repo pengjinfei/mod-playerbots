@@ -52,6 +52,9 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("overlords brand",
         { NextAction("stop for overlords brand", ACTION_RAID + 8) }));
 
+    triggers.push_back(new TriggerNode("pos tank defensive",
+        { NextAction("divine protection", ACTION_EMERGENCY + 2) }));
+
     triggers.push_back(new TriggerNode("tyrannus",
         { NextAction("tyrannus", ACTION_RAID + 5) }));
 }

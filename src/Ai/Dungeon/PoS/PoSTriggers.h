@@ -164,6 +164,17 @@ public:
 
     bool IsActive() override;
 };
+
+// A paladin tank with three or more mobs on it, under 60%: Divine Protection then, not only as the critical-health
+// fallback. In the second ambush four Fallen Warriors and a Coldwraith took 33k off the tank in 5 s and it came at 1.3k,
+// after which the group wiped (pos_head3 r7).
+class TankDefensiveTrigger : public Trigger
+{
+public:
+    TankDefensiveTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pos tank defensive") {}
+
+    bool IsActive() override;
+};
 Unit* CastingNecrolyte(Player* bot);
 
 // Krick's Toxic Waste (69024, 70436 heroic): 4 yd pools, 5-6k a tick, every 3-5 s on a player. The general
