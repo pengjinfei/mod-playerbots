@@ -47,6 +47,7 @@ public:
 
 private:
     bool IsLootTargetInRange();
+    uint32 lastMountAttemptMs = 0;
     Player* master;
     ShapeshiftForm masterInShapeshiftForm;
     ShapeshiftForm botInShapeshiftForm;
