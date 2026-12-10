@@ -131,7 +131,7 @@ node 1425 1058.8 -65.5 634.1
 pack 1441 1062.5 -52.4 633.7 radius=6.9 side=0 elite=2 spawns=202045,202265 # 2xWrathbone Skeleton
 node 1441 1061.6 -49.7 634.5
 node 1457 1064.4 -34.0 634.6
-pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 # 2xFallen Warrior, 2xWrathbone Skeleton
+pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 cc=0 # 2xFallen Warrior, 2xWrathbone Skeleton (cc=0: the priest's opening Shackle Undead on a Warrior from 35 yd sent the other Warrior to the priest at 0 threat, tank picked up one; 3 deaths in 48 runs at 1055,-50 - pos_brand r4, pos_tland2 r5, pos_tankds r8)
 node 1473 1067.2 -18.2 634.4
 node 1489 1069.4 -2.4 635.4
 node 1505 1071.6 13.5 635.7
