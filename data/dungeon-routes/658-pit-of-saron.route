@@ -28,6 +28,7 @@ pack 195 628.5 113.4 510.1 radius=6.2 side=0 elite=4 spawns=201980,202107,202216
 pack 197 611.9 117.4 508.0 radius=0.0 side=0 elite=1 spawns=201845,201914,201988,202054,202145,202227,202273 # 6xSkeletal Slave, 1xDeathwhisper Necrolyte
 pack 201 710.5 184.7 511.5 radius=0.0 side=1 elite=1 spawns=201897 # 1xWrathbone Laborer
 node 209 596.4 90.7 512.8
+pack 210 621.3 77.0 512.4 radius=0.0 side=0 elite=1 spawns=202197 hold=598.0,104.0,506.7 pull=26 from=605.0,92.0,507.5 spotwait=90 # 1xIceborn Proto-Drake (+ Ymirjar Skycaller rider), a patrol (path 2021970) between (626.5,0.7) and (621.3,77.0) that walked into the Laborer fight at pack 247 in 24 of 32 runs and took the rogue or the mage there (pos_head2 r7, pos_tland2 r5): pulled alone at the north end of its walk
 pack 214 552.8 72.9 525.6 radius=0.0 side=1 elite=1 spawns=201817 # 1xWrathbone Laborer
 node 230 603.9 72.4 509.4
 pack 247 598.4 54.7 509.9 radius=0.0 side=0 elite=1 spawns=201985 # 1xWrathbone Laborer
@@ -37,7 +38,6 @@ pack 263 718.6 89.5 456.8 radius=0.0 side=1 elite=1 spawns=202059 # 1xWrathbone 
 node 263 618.3 43.8 513.0
 pack 275 685.8 44.2 451.0 radius=0.0 side=1 elite=1 spawns=201865 # 1xWrathbone Laborer
 node 283 624.6 24.9 514.3
-pack 291 619.3 18.8 513.6 radius=0.0 side=0 elite=1 spawns=202197 # 1xIceborn Proto-Drake
 node 299 629.6 9.7 514.5
 node 315 634.6 -5.5 514.3
 pack 323 619.5 -19.4 513.0 radius=0.0 side=0 elite=1 spawns=202119 # 1xWrathbone Laborer
