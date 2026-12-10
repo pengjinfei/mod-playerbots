@@ -455,8 +455,13 @@ bool TyrannusAction::KeepOutOfSlaveFight()
     constexpr float spawnX = 1061.0f, spawnY = 103.0f;  // where the general summons them
     constexpr float laneX = 1052.0f, laneY = 123.0f;    // where the Warriors meet the slaves
     constexpr float landX = 1017.0f, landY = 169.0f;    // where Tyrannus lands on the tank
-    constexpr float keepAway = 24.0f;  // start: the Warriors took players 13-21 yd from there
-    constexpr float parkAt = 34.0f;    // stop: dodging an Icy Blast patch (7 yd) from here stays outside keepAway
+    constexpr float rangedKeepAway = 24.0f;  // start: the Warriors took players 13-21 yd from there
+    // The tank stands further off: Forceful Smash throws him ~20 yd away from Tyrannus, and every landing within 24 yd of
+    // the walk (15-24 yd, from 36-40 yd out) brought 6-26k of Warrior damage, two of them before a wipe (pos_toxic2 r2,
+    // pos_forced r5); no landing beyond 29 yd did.
+    bool const tankSelf = botAI->IsTank(bot);
+    float const keepAway = tankSelf ? 44.0f : rangedKeepAway;
+    float const parkAt = keepAway + 10.0f;  // stop: dodging an Icy Blast patch (7 yd) from here stays outside keepAway
 
     if (bot->GetMapId() != 658)
         return false;
@@ -470,7 +475,7 @@ bool TyrannusAction::KeepOutOfSlaveFight()
 
     // A tank fighting in there already has the Warriors; a healer kept out of range would only walk back in.
     Unit* tank = AI_VALUE(Unit*, "main tank");
-    if (tank && tank != bot && tank->IsAlive() && tank->GetDistance2d(laneX, laneY) < keepAway)
+    if (tank && tank != bot && tank->IsAlive() && tank->GetDistance2d(laneX, laneY) < rangedKeepAway)
         return false;
 
     float const dx = landX - laneX, dy = landY - laneY;
