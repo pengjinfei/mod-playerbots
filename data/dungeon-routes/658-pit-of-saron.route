@@ -24,8 +24,8 @@ pack 154 587.5 178.5 509.5 radius=10.8 side=0 elite=2 spawns=42160,201800,201960
 node 161 565.1 123.9 511.3
 node 177 577.9 114.4 509.3
 node 193 590.8 104.9 508.9
-pack 195 628.5 113.4 510.1 radius=6.2 side=0 elite=4 spawns=201980,202107,202216,202232 # 1xDeathwhisper Shadowcaster, 2xHungering Ghoul, 1xDeathwhisper Torturer
-pack 197 611.9 117.4 508.0 radius=0.0 side=0 elite=1 spawns=201845,201914,201988,202054,202145,202227,202273 # 6xSkeletal Slave, 1xDeathwhisper Necrolyte
+pack 194 611.9 117.4 508.0 radius=0.0 side=0 elite=1 spawns=201845,201914,201988,202054,202145,202227,202273 hold=577.9,114.4,509.3 pull=24 from=590.8,104.9,508.9 spotwait=60 # 6xSkeletal Slave, 1xDeathwhisper Necrolyte; the Necrolyte patrols (path 2022730) from (610.9,99.5) past the ghoul pack to (622.8,183.7): pulled first, at the south end, from node 193 (35 yd from the ghouls)
+pack 196 628.5 113.4 510.1 radius=6.2 side=0 elite=4 spawns=201980,202107,202216,202232 hold=577.9,114.4,509.3 pull=24 from=605.0,112.0,508.5 # 1xDeathwhisper Shadowcaster, 2xHungering Ghoul, 1xDeathwhisper Torturer; walking up to it the mage got ahead of the tank, 18 yd from the ghouls, and all four killed it in 1.5 s (pos_drake r7, then a wipe one short at the second ambush): the group waits at node 177
 pack 201 710.5 184.7 511.5 radius=0.0 side=1 elite=1 spawns=201897 # 1xWrathbone Laborer
 node 209 596.4 90.7 512.8
 pack 210 621.3 77.0 512.4 radius=0.0 side=0 elite=1 spawns=202197 hold=598.0,104.0,506.7 pull=26 from=605.0,92.0,507.5 spotwait=90 # 1xIceborn Proto-Drake (+ Ymirjar Skycaller rider), a patrol (path 2021970) between (626.5,0.7) and (621.3,77.0) that walked into the Laborer fight at pack 247 in 24 of 32 runs and took the rogue or the mage there (pos_head2 r7, pos_tland2 r5): pulled alone at the north end of its walk
