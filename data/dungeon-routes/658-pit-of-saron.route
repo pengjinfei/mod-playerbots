@@ -40,7 +40,8 @@ pack 275 685.8 44.2 451.0 radius=0.0 side=1 elite=1 spawns=201865 # 1xWrathbone 
 node 283 624.6 24.9 514.3
 node 299 629.6 9.7 514.5
 node 315 634.6 -5.5 514.3
-pack 323 619.5 -19.4 513.0 radius=0.0 side=0 elite=1 spawns=202119 # 1xWrathbone Laborer
+pack 323 619.5 -19.4 513.0 radius=0.0 side=0 elite=1 spawns=202119 hold=624.6,24.9,514.3 pull=30 from=615.0,5.0,513.5 # 1xWrathbone Laborer (hold: 14.6 yd from the north end of the second drake's patrol; fought 46 yd back at node 283)
+pack 324 634.1 -20.2 513.7 radius=0.0 side=0 elite=1 spawns=201991 hold=624.6,24.9,514.3 pull=26 from=634.6,-5.5,514.3 spotwait=90 # 1xIceborn Proto-Drake (+ Ymirjar Skycaller rider), a patrol (path 2019910) between (679.2,-100.6) and (634.1,-20.2) along the route itself; it walked into the Laborer fight at pack 323 and killed the shaman and the mage (pos_nova r6): pulled alone at its north end from node 315, fought back at node 283
 node 331 639.7 -20.7 514.5
 node 351 648.6 -38.6 514.5
 pack 355 693.0 -28.3 437.4 radius=0.0 side=1 elite=1 spawns=202032 # 1xWrathbone Laborer
@@ -48,7 +49,6 @@ node 371 657.6 -56.5 514.6
 node 391 665.2 -74.9 514.5
 node 407 670.4 -90.0 514.4
 pack 423 645.8 -119.1 513.6 radius=0.0 side=1 elite=1 spawns=201947 # 1xWrathbone Laborer
-pack 423 679.2 -100.6 513.8 radius=0.0 side=0 elite=1 spawns=201991 # 1xIceborn Proto-Drake
 node 423 675.7 -105.1 514.6
 node 439 681.0 -120.3 514.9
 node 457 685.2 -135.7 521.7
@@ -131,7 +131,7 @@ node 1425 1058.8 -65.5 634.1
 pack 1441 1062.5 -52.4 633.7 radius=6.9 side=0 elite=2 spawns=202045,202265 # 2xWrathbone Skeleton
 node 1441 1061.6 -49.7 634.5
 node 1457 1064.4 -34.0 634.6
-pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 cc=0 # 2xFallen Warrior, 2xWrathbone Skeleton (cc=0: the priest's opening Shackle Undead on a Warrior from 35 yd sent the other Warrior to the priest at 0 threat, tank picked up one; 3 deaths in 48 runs at 1055,-50 - pos_brand r4, pos_tland2 r5, pos_tankds r8)
+pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 hold=1058.8,-65.5,634.1 pull=30 from=1061.6,-49.7,634.5 cc=0 # 2xFallen Warrior, 2xWrathbone Skeleton (hold at node 1425: after a cc=0 pull the tank walked back to 1056,-79 alone and one Warrior went for the shaman, pos_nova r5; cc=0: the priest's opening Shackle Undead on a Warrior from 35 yd sent the other Warrior to the priest at 0 threat, tank picked up one; 3 deaths in 48 runs at 1055,-50 - pos_brand r4, pos_tland2 r5, pos_tankds r8)
 node 1473 1067.2 -18.2 634.4
 node 1489 1069.4 -2.4 635.4
 node 1505 1071.6 13.5 635.7
