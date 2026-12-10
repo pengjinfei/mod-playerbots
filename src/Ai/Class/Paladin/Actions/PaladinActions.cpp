@@ -408,3 +408,20 @@ bool CastCancelDivineSacrificeAction::isUseful()
 {
     return botAI->HasAura("divine sacrifice", GetTarget(), false, true, -1, true);
 }
+
+// Creatures skip a target immune to their damage, so a tank's bubble hands everything it holds to the next on the threat
+// list: on heroic Pit of Saron each of the four second-ambush deaths in 80 runs came within 15 s of the tank's Divine
+// Shield, the Fallen Warriors leaving him all at once for a 17k-health caster (pos_tland2 r2, pos_forced r3, pos_brand
+// r7, pos_icyesc r5). A tank with someone alive beside him takes the alternative, Divine Protection.
+bool CastDivineShieldAction::isPossible()
+{
+    if (botAI->IsTank(bot))
+        if (Group* group = bot->GetGroup())
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            {
+                Player* member = ref->GetSource();
+                if (member && member != bot && member->IsAlive() && member->IsInWorld() && member->GetMap() == bot->GetMap())
+                    return false;
+            }
+    return CastBuffSpellAction::isPossible();
+}

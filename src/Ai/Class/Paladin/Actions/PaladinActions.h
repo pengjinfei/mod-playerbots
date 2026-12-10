@@ -147,6 +147,7 @@ class CastDivineShieldAction : public CastBuffSpellAction
 {
 public:
     CastDivineShieldAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "divine shield") {}
+    bool isPossible() override;
 };
 
 class CastHolyWrathAction : public CastMeleeSpellAction
