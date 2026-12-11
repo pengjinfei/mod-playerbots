@@ -168,9 +168,18 @@ bool ReachPartyMemberToHealAction::Execute(Event /*event*/)
     // ⚠ 这里**不能**用 distance（= 治疗距离，40 码）：`ReachCombatTo` 一进门就判
     // 「已经在这个距离内」→ 直接返回 false。第一版写成 max(8, distance*0.5) = 20 码，
     // 而治疗本来就站在 17–19 码，实测 6 次推入 6 次 FAILED，一步没走。
-    // 先靠到 8 码；若已经在 10 码内还是看不见（贴着柱子），再靠到 2 码。
-    float const closeTo = bot->GetExactDist2d(target) > 10.0f ? 8.0f : 2.0f;
-    return ReachCombatTo(target, closeTo);
+    // 先靠到 8 码；若已经在 10 码（加双方体型）内还是看不见（贴着柱子），直接走向目标本人。
+    // Measured as ReachCombatTo measures, combat reaches included: with the bare 2d distance a healer 10-11 yd from the
+    // tank asked for 8 yd, ReachCombatTo took that as reached (8 + 3 yd of reach), and it stood out of sight 15 s while
+    // the tank died (Pit of Saron pack 1586, pos_fw realm 8).
+    float const reach = bot->GetCombatReach() + target->GetCombatReach();
+    if (bot->GetExactDist(target) > 10.0f + reach)
+        return ReachCombatTo(target, 8.0f);
+    // Close and still out of sight: walk onto the target itself. ReachCombatTo stops 2 yd + both reaches short, which from
+    // 5.6 yd was a 0.6 yd step still behind what was in the way; the priest stood 5-9 yd from the tank 20 s, the tank at
+    // 6%, and it died (Pit of Saron first ambush by the Forge, pos_hold1441 realm 5). Sight back, the trigger goes out.
+    return MoveTo(target->GetMapId(), target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false, false,
+                  false, false, MovementPriority::MOVEMENT_COMBAT);
 }
 
 ReachPartyMemberToResurrectAction::ReachPartyMemberToResurrectAction(PlayerbotAI* botAI)

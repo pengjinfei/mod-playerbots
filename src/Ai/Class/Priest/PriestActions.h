@@ -248,6 +248,12 @@ public:
     Unit* GetTarget() override;
 };
 
+class CastPainSuppressionOnMainTankAction : public BuffOnMainTankAction
+{
+public:
+    CastPainSuppressionOnMainTankAction(PlayerbotAI* botAI) : BuffOnMainTankAction(botAI, "pain suppression") {}
+};
+
 class CastFearWardOnMainTankAction : public BuffOnMainTankAction
 {
 public:

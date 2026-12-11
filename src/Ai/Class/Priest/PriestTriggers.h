@@ -96,6 +96,17 @@ public:
     bool IsActive() override;
 };
 
+// "protect party member" skips tanks (it is shared with paladin Blessing of Protection), so disc priests almost
+// never put Pain Suppression on the tank: 2 casts in 57 heroic PoS ambush fights, where 8 of 9 lost fights had the
+// tank sit under 50% for 5 s or more before dying (pos-run-2026-12-08).
+class PainSuppressionOnMainTankTrigger : public BuffOnMainTankTrigger
+{
+public:
+    PainSuppressionOnMainTankTrigger(PlayerbotAI* botAI) : BuffOnMainTankTrigger(botAI, "pain suppression") {}
+
+    bool IsActive() override;
+};
+
 class BindingHealTrigger : public PartyMemberLowHealthTrigger
 {
 public:

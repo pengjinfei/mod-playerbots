@@ -194,14 +194,11 @@ void TankPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
-    triggers.push_back(
-        new TriggerNode(
-            "avenging wrath",
-            {
-                NextAction("avenging wrath", ACTION_HIGH + 2)
-            }
-        )
-    );
+    // No Avenging Wrath for the tank: it puts Forbearance on him for 30 s, and the "critical health" saves (Divine Shield,
+    // its alternative Divine Protection, Lay on Hands) cannot be used under Forbearance. Opened at every big pull, it
+    // left the tank with none of them: heroic Pit of Saron second ambush, opened with it in the lower half, had Divine
+    // Protection in 2 of 32 lower halves against 15 of 29 upper ones, and 3 of the 4 lower-half tank deaths (12-20 s in)
+    // came under it; the Garfrost tank sat under 25% for 12 s with no save (pos_combo realm 5, pos-run-2026-12-08).
     triggers.push_back(
         new TriggerNode(
             "target critical health",

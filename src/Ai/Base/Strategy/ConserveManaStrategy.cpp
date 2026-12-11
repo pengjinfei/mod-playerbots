@@ -87,7 +87,8 @@ float HealerAutoSaveManaMultiplier::GetValue(Action* action)
             return 0.0f;
         // Below low health any heal goes, as for a tank: without this floor Flash Heal never went to a non-tank under
         // the mana threshold, and at 55% mana the priest shielded others while a marked mage at 14% effective health
-        // died to the next Death's Bite (Trial of the Champion toc-1208e realm 1; realm 4 the priest itself).
+        // died to the next Death's Bite (Trial of the Champion toc-1208e realm 1; realm 4 the priest itself; Pit of
+        // Saron pos_painsup realm 4, the priest at 54% mana idle in Icy Blast down to 35% and dying).
         if (health >= sPlayerbotAIConfig.LowHealth &&
             (lossAmount < estAmount || manaEfficiency <= HealingManaEfficiency::LOW))
             return 0.0f;

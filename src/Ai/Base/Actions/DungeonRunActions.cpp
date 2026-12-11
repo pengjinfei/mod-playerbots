@@ -508,11 +508,15 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return MoveTo(bot->GetMapId(), item->x, item->y, item->z, false, false, false, false,
                           MovementPriority::MOVEMENT_NORMAL);
         uint32 const now = getMSTime();
-        if (_waitItem != index)
+        // Only time stood there counts: a fight in between restarts it. Pit of Saron's wait for the Krick scene ran
+        // through a 240 s Ick fight and was over when Ick died; the leader reached the first ambush's trigger 60 s
+        // before Tyrannus reached his mark, the ambush never came and neither did the second (pos_rock r4).
+        if (_waitItem != index || getMSTimeDiff(_waitLastMs, now) > WAIT_GAP_MS)
         {
             _waitItem = index;
             _waitSinceMs = now;
         }
+        _waitLastMs = now;
         if (getMSTimeDiff(_waitSinceMs, now) < item->waitMs)
             return false;
         _waitsDone.insert(index);
@@ -1285,7 +1289,11 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
 {
     // The pull is on: the others come again. Kept at the hold point, they stood 60 yd off while the patrol the
     // leader pulled killed it alone (Ahn'kahet, run 1974); following, they meet the leader on its way back.
-    ReleaseGroup();
+    // stay=1 keeps them at the hold, where the pull ends: following the tank to Pit of Saron's first-ambush spot,
+    // the shaman, rogue and mage were left there as it walked back, the nearest to the Ymirjar coming down
+    // (pos_drk2 realm 2, shaman dead).
+    if (!item.stay)
+        ReleaseGroup();
     PullStrategy* strategy = PullStrategy::Get(botAI);
     if (!strategy || strategy->HasPullStarted() || !strategy->CanDoPullAction(target))
         return Attack(target);

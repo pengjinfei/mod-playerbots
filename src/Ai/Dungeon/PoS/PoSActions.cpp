@@ -6,10 +6,14 @@
 
 #include "PoSActions.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <tuple>
+#include <vector>
 
 #include "GameObject.h"
+#include "MgTShared.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "PoSTriggers.h"
@@ -125,7 +129,7 @@ bool IckAndKrickAction::Pursuit(bool pursuit, Unit* boss)
 
         EncounterHelpers::StandDown(botAI);
         return MoveTo(bot->GetMapId(), targetPos.GetPositionX(), targetPos.GetPositionY(), bot->GetPositionZ(),
-                      false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+                      false, false, false, false, MovementPriority::MOVEMENT_FORCED);
 
     }
 
@@ -134,12 +138,36 @@ bool IckAndKrickAction::Pursuit(bool pursuit, Unit* boss)
 
 bool IckAndKrickAction::PoisonNova(bool poisonNova, Unit* boss)
 {
-    if (bot->GetExactDist2d(boss) < 20.0f && poisonNova)
-        return MoveAway(boss, 11.0f);
-    else if (poisonNova)
-        return true;
+    if (!poisonNova)
+        return false;
 
-    return false;
+    // The nova reaches 15 yd (70434). An 11 yd step from melee range left every victim 10-14 yd out: 7 deaths in 40
+    // heroic runs, each 24-29k at once (pos-run-2026-12-08). Go to a ring well outside it instead, straight out first.
+    constexpr float safe = 22.0f;
+    if (bot->GetExactDist2d(boss) >= safe - 1.0f)
+    {
+        // A walk begun before the cast keeps going: the shaman left 36 yd out a second before it and was at 5 yd when
+        // it went off (pos_nova r8). Stop it if it ends inside the ring.
+        if (bot->movespline && !bot->movespline->Finalized())
+        {
+            G3D::Vector3 const to = bot->movespline->FinalDestination();
+            if (boss->GetExactDist2d(to.x, to.y) < safe)
+                bot->StopMoving();
+        }
+        return true;
+    }
+
+    float const away = boss->GetAngle(bot);
+    for (float turn : {0.0f, 0.524f, -0.524f, 1.047f, -1.047f, 1.571f, -1.571f, 2.094f, -2.094f, 2.618f, -2.618f, 3.142f})
+    {
+        float const angle = away + turn;
+        float const x = boss->GetPositionX() + safe * std::cos(angle);
+        float const y = boss->GetPositionY() + safe * std::sin(angle);
+        if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                   MovementPriority::MOVEMENT_FORCED))
+            return true;
+    }
+    return MoveAway(boss, safe - bot->GetExactDist2d(boss));
 }
 
 bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
@@ -271,11 +299,164 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
     return false;
 }
 
+bool AttackColdwraithAction::Execute(Event /*event*/)
+{
+    Unit* nearest = nullptr;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive() &&
+            (!nearest || bot->GetDistance(unit) < bot->GetDistance(nearest)))
+            nearest = unit;
+    }
+    return nearest && Attack(nearest);
+}
+
+namespace
+{
+constexpr float WARRIOR_SPAWN_X = 1061.0f, WARRIOR_SPAWN_Y = 103.0f;  // where the general summons them
+constexpr float WARRIOR_LANE_X = 1052.0f, WARRIOR_LANE_Y = 123.0f;    // where the Warriors meet the slaves
+constexpr float WARRIOR_KEEP_AWAY = 24.0f;  // the Warriors took players 13-21 yd from their walk
+
+// Distance from (x, y) to the Fallen Warriors' whole walk, spawn to lane.
+float WarriorWalkDistance(float x, float y)
+{
+    float const wx = WARRIOR_LANE_X - WARRIOR_SPAWN_X, wy = WARRIOR_LANE_Y - WARRIOR_SPAWN_Y;
+    float const t = std::clamp(((x - WARRIOR_SPAWN_X) * wx + (y - WARRIOR_SPAWN_Y) * wy) / (wx * wx + wy * wy), 0.0f, 1.0f);
+    return std::hypot(x - (WARRIOR_SPAWN_X + t * wx), y - (WARRIOR_SPAWN_Y + t * wy));
+}
+
+// The hazard escapes below move at MOVEMENT_FORCED: at MOVEMENT_COMBAT MoveTo refused them while an earlier combat move's
+// estimated travel time ran (IsWaitingForLastMove), even after the bot had stopped to cast; 85% of the Icy Blast
+// escapes failed and the priest died standing in a patch (pos_toxic r8).
+// The nearest spot `clear` yd from every hazard and in sight, within `reach` of `center` where one exists (2 per yd
+// beyond it), out to `maxStep` yd. False when there is none. With `avoidWarriors` no spot nearer the Fallen Warriors' walk
+// than the bot already is, inside WARRIOR_KEEP_AWAY: escaping Icy Blast toward it, the priest went 33 -> 19 yd from the
+// walk and three Warriors killed it (pos_reach2 r4).
+bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float clear, Unit* center, float reach,
+                      float maxStep, float& tx, float& ty, bool avoidWarriors = false)
+{
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
+    float const walkNow = WarriorWalkDistance(bx, by);
+    std::vector<std::tuple<float, float, float>> spots;
+    for (float step = 3.0f; step <= maxStep; step += 1.5f)
+        for (int i = 0; i < 24; ++i)
+        {
+            float const angle = i * float(M_PI) / 12.0f;
+            float const x = bx + std::cos(angle) * step, y = by + std::sin(angle) * step;
+            if (std::any_of(hazards.begin(), hazards.end(),
+                            [&](Position const& h) { return h.GetExactDist2d(x, y) < clear; }))
+                continue;
+            if (avoidWarriors)
+                if (float const walk = WarriorWalkDistance(x, y); walk < WARRIOR_KEEP_AWAY && walk < walkNow)
+                    continue;
+            float cost = step;
+            if (center)
+                cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
+            spots.emplace_back(cost, x, y);
+        }
+    std::sort(spots.begin(), spots.end());
+    // A spot behind the tunnel wall is no way out; check sight only for the best few.
+    for (auto const& [cost, x, y] : spots)
+        if (bot->IsWithinLOS(x, y, bz))
+        {
+            tx = x, ty = y;
+            return true;
+        }
+    return false;
+}
+
+float ReachFor(PlayerbotAI* botAI, Player* bot)
+{
+    if (!PlayerbotAI::IsRanged(bot))
+        return 4.0f;
+    return (botAI->IsHeal(bot) ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 2.0f;
+}
+}  // namespace
+
+bool KrickToxicWasteAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const pools = ToxicWastePools(bot);
+    if (pools.empty())
+        return false;
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : FindThreatTarget(bot, "ick");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float tx, ty;
+    if (!NearestClearSpot(bot, pools, TOXIC_WASTE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_FORCED);
+}
+
+// Melee swings and a cast already started would still be copied onto the tank; the multiplier keeps them from starting.
+bool OverlordsBrandAction::Execute(Event /*event*/)
+{
+    bot->InterruptNonMeleeSpells(false);
+    bot->AttackStop();
+    return true;
+}
+
+// Kick, Counterspell, Wind Shear and the like; no stuns (urgency 0).
+bool NecrolyteCastAction::Execute(Event /*event*/)
+{
+    Unit* necrolyte = CastingNecrolyte(bot);
+    return necrolyte && !MagistersTerrace::CastInterrupt(botAI, necrolyte, 0).empty();
+}
+
+bool CollapsingIcicleAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const icicles = FallingIcicles(bot);
+    if (icicles.empty())
+        return false;
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : AI_VALUE(Unit*, "current target");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float tx, ty;
+    if (!NearestClearSpot(bot, icicles, ICICLE_CLEAR + 0.5f, center, ReachFor(botAI, bot), 12.0f, tx, ty))
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_FORCED);
+}
+
+// The general avoid-aoe steps out of the one patch the bot stands in, by its radius plus a yard, without looking at
+// the others: where the patches joined up the bots, slowed by 76%, walked from one into the next and died there
+// (pos_wgap r2 priest, 13.5k in 6 s between patches 16 yd apart; pos_glac r6/r7, pos_glac2 r7, pos_wgap r1). Take
+// the nearest spot clear of every patch, keeping within range of the fight where one exists.
+bool RimefangIcyBlastAction::Execute(Event /*event*/)
+{
+    std::vector<Position> const patches = IcyBlastPatches(bot);
+    if (patches.empty())
+        return false;
+    Unit* center = botAI->IsTank(bot) ? nullptr
+                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                                        : FindThreatTarget(bot, "scourgelord tyrannus");
+    if (center && (center == bot || !center->IsAlive()))
+        center = nullptr;
+    float tx, ty;
+    if (!NearestClearSpot(bot, patches, ICY_BLAST_CLEAR + 0.5f, center, ReachFor(botAI, bot), 18.0f, tx, ty, true))
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_FORCED);
+}
+
 bool TyrannusAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "scourgelord tyrannus");
     if (!boss)
         return false;
+
+    // The tank too: Forceful Smash knocks him ~20 yd and he stayed where he landed, so Tyrannus fought in the Warriors'
+    // lane and up to three of them took the tank (both wipes of pos_necro, pos_appr3 r7; the tank took Warrior damage
+    // only in runs where he came within 18 yd of their walk). Walking back to the landing side brings Tyrannus along.
+    if ((PlayerbotAI::IsRanged(bot) || botAI->IsTank(bot)) && KeepOutOfSlaveFight())
+        return true;
+    if (PlayerbotAI::IsRanged(bot) && ApproachAroundPatches(boss))
+        return true;
 
     bool rangedSpread = false;
 
@@ -285,7 +466,117 @@ bool TyrannusAction::Execute(Event /*event*/)
     if (rangedSpread && RangedSpread(rangedSpread))
         return true;
 
+    // Damage dealers on Tyrannus, not on the Fallen Warriors the general keeps summoning (see TyrannusMultiplier).
+    if (PlayerbotAI::IsDps(bot) && AI_VALUE(Unit*, "current target") != boss)
+        return Attack(boss);
+
     return false;
+}
+
+// The general keeps summoning Fallen Warriors at (1061,103) that walk to about (1052,123) to fight the freed slaves,
+// and they take a player standing within ~16 yd instead. The intro puts everyone in combat while Tyrannus is still
+// up in the air, so a healer at the edge of heal range stays where it stood: in both Tyrannus wipes of pos_wait the
+// priest stood 13-21 yd from that spot when the Warriors came, they took it, and the tank went over to pick them up
+// with Tyrannus in tow. Ranged move out to the landing side while the tank is out of it.
+bool TyrannusAction::KeepOutOfSlaveFight()
+{
+    constexpr float laneX = WARRIOR_LANE_X, laneY = WARRIOR_LANE_Y;
+    constexpr float landX = 1017.0f, landY = 169.0f;    // where Tyrannus lands on the tank
+    constexpr float rangedKeepAway = WARRIOR_KEEP_AWAY;  // start: the Warriors took players 13-21 yd from there
+    // The tank stands further off: Forceful Smash throws him ~20 yd away from Tyrannus, and every landing within 24 yd of
+    // the walk (15-24 yd, from 36-40 yd out) brought 6-26k of Warrior damage, two of them before a wipe (pos_toxic2 r2,
+    // pos_forced r5); no landing beyond 29 yd did.
+    bool const tankSelf = botAI->IsTank(bot);
+    float const keepAway = tankSelf ? 44.0f : rangedKeepAway;
+    float const parkAt = keepAway + 10.0f;  // stop: dodging an Icy Blast patch (7 yd) from here stays outside keepAway
+
+    if (bot->GetMapId() != 658)
+        return false;
+    // Distance to their whole walk, spawn to lane: in pos_hoar r3 the intro caught the priest 7 yd from the spawn
+    // point, 28 yd from the lane, and the first Warrior took it there.
+    if (WarriorWalkDistance(bot->GetPositionX(), bot->GetPositionY()) >= keepAway)
+        return false;
+
+    // A tank fighting in there already has the Warriors; a healer kept out of range would only walk back in.
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (tank && tank != bot && tank->IsAlive() && tank->GetDistance2d(laneX, laneY) < rangedKeepAway)
+        return false;
+
+    float const dx = landX - laneX, dy = landY - laneY;
+    float const len = std::hypot(dx, dy);
+    return MoveTo(bot->GetMapId(), laneX + dx / len * parkAt, laneY + dy / len * parkAt, bot->GetPositionZ(), false, false,
+                  false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
+// Forceful Smash knocks the tank back and Tyrannus follows, so the ranged end up 30-56 yd away and walk straight back
+// through the Icy Blast patches (69628, 7 yd, 60 s, -76% speed, ~2.5k a second): the shaman (16k health) died that way
+// three times in pos_conf r8 and pos_merge r4/r7. Go round them to a spot in range. When every way in crosses a patch
+// take the one crossing fewest: with "clear or nothing" the bots kept walking straight through a patch field and died
+// there 30-56 yd out (pos_dflos r7, pos_dflos2 r1, pos_glac r6/r7, 17-25k of Icy Blast in their last 10 s).
+bool TyrannusAction::ApproachAroundPatches(Unit* boss)
+{
+    bool const healer = botAI->IsHeal(bot);
+    Unit* center = healer ? AI_VALUE(Unit*, "main tank") : boss;
+    if (!center || center == bot || !center->IsAlive())
+        return false;
+    float const reach = (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 4.0f;
+    float const dist = bot->GetExactDist2d(center);
+    if (dist <= reach + 3.0f)
+        return false;
+
+    std::vector<Position> const patches = IcyBlastPatches(bot);
+    if (patches.empty())
+        return false;
+
+    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY();
+    // Patches on the way from the bot to (x, y), not counting the one it stands in; -1 when (x, y) is in one.
+    auto crossings = [&](float x, float y)
+    {
+        int count = 0;
+        for (Position const& p : patches)
+        {
+            if (p.GetExactDist2d(x, y) < clear)
+                return -1;
+            if (p.GetExactDist2d(bx, by) < ICY_BLAST_CLEAR)
+                continue;
+            float const sx = x - bx, sy = y - by;
+            float const t = std::clamp(((p.GetPositionX() - bx) * sx + (p.GetPositionY() - by) * sy) / (sx * sx + sy * sy),
+                                       0.0f, 1.0f);
+            if (p.GetExactDist2d(bx + t * sx, by + t * sy) < clear)
+                ++count;
+        }
+        return count;
+    };
+
+    float const toBot = center->GetAngle(bot);
+    float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
+    for (float radius : {reach, reach - 6.0f, reach - 12.0f})
+        for (int step = 0; step <= 12; ++step)
+            for (int sign : {1, -1})
+            {
+                if (step == 0 && sign == -1)
+                    continue;
+                float const angle = toBot + sign * step * float(M_PI) / 12.0f;
+                float const x = center->GetPositionX() + std::cos(angle) * radius;
+                float const y = center->GetPositionY() + std::sin(angle) * radius;
+                int const crossed = crossings(x, y);
+                if (crossed < 0)
+                    continue;
+                // Not by the Warriors' walk: knocked 54 yd off the tank, the priest took a way round the patches that
+                // ended 21 yd from it, and three Warriors killed it; the group wiped (pos_pull r4).
+                if (WarriorWalkDistance(x, y) < WARRIOR_KEEP_AWAY)
+                    continue;
+                if (crossed == 0 && step == 0 && radius == reach)
+                    return false;  // the straight way in is clear: nothing to change
+                float const cost = crossed * 100.0f + std::hypot(x - bx, y - by);
+                if (cost < bestCost)
+                    bestCost = cost, tx = x, ty = y;
+            }
+    if (bestCost == std::numeric_limits<float>::max())
+        return false;
+    return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool TyrannusAction::RangedSpread(bool rangedSpread)
@@ -327,8 +618,10 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
     // Stand this far behind the rock, on the far side from Garfrost; the script needs the rock within
     // 4 yards of the line between him and the target.
     constexpr float hideDistance = 3.0f;
-    // Keep the hiding spot within spell and heal range of the fight.
-    constexpr float maxBossDistance = 35.0f;
+    // Keep the hiding spot within spell and heal range of the fight. Garfrost follows the tank, so the tank takes
+    // any rock: after his last jump to the forge (~640,-210) every rock lay 39-49 yd off, nobody had a spot, the
+    // stacks ran to 18-29 and a Deep Freeze on 18 stacks hit the priest for 80k (pos_appr3 r6).
+    float const maxBossDistance = botAI->IsTank(bot) ? 80.0f : 35.0f;
 
     float bestTravel = std::numeric_limits<float>::max();
     Position bestSpot;
@@ -364,6 +657,84 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
                   false, false, true, MovementPriority::MOVEMENT_COMBAT);
 }
 
+bool HoarfrostAction::Execute(Event /*event*/)
+{
+    int32 castLeft = 0;
+    Unit* target = HoarfrostTarget(bot, castLeft);
+    if (!target || !target->IsAlive())
+        return false;
+
+    if (target == bot)
+        if (char const* save = HoarfrostSelfSave(botAI, bot, castLeft))
+            return botAI->CastSpell(save, bot);
+
+    if (botAI->IsHeal(bot))
+    {
+        if (!target->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", target))
+            return botAI->CastSpell("power word: shield", target);
+        if (target->GetHealthPct() < 100.0f && botAI->CanCastSpell("flash heal", target))
+            return botAI->CastSpell("flash heal", target);
+        return false;
+    }
+
+    if (target == bot || bot->GetExactDist2d(target) >= HOARFROST_CLEAR)
+        return false;
+    // Straight away from the target, clear of Icy Blast patches (69628 heroic, 69238): a stun would hold the bot in one.
+    std::vector<Position> patches = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 69628);
+    std::vector<Position> const normal = EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, 69238);
+    patches.insert(patches.end(), normal.begin(), normal.end());
+    float const away = bot->GetExactDist2d(target) > 0.5f ? target->GetAngle(bot) : bot->GetOrientation();
+    for (float turn : {0.0f, 0.524f, -0.524f, 1.047f, -1.047f, 1.571f, -1.571f})
+    {
+        float const x = target->GetPositionX() + std::cos(away + turn) * (HOARFROST_CLEAR + 1.0f);
+        float const y = target->GetPositionY() + std::sin(away + turn) * (HOARFROST_CLEAR + 1.0f);
+        bool clear = true;
+        for (Position const& patch : patches)
+            if (patch.GetExactDist2d(x, y) < 8.5f)
+                clear = false;
+        if (clear && MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                            MovementPriority::MOVEMENT_COMBAT))
+            return true;
+    }
+    return false;
+}
+
+bool GlacialStrikeAction::Execute(Event /*event*/)
+{
+    Unit* victim = GlacialStrikeVictim(botAI);
+    if (!victim)
+        return false;
+    for (char const* heal : {"flash heal", "flash of light", "lesser healing wave", "regrowth"})
+        if (botAI->CanCastSpell(heal, victim))
+            return botAI->CastSpell(heal, victim);
+    return false;
+}
+
+bool DeepFreezeAction::Execute(Event /*event*/)
+{
+    Aura* deepFreeze = nullptr;
+    Unit* frozen = DeepFreezeVictim(botAI, bot, deepFreeze);
+    if (!frozen)
+        return false;
+
+    if (frozen == bot && bot->getClass() == CLASS_MAGE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CastSpell("ice block", bot);
+    if (frozen == bot && bot->getClass() == CLASS_ROGUE)
+        return deepFreeze->GetDuration() <= 2500 && botAI->CastSpell("cloak of shadows", bot);
+
+    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
+        return false;
+    if (frozen != bot && !HealerCanReach(bot, frozen))
+        return MoveTo(frozen->GetMapId(), frozen->GetPositionX(), frozen->GetPositionY(), frozen->GetPositionZ(), false,
+                      false, false, false, MovementPriority::MOVEMENT_COMBAT);
+    if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
+        return botAI->CastSpell("power word: shield", frozen);
+    if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
+        botAI->CanCastSpell("pain suppression", frozen))
+        return botAI->CastSpell("pain suppression", frozen);
+    return frozen->GetHealthPct() < 100.0f && botAI->CastSpell("flash heal", frozen);
+}
+
 bool FreezingCircleAction::Execute(Event /*event*/)
 {
     Creature* stalker = bot->FindNearestCreature(NPC_FROSTBITE_STALKER, FREEZING_CIRCLE_DANGER);
@@ -378,8 +749,9 @@ bool FreezingCircleAction::Execute(Event /*event*/)
         float const angle = away + turn;
         float const x = stalker->GetPositionX() + FREEZING_CIRCLE_SAFE * std::cos(angle);
         float const y = stalker->GetPositionY() + FREEZING_CIRCLE_SAFE * std::sin(angle);
+        // Forced: the mage stood 3.5 yd from one for its whole 5 s and died to the burst (pos_drk2 realm 8).
         if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
-                   MovementPriority::MOVEMENT_COMBAT))
+                   MovementPriority::MOVEMENT_FORCED))
             return true;
     }
     return false;

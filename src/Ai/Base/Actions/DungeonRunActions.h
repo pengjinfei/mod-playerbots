@@ -64,6 +64,7 @@ private:
     static constexpr float SUMMON_SIGHT = 80.0f;          // closer than this, a summoned pack is judged by what stands
     static constexpr uint32 MAX_USE_ATTEMPTS = 5;         // uses of one object before it is skipped
     static constexpr uint32 HELD_IN_COMBAT_MS = 15000;    // a member in combat this long: go to what holds it
+    static constexpr uint32 WAIT_GAP_MS = 5000;           // away from a wait this long (a fight) restarts it
     static constexpr uint32 SENT_WAIT_MS = 240000;        // longest wait for a pack the encounter sends; then pull it
     static constexpr float DROP_DEPTH = 50.0f;            // this far under a hole's rim counts as having dropped
     static constexpr float PROGRESS_WINDOW = 100.0f;      // nodes this far ahead along the route count as reached
@@ -161,6 +162,7 @@ private:
     std::set<ObjectGuid> _waveDirect;        // wave members walked straight at (stop short refused)
     uint32 _waitItem = UINT32_MAX;                     // wait being stood, and since when
     uint32 _waitSinceMs = 0;
+    uint32 _waitLastMs = 0;                           // last tick stood there; a gap restarts the wait
     uint32 _bossWaitItem = UINT32_MAX;                 // boss item waited on, and since when
     uint32 _bossWaitSinceMs = 0;
     uint32 _lastWaitLogMs = 0;

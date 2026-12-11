@@ -144,6 +144,7 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
         item.side = Field(tokens, "side") == "1";
         item.sent = Field(tokens, "sent") == "1";
         item.noCc = Field(tokens, "cc") == "0";
+        item.stay = Field(tokens, "stay") == "1";
         if (std::string_view const away = Field(tokens, "away"); !away.empty())
         {
             size_t const colon = away.find(':');

@@ -7,10 +7,12 @@
 #include "CombatStrategy.h"
 #include "CrowdControlProtectionMultiplier.h"
 #include "Strategy.h"
+#include "ThreatStrategy.h"
 
 void CombatStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new CrowdControlProtectionMultiplier(botAI));
+    multipliers.push_back(new OpeningThreatMultiplier(botAI));
 }
 
 void CombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

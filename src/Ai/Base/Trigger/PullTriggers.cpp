@@ -46,6 +46,18 @@ bool PullEndTrigger::IsActive()
     if (secondsSincePullStarted >= PullStrategy::GetMaxPullTime())
         return true;
 
+    // It fights me from where it stands and I am back where the pull ends: it is not coming, the pull is over. A Ymirjar
+    // Deathbringer casts from its spot; waiting for it to walk up held the tank 12 s, melee and judgements off, going
+    // back and forth while the two Ymirjar already on it went over to the healer and the shaman, who died (Pit of
+    // Saron first ambush, pos_drk2 realm 2).
+    if (target->IsInCombat() && !target->isMoving() && botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
+    {
+        PositionInfo pullPosition = AI_VALUE(PositionMap&, "position")["pull"];
+        if (pullPosition.isSet() && pullPosition.mapId == bot->GetMapId() &&
+            bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z) <= botAI->GetRange("follow"))
+            return true;
+    }
+
     float distanceToPullTarget = bot->GetDistance(target);
     if (distanceToPullTarget > ATTACK_DISTANCE && !target->IsNonMeleeSpellCast(false, false, true) &&
         (!PlayerbotAI::IsRanged(bot) || distanceToPullTarget > botAI->GetRange("spell")))
