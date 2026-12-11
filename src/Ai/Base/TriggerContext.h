@@ -53,6 +53,7 @@ public:
 
         creators["critical health"] = &TriggerContext::CriticalHealth;
         creators["low health"] = &TriggerContext::LowHealth;
+        creators["low health attacked"] = &TriggerContext::LowHealthAttacked;
         creators["medium health"] = &TriggerContext::MediumHealth;
         creators["almost full health"] = &TriggerContext::AlmostFullHealth;
 
@@ -336,6 +337,7 @@ private:
     static Trigger* LoseAggro(PlayerbotAI* botAI) { return new LoseAggroTrigger(botAI); }
     static Trigger* HasAggro(PlayerbotAI* botAI) { return new HasAggroTrigger(botAI); }
     static Trigger* LowHealth(PlayerbotAI* botAI) { return new LowHealthTrigger(botAI); }
+    static Trigger* LowHealthAttacked(PlayerbotAI* botAI) { return new LowHealthAttackedTrigger(botAI); }
     static Trigger* MediumHealth(PlayerbotAI* botAI) { return new MediumHealthTrigger(botAI); }
     static Trigger* AlmostFullHealth(PlayerbotAI* botAI) { return new AlmostFullHealthTrigger(botAI); }
     static Trigger* CriticalHealth(PlayerbotAI* botAI) { return new CriticalHealthTrigger(botAI); }

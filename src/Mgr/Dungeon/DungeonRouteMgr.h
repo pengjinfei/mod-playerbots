@@ -52,6 +52,7 @@ struct DungeonRouteItem
     uint32 waveWaitMs = 0;             // wavewait=<s> (repeat): how long a wave waits for the group (default 20 s)
     float pullDistance = 0.0f;         // pull=<yd>: engage from this far instead of the default
     bool noCc = false;                 // cc=0: no crowd control before the pull (a stealthed sapper is seen first)
+    bool stay = false;                 // stay=1: the group stays at hold= while the leader pulls from from=
     uint32 awaySpawn = 0;              // away=<spawnId>:<yd>: go to the pull spot only while that unit (a patrol)...
     float awayDistance = 0.0f;         // ...is at least this far from it
     uint32 clearSpawn = 0;             // clear=<spawnId>:<yd>: pull only while that unit (a patrol) is at least...
