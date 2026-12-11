@@ -60,7 +60,6 @@ private:
     static constexpr uint32 CC_NO_PLAN_MS = 10000;        // no crowd-control icon after this long: pull anyway
     static constexpr float OBJECT_SIGHT = 80.0f;          // closer than this, an object item is judged by its state
     static constexpr uint32 WAVE_WAIT_MS = 20000;       // a wave waits this long for a resurrection or a drink
-    static constexpr float GOSSIP_DISTANCE = 4.0f;        // close enough to talk to a creature
     static constexpr float SUMMON_SIGHT = 80.0f;          // closer than this, a summoned pack is judged by what stands
     static constexpr uint32 MAX_USE_ATTEMPTS = 5;         // uses of one object before it is skipped
     static constexpr uint32 HELD_IN_COMBAT_MS = 15000;    // a member in combat this long: go to what holds it

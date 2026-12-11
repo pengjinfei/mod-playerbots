@@ -580,7 +580,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 return true;
             }
         }
-        if (!npc || bot->GetExactDist(npc) > GOSSIP_DISTANCE)
+        // The range a player talks from, as the core checks it: Jaina's escape post sits off the navmesh and the
+        // leader's path ends 4.99 yd from her, out of a 4 yd centre-to-centre limit, so the escape never started
+        // (hor g219b realms 4, 6, 8).
+        if (!npc || !npc->IsWithinDistInMap(bot, INTERACTION_DISTANCE))
         {
             float const x = npc ? npc->GetPositionX() : item->x;
             float const y = npc ? npc->GetPositionY() : item->y;
