@@ -16,10 +16,22 @@ public:
     WotlkDungeonHoRActionContext()
     {
         creators["hor escape keep up"] = &WotlkDungeonHoRActionContext::hor_escape_keep_up;
+        creators["hor escape formation"] = &WotlkDungeonHoRActionContext::hor_escape_formation;
+        creators["hor wave stack"] = &WotlkDungeonHoRActionContext::hor_wave_stack;
+        creators["hor abomination behind"] = &WotlkDungeonHoRActionContext::hor_abomination_behind;
+        creators["hor ranged to tank"] = &WotlkDungeonHoRActionContext::hor_ranged_to_tank;
+        creators["hor mark caster"] = &WotlkDungeonHoRActionContext::hor_mark_caster;
+        creators["hor interrupt volley"] = &WotlkDungeonHoRActionContext::hor_interrupt_volley;
     }
 
 private:
+    static Action* hor_interrupt_volley(PlayerbotAI* ai) { return new HoRInterruptVolleyAction(ai); }
+    static Action* hor_abomination_behind(PlayerbotAI* ai) { return new HoRAbominationBehindAction(ai); }
+    static Action* hor_ranged_to_tank(PlayerbotAI* ai) { return new HoRRangedToTankAction(ai); }
+    static Action* hor_mark_caster(PlayerbotAI* ai) { return new HoRMarkCasterAction(ai); }
+    static Action* hor_wave_stack(PlayerbotAI* ai) { return new HoRWaveStackAction(ai); }
     static Action* hor_escape_keep_up(PlayerbotAI* ai) { return new HoREscapeKeepUpAction(ai); }
+    static Action* hor_escape_formation(PlayerbotAI* ai) { return new HoREscapeFormationAction(ai); }
 };
 
 #endif
