@@ -105,6 +105,14 @@ void DiscPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(
         new TriggerNode(
+            "pain suppression on main tank",
+            {
+                NextAction("pain suppression on main tank", ACTION_EMERGENCY + 2)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
             "critical health", {
                 NextAction("pain suppression", ACTION_EMERGENCY + 1)
             }

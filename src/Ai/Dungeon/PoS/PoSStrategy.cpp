@@ -16,8 +16,44 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("garfrost permafrost",
         { NextAction("garfrost hide behind rock", ACTION_RAID + 1) }));
 
+    // Between the critical (30) and medium (20) heals.
+    triggers.push_back(new TriggerNode("glacial strike",
+        { NextAction("glacial strike", ACTION_MEDIUM_HEAL + 5) }));
+
+    // Above the general avoid aoe (90), which steps out of one patch into the next.
+    triggers.push_back(new TriggerNode("rimefang icy blast",
+        { NextAction("rimefang icy blast", ACTION_EMERGENCY + 1) }));
+
+    // Above the boss and focus actions: one interrupt saves a 15k Shadow Bolt.
+    triggers.push_back(new TriggerNode("necrolyte cast",
+        { NextAction("interrupt necrolyte", ACTION_RAID + 7) }));
+
+    triggers.push_back(new TriggerNode("krick toxic waste",
+        { NextAction("krick toxic waste", ACTION_EMERGENCY + 1) }));
+
+    triggers.push_back(new TriggerNode("collapsing icicle",
+        { NextAction("collapsing icicle", ACTION_EMERGENCY + 1) }));
+
+    triggers.push_back(new TriggerNode("hoarfrost",
+        { NextAction("hoarfrost", ACTION_EMERGENCY + 2) }));
+
+    // Above the heals and Pain Suppression on the tank: the burst is a one-shot.
+    // Not "deep freeze": a mage resolved that to its own frost spell action, so it never Ice Blocked (pos_walk r7).
+    triggers.push_back(new TriggerNode("garfrost deep freeze",
+        { NextAction("garfrost deep freeze", ACTION_EMERGENCY + 3) }));
+
     triggers.push_back(new TriggerNode("freezing circle",
         { NextAction("freezing circle", ACTION_RAID + 6) }));
+
+    // Same weight as AN's Krik'thir watchers priority: above dps assist, below the dodges.
+    triggers.push_back(new TriggerNode("coldwraith first",
+        { NextAction("attack coldwraith", ACTION_RAID + 4) }));
+
+    triggers.push_back(new TriggerNode("overlords brand",
+        { NextAction("stop for overlords brand", ACTION_RAID + 8) }));
+
+    triggers.push_back(new TriggerNode("pos tank defensive",
+        { NextAction("divine protection", ACTION_EMERGENCY + 2) }));
 
     triggers.push_back(new TriggerNode("tyrannus",
         { NextAction("tyrannus", ACTION_RAID + 5) }));
@@ -26,4 +62,7 @@ void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void WotlkDungeonPoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new IckAndKrickMultiplier(botAI));
+    multipliers.push_back(new ColdwraithMultiplier(botAI));
+    multipliers.push_back(new TyrannusMultiplier(botAI));
+    multipliers.push_back(new OverlordsBrandMultiplier(botAI));
 }

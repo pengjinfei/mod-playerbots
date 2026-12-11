@@ -43,6 +43,20 @@ bool FearWardOnMainTankTrigger::IsActive()
     return BuffOnMainTankTrigger::IsActive();
 }
 
+bool PainSuppressionOnMainTankTrigger::IsActive()
+{
+    Unit* tank = GetTarget();
+    if (!tank || tank == bot || !tank->IsAlive() || !tank->IsInCombat() ||
+        tank->GetHealthPct() >= sPlayerbotAIConfig.LowHealth)
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    if (!spellId || bot->GetSpellHistory()->HasCooldown(spellId))
+        return false;
+
+    return BuffOnMainTankTrigger::IsActive();
+}
+
 bool ShadowformTrigger::IsActive() { return !botAI->HasAura("shadowform", bot); }
 
 bool ShadowfiendTrigger::IsActive() { return BoostTrigger::IsActive() && !bot->GetSpellHistory()->HasCooldown(34433); }

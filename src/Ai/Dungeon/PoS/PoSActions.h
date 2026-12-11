@@ -35,10 +35,73 @@ public:
     bool Execute(Event event) override;
 };
 
+class HoarfrostAction : public MovementAction
+{
+public:
+    HoarfrostAction(PlayerbotAI* botAI) : MovementAction(botAI, "hoarfrost") {}
+    bool Execute(Event event) override;
+};
+
+class GlacialStrikeAction : public Action
+{
+public:
+    GlacialStrikeAction(PlayerbotAI* botAI) : Action(botAI, "glacial strike") {}
+    bool Execute(Event event) override;
+};
+
+class DeepFreezeAction : public MovementAction
+{
+public:
+    DeepFreezeAction(PlayerbotAI* botAI) : MovementAction(botAI, "garfrost deep freeze") {}
+    bool Execute(Event event) override;
+};
+
 class FreezingCircleAction : public MovementAction
 {
 public:
     FreezingCircleAction(PlayerbotAI* ai) : MovementAction(ai, "freezing circle") {}
+    bool Execute(Event event) override;
+};
+
+class AttackColdwraithAction : public AttackAction
+{
+public:
+    AttackColdwraithAction(PlayerbotAI* botAI) : AttackAction(botAI, "attack coldwraith") {}
+    bool Execute(Event event) override;
+};
+
+class KrickToxicWasteAction : public MovementAction
+{
+public:
+    KrickToxicWasteAction(PlayerbotAI* botAI) : MovementAction(botAI, "krick toxic waste") {}
+    bool Execute(Event event) override;
+};
+
+class OverlordsBrandAction : public Action
+{
+public:
+    OverlordsBrandAction(PlayerbotAI* botAI) : Action(botAI, "stop for overlords brand") {}
+    bool Execute(Event event) override;
+};
+
+class NecrolyteCastAction : public Action
+{
+public:
+    NecrolyteCastAction(PlayerbotAI* botAI) : Action(botAI, "interrupt necrolyte") {}
+    bool Execute(Event event) override;
+};
+
+class CollapsingIcicleAction : public MovementAction
+{
+public:
+    CollapsingIcicleAction(PlayerbotAI* botAI) : MovementAction(botAI, "collapsing icicle") {}
+    bool Execute(Event event) override;
+};
+
+class RimefangIcyBlastAction : public MovementAction
+{
+public:
+    RimefangIcyBlastAction(PlayerbotAI* botAI) : MovementAction(botAI, "rimefang icy blast") {}
     bool Execute(Event event) override;
 };
 
@@ -49,5 +112,7 @@ public:
     bool Execute(Event event) override;
 
     bool RangedSpread(bool rangedSpread);
+    bool KeepOutOfSlaveFight();
+    bool ApproachAroundPatches(Unit* boss);
 };
 #endif

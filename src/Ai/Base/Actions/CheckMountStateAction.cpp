@@ -224,6 +224,12 @@ bool CheckMountStateAction::isUseful()
 
 bool CheckMountStateAction::Mount()
 {
+    // Not again within 10 s: a mount lost right after the cast came back through the speed-change packet at priority
+    // 100 every 2.2 s, and the leader stood recasting it for 300 s at the Pit of Saron tunnel mouth (950,-89; 4 runs).
+    if (lastMountAttemptMs && GetMSTimeDiffToNow(lastMountAttemptMs) < 10 * IN_MILLISECONDS)
+        return false;
+    lastMountAttemptMs = getMSTime();
+
     // Remove current Shapeshift if need be
     if (botInShapeshiftForm != FORM_TRAVEL &&
         botInShapeshiftForm != FORM_FLIGHT &&

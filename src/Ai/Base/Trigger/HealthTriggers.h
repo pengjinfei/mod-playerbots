@@ -56,6 +56,18 @@ public:
     std::string const GetTargetName() override { return "self target"; }
 };
 
+// Low health with something attacking the bot itself. On heroics two hits of 9-10k take a 17-18k caster or rogue from
+// 46% to dead, so the "critical health" (25%) saves never came: a Wrathbone Coldwraith's second Frostbolt killed the
+// rogue, Cloak of Shadows ready (Pit of Saron, pos_p1352 r8); Fallen Warriors killed the mage, Ice Block ready
+// (pos_open2 r8, pos_hold1441 r7).
+class LowHealthAttackedTrigger : public LowHealthTrigger
+{
+public:
+    LowHealthAttackedTrigger(PlayerbotAI* botAI) : LowHealthTrigger(botAI, "low health attacked") {}
+
+    bool IsActive() override;
+};
+
 class CriticalHealthTrigger : public LowHealthTrigger
 {
 public:

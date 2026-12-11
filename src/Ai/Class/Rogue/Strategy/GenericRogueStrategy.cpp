@@ -102,6 +102,15 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(
         new TriggerNode(
+            "low health attacked",
+            {
+                NextAction("cloak of shadows", ACTION_HIGH + 10)
+            }
+        )
+    );
+
+    triggers.push_back(
+        new TriggerNode(
             "opening tank threat",
             {
                 NextAction("tricks of the trade on main tank", ACTION_HIGH + 8)

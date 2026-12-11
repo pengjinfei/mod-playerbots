@@ -116,3 +116,5 @@ bool AoeInGroupTrigger::IsActive()
 
     return AI_VALUE2(uint8, "aoe heal", type) >= threshold;
 }
+
+bool LowHealthAttackedTrigger::IsActive() { return LowHealthTrigger::IsActive() && !bot->getAttackers().empty(); }
