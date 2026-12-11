@@ -314,15 +314,30 @@ bool AttackColdwraithAction::Execute(Event /*event*/)
 
 namespace
 {
+constexpr float WARRIOR_SPAWN_X = 1061.0f, WARRIOR_SPAWN_Y = 103.0f;  // where the general summons them
+constexpr float WARRIOR_LANE_X = 1052.0f, WARRIOR_LANE_Y = 123.0f;    // where the Warriors meet the slaves
+constexpr float WARRIOR_KEEP_AWAY = 24.0f;  // the Warriors took players 13-21 yd from their walk
+
+// Distance from (x, y) to the Fallen Warriors' whole walk, spawn to lane.
+float WarriorWalkDistance(float x, float y)
+{
+    float const wx = WARRIOR_LANE_X - WARRIOR_SPAWN_X, wy = WARRIOR_LANE_Y - WARRIOR_SPAWN_Y;
+    float const t = std::clamp(((x - WARRIOR_SPAWN_X) * wx + (y - WARRIOR_SPAWN_Y) * wy) / (wx * wx + wy * wy), 0.0f, 1.0f);
+    return std::hypot(x - (WARRIOR_SPAWN_X + t * wx), y - (WARRIOR_SPAWN_Y + t * wy));
+}
+
 // The hazard escapes below move at MOVEMENT_FORCED: at MOVEMENT_COMBAT MoveTo refused them while an earlier combat move's
 // estimated travel time ran (IsWaitingForLastMove), even after the bot had stopped to cast; 85% of the Icy Blast
 // escapes failed and the priest died standing in a patch (pos_toxic r8).
 // The nearest spot `clear` yd from every hazard and in sight, within `reach` of `center` where one exists (2 per yd
-// beyond it), out to `maxStep` yd. False when there is none.
+// beyond it), out to `maxStep` yd. False when there is none. With `avoidWarriors` no spot nearer the Fallen Warriors' walk
+// than the bot already is, inside WARRIOR_KEEP_AWAY: escaping Icy Blast toward it, the priest went 33 -> 19 yd from the
+// walk and three Warriors killed it (pos_reach2 r4).
 bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float clear, Unit* center, float reach,
-                      float maxStep, float& tx, float& ty)
+                      float maxStep, float& tx, float& ty, bool avoidWarriors = false)
 {
     float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
+    float const walkNow = WarriorWalkDistance(bx, by);
     std::vector<std::tuple<float, float, float>> spots;
     for (float step = 3.0f; step <= maxStep; step += 1.5f)
         for (int i = 0; i < 24; ++i)
@@ -332,6 +347,9 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
             if (std::any_of(hazards.begin(), hazards.end(),
                             [&](Position const& h) { return h.GetExactDist2d(x, y) < clear; }))
                 continue;
+            if (avoidWarriors)
+                if (float const walk = WarriorWalkDistance(x, y); walk < WARRIOR_KEEP_AWAY && walk < walkNow)
+                    continue;
             float cost = step;
             if (center)
                 cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
@@ -420,7 +438,7 @@ bool RimefangIcyBlastAction::Execute(Event /*event*/)
     if (center && (center == bot || !center->IsAlive()))
         center = nullptr;
     float tx, ty;
-    if (!NearestClearSpot(bot, patches, ICY_BLAST_CLEAR + 0.5f, center, ReachFor(botAI, bot), 18.0f, tx, ty))
+    if (!NearestClearSpot(bot, patches, ICY_BLAST_CLEAR + 0.5f, center, ReachFor(botAI, bot), 18.0f, tx, ty, true))
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
                   MovementPriority::MOVEMENT_FORCED);
@@ -462,10 +480,9 @@ bool TyrannusAction::Execute(Event /*event*/)
 // with Tyrannus in tow. Ranged move out to the landing side while the tank is out of it.
 bool TyrannusAction::KeepOutOfSlaveFight()
 {
-    constexpr float spawnX = 1061.0f, spawnY = 103.0f;  // where the general summons them
-    constexpr float laneX = 1052.0f, laneY = 123.0f;    // where the Warriors meet the slaves
+    constexpr float laneX = WARRIOR_LANE_X, laneY = WARRIOR_LANE_Y;
     constexpr float landX = 1017.0f, landY = 169.0f;    // where Tyrannus lands on the tank
-    constexpr float rangedKeepAway = 24.0f;  // start: the Warriors took players 13-21 yd from there
+    constexpr float rangedKeepAway = WARRIOR_KEEP_AWAY;  // start: the Warriors took players 13-21 yd from there
     // The tank stands further off: Forceful Smash throws him ~20 yd away from Tyrannus, and every landing within 24 yd of
     // the walk (15-24 yd, from 36-40 yd out) brought 6-26k of Warrior damage, two of them before a wipe (pos_toxic2 r2,
     // pos_forced r5); no landing beyond 29 yd did.
@@ -477,10 +494,7 @@ bool TyrannusAction::KeepOutOfSlaveFight()
         return false;
     // Distance to their whole walk, spawn to lane: in pos_hoar r3 the intro caught the priest 7 yd from the spawn
     // point, 28 yd from the lane, and the first Warrior took it there.
-    float const wx = laneX - spawnX, wy = laneY - spawnY;
-    float const t = std::clamp(((bot->GetPositionX() - spawnX) * wx + (bot->GetPositionY() - spawnY) * wy) /
-                                   (wx * wx + wy * wy), 0.0f, 1.0f);
-    if (bot->GetDistance2d(spawnX + t * wx, spawnY + t * wy) >= keepAway)
+    if (WarriorWalkDistance(bot->GetPositionX(), bot->GetPositionY()) >= keepAway)
         return false;
 
     // A tank fighting in there already has the Warriors; a healer kept out of range would only walk back in.
@@ -548,6 +562,10 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                 float const y = center->GetPositionY() + std::sin(angle) * radius;
                 int const crossed = crossings(x, y);
                 if (crossed < 0)
+                    continue;
+                // Not by the Warriors' walk: knocked 54 yd off the tank, the priest took a way round the patches that
+                // ended 21 yd from it, and three Warriors killed it; the group wiped (pos_pull r4).
+                if (WarriorWalkDistance(x, y) < WARRIOR_KEEP_AWAY)
                     continue;
                 if (crossed == 0 && step == 0 && radius == reach)
                     return false;  // the straight way in is clear: nothing to change
@@ -731,8 +749,9 @@ bool FreezingCircleAction::Execute(Event /*event*/)
         float const angle = away + turn;
         float const x = stalker->GetPositionX() + FREEZING_CIRCLE_SAFE * std::cos(angle);
         float const y = stalker->GetPositionY() + FREEZING_CIRCLE_SAFE * std::sin(angle);
+        // Forced: the mage stood 3.5 yd from one for its whole 5 s and died to the burst (pos_drk2 realm 8).
         if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
-                   MovementPriority::MOVEMENT_COMBAT))
+                   MovementPriority::MOVEMENT_FORCED))
             return true;
     }
     return false;
