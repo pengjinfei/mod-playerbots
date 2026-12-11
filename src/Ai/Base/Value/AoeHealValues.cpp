@@ -32,7 +32,9 @@ uint8 AoeHealValue::Calculate()
         if (!player || !player->IsAlive())
             continue;
 
-        if (player->GetDistance(bot) >= sPlayerbotAIConfig.SightDistance)
+        // Only members a group heal can reach: counting out to sight distance (100 yd) started an 8 s Divine Hymn
+        // with every wounded member 43-59 yd away, which healed only the priest (Halls of Reflection, Falric).
+        if (player->GetDistance(bot) >= sPlayerbotAIConfig.HealDistance)
             continue;
 
         float percent = (static_cast<float>(player->GetHealth()) / player->GetMaxHealth()) * 100;

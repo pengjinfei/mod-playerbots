@@ -1,0 +1,38 @@
+# Heroic Halls of Reflection (map 668), full run from the entrance. Alliance group: the leaders are Jaina
+# (37221 in the hall, 36955 in the escape; Horde would be Sylvanas 37223/37554).
+# Flow (halls_of_reflection.cpp, instance_halls_of_reflection.cpp):
+#  - Jaina shows 19 s after the instance loads and offers gossip menu 11031; action 1001 starts the intro (needs
+#    quest 24710, rewarded). About 224 s of dialogue, then wave 1 starts by itself.
+#  - Ten waves in the hall: 3/3/4/4 spirits, Falric (wave 5), 5/5/5/5, Marwyn (wave 10); 150 s per wave at most.
+#    Any player over 70.5 yd (2D) from the centre (5309.46, 2006.48), or all dead, resets the waves. The group
+#    waits at the camp (inside 40 yd of the centre): the Falric/Marwyn items keep it there while they live.
+#    The wave number (GetData 8) drops to 0 when Marwyn dies, so no until= on it.
+#  - Marwyn's death opens door 197341 and shows the Frostsworn General (30 yd leash).
+#  - Walking into area trigger 5605 (box at the throne room entrance) starts the confrontation; about 21 s later the
+#    leader 36955 offers gossip; any option starts the escape (BossState 2 = IN_PROGRESS). No until= on it: an
+#    escort gossip attacks the leader's foes, and the leader attacks the Lich King.
+#  - Escape: the wotlk-hor strategy keeps the group ahead of the Lich King; the run ends at BossState 2 = DONE.
+# Coordinates from the scripts and creature/gameobject rows; z and walkability to be checked in game.
+node 0 5239.0 1932.6 707.7 # entrance (area trigger 5636 target)
+node 23 5258.0 1946.0 707.7 # short of Jaina's SpawnPos
+node 38 5264.6 1959.4 707.7 # front door 201976 (closes at each wave start)
+node 68 5285.6 1980.8 707.7 # hall camp, 35 yd from the centre on the door side: the centre plinth and altar block sight between party members on opposite sides
+node 175 5358.96 2058.75 707.72 # door 197341, 91.8 yd from the camp: no node in between (45 s boss wait walks ahead)
+node 207 5381.7 2081.3 708.3
+node 226 5395.0 2095.0 707.7
+node 255 5413.9 2116.5 707.7 # Frostsworn General's home
+node 290 5438.7 2141.8 708.3
+node 322 5460.5 2165.2 708.3
+node 338 5471.4 2176.9 708.5 # ramp foot
+node 372 5493.2 2200.3 720.9
+node 406 5515.1 2223.7 733.6 # landing
+node 413 5520.0 2229.0 733.0 # west throne room door 197342 (open)
+node 440 5539.65 2247.05 733.01 # area trigger 5605
+node 479 5576.8 2235.55 733.01 # LeaderEscapePos
+gossip 30 5263.22 1950.96 707.70 entry=37221 menu=11031 option=1001 # Jaina: start the intro
+summoned 68 5309.46 2006.48 707.7 radius=70 repeat=1 entry=38172,38173,38175,38176,38177,38567 # spirit waves
+boss 69 5285.6 1980.8 707.7 entry=38112 spawns=1971983 hold=5285.6,1980.8,707.7 # Falric: intro and waves 1-4
+boss 70 5285.6 1980.8 707.7 entry=38113 spawns=1971984 hold=5285.6,1980.8,707.7 # Marwyn: waves 6-9
+boss 255 5413.92 2116.50 707.70 entry=36723 spawns=1972019 # Frostsworn General
+wait 440 5539.65 2247.05 733.01 ms=25000 # walk into area trigger 5605, the confrontation
+gossip 479 5576.81 2235.55 733.01 entry=36955 menu=1 option=0 # Jaina: start the escape
