@@ -223,7 +223,7 @@ namespace
 
 bool ai::paladin::IsTribunalTauntTraceEnabled(Player* bot)
 {
-    return (bot->GetMapId() == 599 || bot->GetMapId() == 658) && bot->IsInCombat() &&
+    return bot->GetMapId() == 599 && bot->IsInCombat() &&
            sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) && PlayerbotAI::IsTank(bot);
 }
 
@@ -351,20 +351,9 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
 
     if (traceTime)
     {
-        std::list<Unit*> guards;
-        if (bot->GetMapId() == 599)
-        {
-            std::list<Creature*> protectors;
-            bot->GetCreatureListWithEntryInGrid(protectors, NPC_TRIBUNAL_PROTECTOR, sPlayerbotAIConfig.SightDistance);
-            guards.assign(protectors.begin(), protectors.end());
-        }
-        else
-            // Elsewhere whatever attacks a teammate, listed or not - what the spell itself takes (getAttackers).
-            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-                if (Player* member = ref->GetSource(); member && member != bot && member->IsInMap(bot))
-                    for (Unit* unit : member->getAttackers())
-                        guards.push_back(unit);
-        for (Unit* guard : guards)
+        std::list<Creature*> guards;
+        bot->GetCreatureListWithEntryInGrid(guards, NPC_TRIBUNAL_PROTECTOR, sPlayerbotAIConfig.SightDistance);
+        for (Creature* guard : guards)
         {
             Unit* victim = guard->GetVictim();
             if (!guard->IsAlive() || !victim || !group->IsMember(victim->GetGUID()))
@@ -385,9 +374,8 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
                       bot->GetDistance(guard), bot->IsWithinLOSInMap(guard), bot->GetDistance(victim),
                       bot->IsWithinLOSInMap(victim), guard->HasAura(SPELL_RIGHTEOUS_DEFENSE_EFFECT, bot->GetGUID()),
                       guard->HasAura(SPELL_HAND_OF_RECKONING, bot->GetGUID()), early);
-            if (Creature* protector = guard->ToCreature();
-                protector && (early || (reason && std::string_view(reason) == "outside_melee")))
-                TraceRighteousDefensePrehit(bot, protector, victim, traceTime);
+            if (early || (reason && std::string_view(reason) == "outside_melee"))
+                TraceRighteousDefensePrehit(bot, guard, victim, traceTime);
         }
     }
 
