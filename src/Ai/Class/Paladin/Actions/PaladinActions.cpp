@@ -243,7 +243,7 @@ void ai::paladin::TraceTribunalTauntCast(Player* bot, Unit* target, uint32 spell
 bool CastHandOfReckoningAction::isUseful()
 {
     Unit* target = GetTarget();
-    return target && target->GetVictim() != bot && CastSpellAction::isUseful();
+    return target && (target->GetVictim() != bot || botAI->IsThreatSlipping(target)) && CastSpellAction::isUseful();
 }
 
 bool CastHandOfReckoningAction::isPossible()

@@ -106,6 +106,19 @@ bool WatchersTargetAction::Execute(Event /*event*/)
     GuidVector attackers = AI_VALUE(GuidVector, "attackers");
     Unit* priorityTargets[4] = {nullptr, nullptr, nullptr, nullptr};
 
+    // A skirmisher fixated on this bot (its Fixate Trigger makes a random player cast Fixate 52537 on it) backstabs
+    // it from behind every 7 s while the bot faces its own target: 13.6k on heroic, one hit off a full rogue. The
+    // rogue took 26 backstabs (295k) and died to them three times in 56 runs (Azjol-Nerub, an_* batches); a player
+    // turns to it. Attacking it faces it, and it is a priority target anyway.
+    static constexpr uint32 SPELL_SKIRMISHER_FIXATE = 52537;
+    for (ObjectGuid const& guid : attackers)
+    {
+        Unit* npc = botAI->GetUnit(guid);
+        if (npc && npc->GetEntry() == NPC_WATCHER_SKIRMISHER && npc->IsAlive() &&
+            npc->HasAura(SPELL_SKIRMISHER_FIXATE, bot->GetGUID()))
+            return currTarget != npc && Attack(npc);
+    }
+
     for (auto& attacker : attackers)
     {
         Unit* npc = botAI->GetUnit(attacker);
@@ -365,7 +378,10 @@ float base = std::atan2(bot->GetPositionY() - by, bot->GetPositionX() - bx);
 if (bot->GetExactDist2d(boss->GetPosition()) < 0.5f)  // 贴脸时沿 boss 背后方向退
     base = boss->GetOrientation() + float(M_PI);
 
-static constexpr int kSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6};
+// The far side too, round the boss: pinned on the north edge, 26-36 yd from the centre with the boss 9 yd south, every
+// point on the near half lay off the arena, the shaman stood in Pound's 10 yd target range and died to it six times in
+// sixteen runs (72 of 97 keep-range tries no_candidate, xd_an realm 2). Dodging keeps its own path check below.
+static constexpr int kSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12};
 for (int k : kSteps)
 {
     float const ang = base + float(k) * 15.0f * float(M_PI) / 180.0f;

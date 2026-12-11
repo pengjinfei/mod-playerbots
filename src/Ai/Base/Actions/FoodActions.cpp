@@ -6,6 +6,7 @@
 
 #include "FoodActions.h"
 #include "Event.h"
+#include "PathGenerator.h"
 #include "Playerbots.h"
 #include <algorithm>
 
@@ -81,10 +82,42 @@ bool IsDisallowedFoodState(Player* bot)
 }
 } // end anonymous namespace
 
+// Sit down beside the tank, not wherever the fight left the bot: a mage that had blinked 17 yd away from the group sat
+// to drink 50 yd from the tank as it walked on up a ramp, and the next pack's skirmisher found him there alone
+// (Azjol-Nerub, an_slip2 realm 5). The leader already waits for a drinker (low mana, sitting); this makes it wait next
+// to it. Off the tank's navmesh, or with no whole path, the bot sits where it is.
+static bool WalkToTankFirst(PlayerbotAI* botAI, Player* bot)
+{
+    static constexpr float NEAR_TANK = 25.0f;
+    if (!bot->GetGroup() || PlayerbotAI::IsTank(bot))
+        return false;
+    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    if (!tank || tank == bot || !tank->IsAlive() || !tank->IsInWorld() || tank->GetMapId() != bot->GetMapId() ||
+        bot->GetDistance(tank) <= NEAR_TANK)
+        return false;
+    if (bot->isMoving() && bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE)
+    {
+        botAI->CallRest();
+        return true;  // on its way
+    }
+    PathGenerator path(bot);
+    path.CalculatePath(tank->GetPositionX(), tank->GetPositionY(), tank->GetPositionZ());
+    if (!(path.GetPathType() & PATHFIND_NORMAL) || (path.GetPathType() & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH)))
+        return false;
+    LOG_DEBUG("playerbots", "food bot={} walks to {} {:.0f} yd off before sitting down", bot->GetName(),
+              tank->GetName(), bot->GetDistance(tank));
+    bot->GetMotionMaster()->MovePoint(0, tank->GetPositionX(), tank->GetPositionY(), tank->GetPositionZ());
+    botAI->CallRest();  // says so to the party once, and the leader stops for it
+    return true;
+}
+
 bool DrinkAction::Execute(Event event)
 {
     if (IsDisallowedFoodState(bot))
         return false;
+
+    if (WalkToTankFirst(botAI, bot))
+        return true;
 
     if (botAI->HasCheat(BotCheatMask::food))
     {
@@ -121,6 +154,9 @@ bool EatAction::Execute(Event event)
 {
     if (IsDisallowedFoodState(bot))
         return false;
+
+    if (WalkToTankFirst(botAI, bot))
+        return true;
 
     if (botAI->HasCheat(BotCheatMask::food))
     {

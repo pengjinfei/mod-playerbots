@@ -459,6 +459,7 @@ public:
     static bool IsAssistHealOfIndex(Player* player, uint8 index, bool indexLivingOnly = false);
     static bool IsAssistRangedDpsOfIndex(Player* player, uint8 index, bool indexLivingOnly = false);
     bool HasAggro(Unit* unit);
+    bool IsThreatSlipping(Unit* unit);
     bool IsMovementImpaired(Unit* unit);
     static int32 GetAssistTankIndex(Player* player);
     int32 GetGroupSlotIndex(Player* player);
@@ -493,6 +494,9 @@ public:
     bool SayToWorld(std::string const& msg);
     bool SayToChannel(std::string const& msg, ChatChannelId const& chanId);
     bool SayToParty(std::string const& msg);
+    // Walking over to the tank to eat or drink: the dungeon-run leader waits for it (FoodActions WalkToTankFirst).
+    void CallRest();
+    bool CallingRest() const;
     bool SayToRaid(std::string const& msg);
     bool Yell(std::string const& msg);
     bool Say(std::string const& msg);
@@ -682,6 +686,8 @@ private:
     uint32 _lastAreaTrigger = 0;  // the trigger the bot stands in, reported once on entry
     // AiPlayerbot.EmulateGravity: fall to the ground when a server-driven move (a jump or pull) ends in mid-air.
     void UpdateGravity(uint32 elapsed);
+    uint32 _restCallMs = 0;
+    bool UpdateRouteDrop();
     uint32 _gravityCheckMs = 0;
     uint8 _airborneChecks = 0;  // consecutive checks found standing in mid-air
 protected:

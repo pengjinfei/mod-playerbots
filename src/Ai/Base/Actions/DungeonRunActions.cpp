@@ -86,11 +86,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // others). Step over again.
         if (bot->GetPositionZ() > drop.z - DROP_DEPTH)
         {
-            PushOverDrop(drop, GROUP_RANGE);
+            PushOverDrop(drop);
             StepOverDrop(drop);
             return true;
         }
-        if (PushOverDrop(drop, 1000.0f))
+        if (PushOverDrop(drop))
             return false;
         _dropItem = UINT32_MAX;
     }
@@ -152,6 +152,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         _backtrackItem = UINT32_MAX;
     };
     bool const distanceWaiting = !ready && waitReason.ends_with(" yd away");
+    if (distanceWaiting && bot->GetGroup())
+        FetchStillStragglers();
     if (_backtracking || distanceWaiting)
     {
         Group* group = bot->GetGroup();
@@ -675,7 +677,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return MoveTo(bot->GetMapId(), item->rimX, item->rimY, item->rimZ, false, false, false, false,
                           MovementPriority::MOVEMENT_NORMAL);
         _dropItem = index;
-        PushOverDrop(*item, GROUP_RANGE);
+        PushOverDrop(*item);
         StepOverDrop(*item);
         LOG_DEBUG("playerbots", "dungeon-run bot={} drop item={} along={:.0f} at ({:.1f},{:.1f},{:.1f})",
                   bot->GetName(), index, item->along, item->x, item->y, item->z);
@@ -1212,7 +1214,53 @@ bool DungeonRunAdvanceAction::CrossOver(DungeonRouteItem const& item, uint32 ind
     return across;
 }
 
-bool DungeonRunAdvanceAction::PushOverDrop(DungeonRouteItem const& item, float range)
+// A member out of range that stands still with nothing hitting it is walked over to the leader. One whose combat
+// flag outlives its fight stays in the combat engine, which has no follow, and the leader waited for it until the run
+// stalled: Azjol-Nerub an_ncaoe realm 4, the priest 38 yd off and 13 yd up the ramp with a path of 58 yd to the
+// tank, kept in combat by Hadronox fighting the door adds 70 yd away. The regrouping below skips any member in
+// combat, so it never came for her either. Only on a whole navmesh path, and not a member sitting down to drink.
+void DungeonRunAdvanceAction::FetchStillStragglers()
+{
+    static constexpr uint32 STILL_MS = 8000;
+    static constexpr float STILL_MOVED = 1.0f;
+    uint32 const now = getMSTime();
+    for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot)
+            continue;
+        if (!member->IsInWorld() || member->GetMapId() != bot->GetMapId() || !member->IsAlive() ||
+            !GET_PLAYERBOT_AI(member) || bot->GetDistance(member) <= GROUP_RANGE || !member->getAttackers().empty() ||
+            member->IsSitState() || member->IsNonMeleeSpellCast(false))
+        {
+            _stillSince.erase(member->GetGUID());
+            continue;
+        }
+        auto it = _stillSince.find(member->GetGUID());
+        if (it == _stillSince.end() || it->second.first.GetExactDist(member) > STILL_MOVED)
+        {
+            _stillSince[member->GetGUID()] = {member->GetPosition(), now};
+            continue;
+        }
+        if (getMSTimeDiff(it->second.second, now) < STILL_MS || !member->movespline->Finalized() ||
+            member->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE)
+            continue;
+        it->second.second = now;  // judged again only after it has had time to walk
+        PathGenerator path(member);
+        path.CalculatePath(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+        PathType const type = path.GetPathType();
+        bool const whole = (type & PATHFIND_NORMAL) && !(type & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH));
+        LOG_DEBUG("playerbots", "dungeon-run bot={} fetching {} still {:.0f} yd away in_combat={} path_type={}{}",
+                  bot->GetName(), member->GetName(), bot->GetDistance(member), member->IsInCombat(), uint32(type),
+                  whole ? "" : " - no whole path, left");
+        if (whole)
+            member->GetMotionMaster()->MovePoint(0, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                                                 FORCED_MOVEMENT_NONE, 0.0f, 0.0f, true, false,
+                                                 MOTION_SLOT_CONTROLLED);
+    }
+}
+
+bool DungeonRunAdvanceAction::PushOverDrop(DungeonRouteItem const& item)
 {
     Group* group = bot->GetGroup();
     if (!group)
@@ -1239,18 +1287,9 @@ bool DungeonRunAdvanceAction::PushOverDrop(DungeonRouteItem const& item, float r
                                                     DROP_JUMP_SPEED_Z);
             continue;
         }
+        // Still above: it goes over by itself once the leader is down (PlayerbotAI::UpdateRouteDrop). Sent over
+        // from here, its own follow replaced the walk or the fall.
         above = true;
-        // Mid-jump or mid-walk to the rim: let it finish; a new order every tick restarted the jump.
-        if (member->GetExactDist2d(item.x, item.y) > range || !member->movespline->Finalized())
-            continue;
-        // At the rim: straight over it, no path (there is none). Farther: walk to the rim first. In the controlled
-        // slot, so the member's own follow movement does not replace it (only one of five went over in run 1865).
-        if (member->GetExactDist(item.rimX, item.rimY, item.rimZ) > DROP_AT_RIM)
-            member->GetMotionMaster()->MovePoint(0, item.rimX, item.rimY, item.rimZ, FORCED_MOVEMENT_NONE, 0.0f, 0.0f,
-                                                 true, true, MOTION_SLOT_CONTROLLED);
-        else
-            member->GetMotionMaster()->MoveJump(item.x, item.y, item.z + DROP_JUMP_HEIGHT, DROP_JUMP_SPEED_XY,
-                                                DROP_JUMP_SPEED_Z);
     }
     if (above && TraceDue())
         LOG_DEBUG("playerbots", "dungeon-run bot={} bringing the group down the hole at ({:.1f},{:.1f})",
@@ -1685,15 +1724,24 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
             if (member->IsAlive() && MemberHeldNotFighting(member))
                 continue;  // held, not fighting (see MemberHeldNotFighting): walked past, not waited for
             why = Acore::StringFormat("{} {}", member->GetName(), member->IsAlive() ? "in combat" : "dead");
+            // The one out of the leader's reach first: it is walked to below, and one beside the leader needs no
+            // walk. A skirmisher chased the mage 48 yd off and a floor below the leader, out of its sight, while
+            // the shaman beside it was the one named, and the mage died alone (Azjol-Nerub, an_slip2 realm 5).
+            auto const outOfReach = [this](Player* p)
+            { return p != bot && (bot->GetDistance(p) > 10.0f || !bot->IsWithinLOSInMap(p)); };
             if (!member->IsAlive())
                 dead = dead ? dead : member;
-            else
-                fighting = fighting ? fighting : member;
+            else if (!fighting || (outOfReach(member) && !outOfReach(fighting)))
+                fighting = member;
         }
         // Require the standing interrupt flag so passive MP5 buffs cannot hold the group.
         else if (member->IsSitState() && (member->GetInterruptMask() & AURA_INTERRUPT_FLAG_NOT_SEATED) &&
                  (member->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || member->HasAuraType(SPELL_AURA_MOD_REGEN)))
             why = Acore::StringFormat("{} eating or drinking", member->GetName());
+        // On its way over to eat or drink beside the tank: above READY_MANA_PCT nothing else here holds the leader,
+        // who walked on and had it follow all the way instead of drinking.
+        else if (member != bot && GET_PLAYERBOT_AI(member) && GET_PLAYERBOT_AI(member)->CallingRest())
+            why = Acore::StringFormat("{} coming over to drink", member->GetName());
         else if (member != bot && _held.count(member->GetGUID()))
         {
             // Waiting at the hold point while the leader pulls: ready there, however far the leader stands.

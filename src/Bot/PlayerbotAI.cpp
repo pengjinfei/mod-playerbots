@@ -15,6 +15,8 @@
 #include "Common.h"
 #include "CreatureData.h"
 #include "DBCStores.h"
+#include "DungeonRouteMgr.h"
+#include "PathGenerator.h"
 #include "DungeonRunStrategy.h"
 #include "EmoteAction.h"
 #include "Engine.h"
@@ -310,6 +312,99 @@ void PlayerbotAI::UpdateAreaTriggers(uint32 elapsed)
     _lastAreaTrigger = inside;
 }
 
+// A hole the route jumps down (Azjol-Nerub: from Hadronox's pit into the pool of Anub'arak's cavern, 357 yd below).
+// Once someone of the group is down, a member still above goes over by itself: to the rim on the navmesh, a jump out
+// over the hole, then straight down to the water at a fall's speed. Every step is in the controlled slot and the
+// member's own AI waits until it is down. Sent over by the leader, the member's own follow kept replacing the walk
+// or, in the active slot, the fall: 5-29 falls a member per run, waits of 25-290 s (an_walk to an_drop2).
+void PlayerbotAI::CallRest()
+{
+    if (!CallingRest())
+        SayToParty("我要喝水，先到你身边，等我一下");
+    _restCallMs = getMSTime();
+}
+
+bool PlayerbotAI::CallingRest() const
+{
+    static constexpr uint32 CALL_MS = 3000;  // renewed every tick it walks; covers the step from arriving to sitting
+    return _restCallMs && getMSTimeDiff(_restCallMs, getMSTime()) < CALL_MS;
+}
+
+bool PlayerbotAI::UpdateRouteDrop()
+{
+    static constexpr float DROP_DEPTH = 50.0f;  // this far under the hole's rim is down (as DungeonRunAdvanceAction)
+    static constexpr float AT_RIM = 4.0f;
+    static constexpr float OVER_HOLE = 3.0f;
+    static constexpr float FALL_SPEED = 40.0f;
+    Group* group = bot->GetGroup();
+    if (!group || !bot->IsAlive() || !bot->getAttackers().empty() || bot->IsSitState() || bot->GetVehicle() ||
+        bot->GetTransport() || bot->IsInFlight())
+        return false;
+    DungeonRoute const* route = DungeonRouteMgr::instance().Get(bot->GetMapId());
+    if (!route)
+        return false;
+    for (DungeonRouteItem const& item : route->items)
+    {
+        if (!item.drop || bot->GetPositionZ() < item.z - DROP_DEPTH)
+            continue;
+        Player* down = nullptr;
+        for (GroupReference* ref = group->GetFirstMember(); ref && !down; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (member && member != bot && member->IsAlive() && member->IsInWorld() &&
+                member->GetMapId() == bot->GetMapId() && member->GetPositionZ() < item.z - DROP_DEPTH)
+                down = member;
+        }
+        if (!down)
+            continue;
+        MotionMaster* mm = bot->GetMotionMaster();
+        if (mm->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE)
+            return true;  // its walk, jump or fall is under way
+        if (bot->IsNonMeleeSpellCast(false))
+            return false;
+        if (bot->GetExactDist2d(item.x, item.y) <= OVER_HOLE)
+        {
+            // The floor under the one already down, not the first one under the hole: a web strand hangs across the
+            // shaft at z 380 and caught a member falling onto it (run 1958).
+            float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), item.x, item.y,
+                                                          down->GetPositionZ() + 10.0f, true, MAX_FALL_DISTANCE);
+            if (ground <= INVALID_HEIGHT)
+                return false;
+            LiquidData const liquid = bot->GetMap()->GetLiquidData(bot->GetPhaseMask(), item.x, item.y, ground + 1.0f,
+                                                                   bot->GetCollisionHeight(), {});
+            float const land =
+                liquid.Status != LIQUID_MAP_NO_WATER && liquid.Level > ground ? liquid.Level : ground;
+            LOG_DEBUG("playerbots", "route-drop bot={} falls from z={:.1f} to z={:.1f} at ({:.1f},{:.1f})",
+                      bot->GetName(), bot->GetPositionZ(), land, item.x, item.y);
+            mm->MoveJump(item.x, item.y, land, FALL_SPEED, 0.1f);
+        }
+        else if (bot->GetExactDist(item.rimX, item.rimY, item.rimZ) > AT_RIM)
+        {
+            PathGenerator path(bot);
+            path.CalculatePath(item.rimX, item.rimY, item.rimZ);
+            if (!(path.GetPathType() & PATHFIND_NORMAL) || (path.GetPathType() & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH)))
+            {
+                LOG_DEBUG("playerbots", "route-drop bot={} no path to the rim from ({:.1f},{:.1f},{:.1f}) type={}",
+                          bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                          uint32(path.GetPathType()));
+                return false;
+            }
+            LOG_DEBUG("playerbots", "route-drop bot={} to the rim from ({:.1f},{:.1f},{:.1f}) {:.0f} yd",
+                      bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                      bot->GetExactDist(item.rimX, item.rimY, item.rimZ));
+            mm->MovePoint(0, item.rimX, item.rimY, item.rimZ, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, true, true,
+                          MOTION_SLOT_CONTROLLED);
+        }
+        else
+        {
+            LOG_DEBUG("playerbots", "route-drop bot={} jumps over the rim", bot->GetName());
+            mm->MoveJump(item.x, item.y, item.z + 2.0f, 7.0f, 8.0f);
+        }
+        return true;
+    }
+    return false;
+}
+
 void PlayerbotAI::UpdateGravity(uint32 elapsed)
 {
     static constexpr uint32 GRAVITY_CHECK_MS = 500;
@@ -496,6 +591,9 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     // until the run stalled (run 1815).
     if (sPlayerbotAIConfig.EmulateGravity)
         UpdateGravity(elapsed);
+
+    if (UpdateRouteDrop())
+        return;
 
     // Handle cheat options (set bot health and power if cheats are enabled)
     if (bot->IsAlive() &&
@@ -2455,6 +2553,32 @@ bool PlayerbotAI::HasAggro(Unit* unit)
     if (victim && (victim->GetGUID() == bot->GetGUID() || (!isMT && victim->ToPlayer() && IsTank(victim->ToPlayer()))))
     {
         return true;
+    }
+    return false;
+}
+
+// A mob still on this tank whose threat list another member already leads. It turns at 110% of the tank's threat for
+// someone in melee range and 130% for someone farther, and by then both taunts may be on cooldown: a Hadronox crusher
+// had a mage on top of its list for 15 s before it turned at 130% and killed him with one Smash, the tank's taunts
+// spent on other mobs the second before (Azjol-Nerub, an_selfdrop realm 8). Strictly above, so the tie a taunt leaves
+// is not slipping.
+bool PlayerbotAI::IsThreatSlipping(Unit* unit)
+{
+    static constexpr float RANGED_MARGIN = 1.15f;  // of the 1.30 a ranged member needs
+    Group* group = bot->GetGroup();
+    if (!group || !IsValidUnit(unit) || !unit->IsAlive() || unit->GetVictim() != bot || !unit->CanHaveThreatList())
+        return false;
+    float const own = unit->GetThreatMgr().GetThreat(bot);
+    if (own <= 0.0f)
+        return false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || IsTank(member))
+            continue;
+        float const margin = member->IsWithinMeleeRange(unit) ? 1.0f : RANGED_MARGIN;
+        if (unit->GetThreatMgr().GetThreat(member) > own * margin)
+            return true;
     }
     return false;
 }

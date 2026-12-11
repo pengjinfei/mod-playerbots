@@ -106,7 +106,8 @@ private:
     bool CcGateOpen(DungeonRouteItem const& item, Unit* nearest);
     bool UseObject(DungeonRouteItem const& item, uint32 index, GameObject* object);
     // Send the group's bots still above the hole to it, and over the rim once they stand at it; true if any is above.
-    bool PushOverDrop(DungeonRouteItem const& item, float range);
+    bool PushOverDrop(DungeonRouteItem const& item);
+    void FetchStillStragglers();
     bool CrossOver(DungeonRouteItem const& item, uint32 index);  // true once the whole group is across
     void StepOverDrop(DungeonRouteItem const& item);  // the leader itself, over the rim
     // Every path refused: step straight towards (x, y) and re-path from there - what WASD gives a player and the
@@ -156,6 +157,7 @@ private:
     uint32 _backtrackItem = UINT32_MAX;                // item whose cross-floor distance wait is being watched
     uint32 _backtrackWaitSinceMs = 0;
     bool _backtracking = false;
+    std::unordered_map<ObjectGuid, std::pair<Position, uint32>> _stillSince;  // far member -> where, since when
     uint32 _backtrackNode = UINT32_MAX;  // current node or adjacent step being walked to
     float _backtrackMinAlong = 0.0f;
     float _backtrackClosest = 0.0f;    // closest aggregate farthest distance in the wait window

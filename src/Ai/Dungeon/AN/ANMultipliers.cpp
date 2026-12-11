@@ -127,3 +127,16 @@ float AnubarakHeroismMultiplier::GetValue(Action* action)
     // 第三次出土之前一律不许放（判据与 AnubarakHeroismTrigger 完全一致）
     return AnubarakAfterThirdEmerge(botAI, bot) ? 1.0f : 0.0f;
 }
+
+float HadronoxWalkMultiplier::GetValue(Action* action)
+{
+    if (!action)
+        return 1.0f;
+    std::string const& name = action->getName();
+    if (action->getThreatType() != Action::ActionThreatType::Aoe && name != "consecration" &&
+        name != "fan of knives" && name != "living bomb" && name != "living bomb on attacker")
+        return 1.0f;
+    constexpr uint32 kHadronox = 28921;
+    Creature* boss = bot->FindNearestCreature(kHadronox, 30.0f);
+    return boss && boss->HasReactState(REACT_PASSIVE) ? 0.0f : 1.0f;
+}
