@@ -88,6 +88,9 @@ private:
     static constexpr float STOP_REACHED = 3.0f;           // this close to the stop short of a pack, walk on at it
     static constexpr float CROSS_AT_START = 4.0f;         // this close to a walkway's start, walk over it
     static constexpr float CROSS_ARRIVED = 6.0f;          // this close to its end, across
+    static constexpr float CROSS_BACK_AT_START = 20.0f;   // this close to a crossed walkway's start, over again
+    static constexpr float CROSS_BELOW = 2.0f;            // this far under a walkway is under it, not on it
+    static constexpr uint32 CROSS_TIMEOUT_MS = 120000;    // a crossing not done by then is logged
     static constexpr float DROP_LEDGE_HEIGHT = 20.0f;     // a member this far above the leader below a drop is stuck
     static constexpr float DROP_LEDGE_RADIUS = 15.0f;     // ... when over the hole within this
     static constexpr float DROP_JUMP_HEIGHT = 2.0f;       // the jump lands this far above the hole's centre...
@@ -141,9 +144,9 @@ private:
     // The creature a gossip item talks to: in sight, or for an escort (until=) the one last seen, however far.
     Creature* GossipNpc(DungeonRouteItem const& item);
     // First item on the path (not a side pack, not skipped) with a living, attackable member, or an object still to
-    // be used; sets the member nearest to the bot, or the object when it is in sight.
-    DungeonRouteItem const* NextItem(DungeonRoute const& route, Unit*& target, GameObject*& object,
-                                     uint32& index) const;
+    // be used; sets the member nearest to the bot, or the object when it is in sight. From item `first` on.
+    DungeonRouteItem const* NextItem(DungeonRoute const& route, Unit*& target, GameObject*& object, uint32& index,
+                                     uint32 first = 0) const;
 
     std::unordered_map<uint32, uint32> _pullAttempts;  // route item index -> pulls issued
     mutable std::unordered_set<uint32> _summonedDone;  // summoned packs seen cleared
@@ -183,6 +186,9 @@ private:
     uint32 _lastTraceMs = 0;
     uint32 _dropItem = UINT32_MAX;  // hole the leader jumped down while members may still be above
     uint32 _crossItem = UINT32_MAX;  // walkway the group is walking over
+    uint32 _crossTry = UINT32_MAX;   // walkway being crossed, from the leader's walk to its start on
+    uint32 _crossSinceMs = 0;        // ...since
+    uint32 _crossLastMs = 0;         // last tick crossing; a gap restarts the clock
     std::unordered_set<ObjectGuid> _held;  // members waiting at the hold point
     float _holdX = 0.0f, _holdY = 0.0f, _holdZ = 0.0f;
     bool _started = false;          // the first tick of the run has been seen
