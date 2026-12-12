@@ -312,11 +312,6 @@ void PlayerbotAI::UpdateAreaTriggers(uint32 elapsed)
     _lastAreaTrigger = inside;
 }
 
-// A hole the route jumps down (Azjol-Nerub: from Hadronox's pit into the pool of Anub'arak's cavern, 357 yd below).
-// Once someone of the group is down, a member still above goes over by itself: to the rim on the navmesh, a jump out
-// over the hole, then straight down to the water at a fall's speed. Every step is in the controlled slot and the
-// member's own AI waits until it is down. Sent over by the leader, the member's own follow kept replacing the walk
-// or, in the active slot, the fall: 5-29 falls a member per run, waits of 25-290 s (an_walk to an_drop2).
 void PlayerbotAI::CallRest()
 {
     if (!CallingRest())
@@ -330,6 +325,11 @@ bool PlayerbotAI::CallingRest() const
     return _restCallMs && getMSTimeDiff(_restCallMs, getMSTime()) < CALL_MS;
 }
 
+// A hole the route jumps down (Azjol-Nerub: from Hadronox's pit into the pool of Anub'arak's cavern, 357 yd below).
+// Once someone of the group is down, a member still above goes over by itself: to the rim on the navmesh, a jump out
+// over the hole, then straight down to the water at a fall's speed. Every step is in the controlled slot and the
+// member's own AI waits until it is down. Sent over by the leader, the member's own follow kept replacing the walk
+// or, in the active slot, the fall: 5-29 falls a member per run, waits of 25-290 s (an_walk to an_drop2).
 bool PlayerbotAI::UpdateRouteDrop()
 {
     static constexpr float DROP_DEPTH = 50.0f;  // this far under the hole's rim is down (as DungeonRunAdvanceAction)

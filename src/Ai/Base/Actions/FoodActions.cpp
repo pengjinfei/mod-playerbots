@@ -128,9 +128,19 @@ bool DrinkAction::Execute(Event event)
     return UseItemAction::Execute(event);
 }
 
+// Not inside a damaging ground effect: sitting holds the bot there till it gets up, and a shaman drank 15 s in the acid
+// cloud Hadronox left behind and died (Azjol-Nerub an_merge realm 6). "avoid aoe" takes it out first.
+static bool InDamagingArea(PlayerbotAI* botAI)
+{
+    return botAI->GetAiObjectContext()->GetValue<Aura*>("area debuff")->Get() != nullptr;
+}
+
 bool DrinkAction::isUseful()
 {
     if (!bot->GetMaxPower(POWER_MANA)) // no mana pool to refill
+        return false;
+
+    if (InDamagingArea(botAI))
         return false;
 
     return !IsFullMana(bot) || (botAI->HasCheat(BotCheatMask::food) && !bot->IsFullHealth());
@@ -169,6 +179,9 @@ bool EatAction::Execute(Event event)
 
 bool EatAction::isUseful()
 {
+    if (InDamagingArea(botAI))
+        return false;
+
     return !bot->IsFullHealth() || (botAI->HasCheat(BotCheatMask::food) && !IsFullMana(bot));
 }
 

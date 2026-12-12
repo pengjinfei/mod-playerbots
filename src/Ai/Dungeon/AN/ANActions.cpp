@@ -104,7 +104,7 @@ bool WatchersTargetAction::Execute(Event /*event*/)
     // There are many adds we don't want to aggro in close proximity,
     // only check in-combat adds now.
     GuidVector attackers = AI_VALUE(GuidVector, "attackers");
-    Unit* priorityTargets[4] = {nullptr, nullptr, nullptr, nullptr};
+    Unit* priorityTargets[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
 
     // A skirmisher fixated on this bot (its Fixate Trigger makes a random player cast Fixate 52537 on it) backstabs
     // it from behind every 7 s while the bot faces its own target: 13.6k on heroic, one hit off a full rogue. The
@@ -128,23 +128,27 @@ bool WatchersTargetAction::Execute(Event /*event*/)
         }
         switch (npc->GetEntry())
         {
-            // Shadowcasters first, as players kill them: shadow bolt and shadow nova do the group's damage, and
-            // they stand back casting. Then the skirmishers that charge and backstab the casters.
-            case NPC_WATCHER_SHADOWCASTER:
+            // Narjil before anything: Blinding Webs (every 30-40 s, uninterruptible, undispellable) disorients
+            // everyone within 30 yd for 5 s, and whoever breaks out alone takes the pack (an_merge realm 7).
+            case NPC_WATCHER_NARJIL:
                 priorityTargets[0] = npc;
                 break;
-            case NPC_WATCHER_SKIRMISHER:
+            // Shadowcasters next, as players kill them: shadow bolt and shadow nova do the group's damage, and
+            // they stand back casting. Then the skirmishers that charge and backstab the casters.
+            case NPC_WATCHER_SHADOWCASTER:
                 priorityTargets[1] = npc;
                 break;
-            // Named watcher next
+            case NPC_WATCHER_SKIRMISHER:
+                priorityTargets[2] = npc;
+                break;
+            // The other named watchers next
             case NPC_WATCHER_SILTHIK:
             case NPC_WATCHER_GASHRA:
-            case NPC_WATCHER_NARJIL:
-                priorityTargets[2] = npc;
+                priorityTargets[3] = npc;
                 break;
             // Warrior last
             case NPC_WATCHER_WARRIOR:
-                priorityTargets[3] = npc;
+                priorityTargets[4] = npc;
                 break;
         }
     }
