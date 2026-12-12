@@ -6,6 +6,7 @@
 
 #include "OCMultipliers.h"
 #include "ChooseTargetActions.h"
+#include "DungeonRunActions.h"
 #include "FollowActions.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
@@ -25,7 +26,7 @@ float MountingDrakeMultiplier::GetValue(Action* action)
     if (bot->GetMapId() != OCULUS_MAP_ID || bot->GetVehicleBase()) { return 1.0f; }
 
     Player* master = botAI->GetMaster();
-    bool const mounting = master ? master->GetVehicleBase() != nullptr : OccMasterlessDrakeTarget(bot) != nullptr;
+    bool const mounting = master ? master->GetVehicleBase() != nullptr : OccMasterlessWantsDrake(bot);
     if (!mounting) { return 1.0f; }
 
     if (!dynamic_cast<MountDrakeAction*>(action))
@@ -39,8 +40,9 @@ float OccFlyingMultiplier::GetValue(Action* action)
     if (bot->GetMapId() != OCULUS_MAP_ID || !bot->GetVehicleBase()) { return 1.0f; }
 
     // Suppresses FollowAction as well as some attack-based movements
+    // The leader of a masterless dungeon run flies the route with its advance action.
     if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<OccFlyDrakeAction*>(action) &&
-        !dynamic_cast<AvoidPlanarAnomalyAction*>(action))
+        !dynamic_cast<AvoidPlanarAnomalyAction*>(action) && !dynamic_cast<DungeonRunAdvanceAction*>(action))
         return 0.0f;
 
     return 1.0f;
@@ -51,7 +53,9 @@ float UromMultiplier::GetValue(Action* action)
     if (GetPhaseByCurrentPosition(bot) < 3)
     {
         Unit* target = action->GetTarget();
-        if (target && target->GetEntry() == NPC_MAGE_LORD_UROM)
+        // The pull still goes out: nothing else engages him there, and the route waits on each platform until he has
+        // summoned and gone (oc_urom_smoke2: the leader's pulls were all made useless here).
+        if (target && target->GetEntry() == NPC_MAGE_LORD_UROM && action->getName() != "pull action")
             return 0.0f;
     }
 

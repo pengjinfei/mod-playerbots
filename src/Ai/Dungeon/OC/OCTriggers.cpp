@@ -5,6 +5,9 @@
  */
 
 #include "OCTriggers.h"
+#include "DungeonRunActions.h"
+#include "Group.h"
+#include "ObjectAccessor.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
@@ -38,19 +41,80 @@ Unit* OccMasterlessDrakeTarget(Player* bot)
     return eregos;
 }
 
+Player* OccMasterlessDrakeAnchor(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    Player* leader = group ? ObjectAccessor::GetPlayer(*bot, group->GetLeaderGUID()) : nullptr;
+    return leader != bot ? leader : nullptr;
+}
+
+static DungeonRunAdvanceAction* OccDungeonRun(Player* player)
+{
+    PlayerbotAI* ai = player ? GET_PLAYERBOT_AI(player) : nullptr;
+    return ai ? dynamic_cast<DungeonRunAdvanceAction*>(ai->GetAiObjectContext()->GetAction("dungeon run advance"))
+              : nullptr;
+}
+
+// Anyone still fighting or under Urom's Frostbomb: the essence does not work in combat (SPELL_FAILED_AFFECTING_COMBAT),
+// and once the rest flew up and pulled Eregos the one left on Urom's platform never got off it.
+static bool OccGroupNotReadyToMount(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return bot->IsInCombat() || bot->HasAura(SPELL_FROSTBOMB_UROM);
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource(); member && member->IsAlive() && member->IsInMap(bot) &&
+                                               (member->IsInCombat() || member->HasAura(SPELL_FROSTBOMB_UROM)))
+            return true;
+    return false;
+}
+
+bool OccMasterlessWantsDrake(Player* bot)
+{
+    if (bot->GetMapId() != OCULUS_MAP_ID)
+        return false;
+    // Not while Urom's Frostbomb still ticks on anyone: nobody heals on a drake, and a member mounted at half health
+    // with it died in 15 s, the group after him (oc_eregos8 realm 6). Nor while anyone fights: left in combat, he cannot
+    // mount and dies on the platform under Eregos's volleys (oc_eregos8b realms 1, 2).
+    if (OccMasterlessDrakeTarget(bot) && !OccGroupNotReadyToMount(bot))
+        return true;
+
+    if (Player* anchor = OccMasterlessDrakeAnchor(bot))
+        return anchor->GetVehicleBase() != nullptr;
+
+    DungeonRunAdvanceAction* run = OccDungeonRun(bot);
+    return run && run->WantsToFly();
+}
+
+bool OccMasterlessLanding(Player* bot)
+{
+    Player* anchor = OccMasterlessDrakeAnchor(bot);
+    if (!anchor || anchor->GetVehicleBase())
+        return false;
+
+    DungeonRunAdvanceAction* run = OccDungeonRun(anchor);
+    return run && run->Landing();
+}
+
 bool DrakeMountTrigger::IsActive()
 {
     Player* master = botAI->GetMaster();
     if (!master)
-        return !bot->GetVehicleBase() && OccMasterlessDrakeTarget(bot);
+        return !bot->GetVehicleBase() && OccMasterlessWantsDrake(bot);
 
     return master->GetVehicleBase() && !bot->GetVehicleBase();
 }
 
 bool DrakeDismountTrigger::IsActive()
 {
+    // Not during Eregos: when the leader lost his drake there, the others followed him down onto the cache platform
+    // and were killed there by his volleys, on foot (oc_eregos8c realm 6).
+    if (Unit* eregos = OccMasterlessDrakeTarget(bot); eregos && eregos->IsInCombat())
+        return false;
+
     Player* master = botAI->GetMaster();
-    if (!master) { return false; }
+    if (!master)
+        return bot->GetVehicleBase() && OccMasterlessLanding(bot);
 
     return !master->GetVehicleBase() && bot->GetVehicleBase();
 }

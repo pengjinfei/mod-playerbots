@@ -129,7 +129,8 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
             continue;
         }
         if (tokens[0] != "pack" && tokens[0] != "boss" && tokens[0] != "object" && tokens[0] != "summoned" &&
-            tokens[0] != "drop" && tokens[0] != "cross" && tokens[0] != "wait" && tokens[0] != "gossip")
+            tokens[0] != "drop" && tokens[0] != "cross" && tokens[0] != "wait" && tokens[0] != "gossip" &&
+            tokens[0] != "fly")
         {
             LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: unknown kind '{}'", path, lineNumber, tokens[0]);
             return false;
@@ -179,7 +180,9 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
         }
         item.hold = ParsePoint(Field(tokens, "hold"), item.holdX, item.holdY, item.holdZ);
         item.from = ParsePoint(Field(tokens, "from"), item.fromX, item.fromY, item.fromZ);
+        item.fight = ParsePoint(Field(tokens, "fight"), item.fightX, item.fightY, item.fightZ);
         item.cross = tokens[0] == "cross";
+        item.fly = tokens[0] == "fly";
         if (std::string_view const until = Field(tokens, "until"); !until.empty())
         {
             size_t const colon = until.find(':');
@@ -241,7 +244,7 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
         item.awaitEntries = ParseIdList(Field(tokens, "await"));
         if (summoned && item.radius <= 0.0f)
             item.radius = 20.0f;
-        if (!item.drop && !item.cross && !item.waitMs && item.spawnIds.empty() && item.bossEntries.empty() &&
+        if (!item.drop && !item.cross && !item.fly && !item.waitMs && item.spawnIds.empty() && item.bossEntries.empty() &&
             item.objectEntries.empty() && item.summonEntries.empty())
         {
             LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: pack without spawns= / boss or object without "

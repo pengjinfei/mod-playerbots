@@ -3154,8 +3154,11 @@ bool MoveToLootAction::Execute(Event /*event*/)
     lootWatchLastEvalMs = nowMs;
 
     // Drop a target the bot is not getting closer to (blocked path, pulled elsewhere), so the next
-    // pickup chooses a closer reachable one.
-    if (distance > sPlayerbotAIConfig.ContactDistance + reachedMargin && nowMs - lootWatchMs >= noProgressMs)
+    // pickup chooses a closer reachable one. In a dungeon, also one left far behind: chosen within LootDistance on one
+    // Oculus platform and kept on a drake, it walked the healer off the next one towards it (oc_eregos8 realm 3).
+    bool const leftBehind = bot->GetMap()->IsDungeon() && distance > 2.0f * sPlayerbotAIConfig.LootDistance;
+    if (leftBehind ||
+        (distance > sPlayerbotAIConfig.ContactDistance + reachedMargin && nowMs - lootWatchMs >= noProgressMs))
     {
         availableLoot->DeferLoot(loot.guid);
         if (AI_VALUE(LootObject, "loot target").guid == loot.guid)

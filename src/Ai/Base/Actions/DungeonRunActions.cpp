@@ -94,6 +94,14 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return false;
         _dropItem = UINT32_MAX;
     }
+    // On the way to a landing point: the group is strung out in the air, so nothing else until all are down.
+    if (_flyItem < route->items.size())
+    {
+        if (!FlyOver(route->items[_flyItem], _flyItem))
+            return true;
+        _fliesDone.insert(_flyItem);
+        _flyItem = UINT32_MAX;
+    }
     // Over a walkway ahead of the group: bring everyone over before anything else (on the far side the navmesh has no
     // way back to them).
     if (_crossItem < route->items.size())
@@ -491,7 +499,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                       index);
         return false;
     }
-    if (!item || (!target && !item->object && !item->drop && !item->cross && !item->waitMs && !item->gossipEntry &&
+    if (!item || (!target && !item->object && !item->drop && !item->cross && !item->fly && !item->waitMs &&
+                  !item->gossipEntry &&
                   item->summonEntries.empty()))
     {
         if (TraceDue())
@@ -696,6 +705,18 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return true;
         _crossesDone.insert(index);
         _crossItem = UINT32_MAX;
+        return false;
+    }
+
+    // Platforms with no way between them on foot: the Oculus rings, where the Centrifuge Constructs and Varos are
+    // fought on foot (the drakes' spells only take the flying adds and Eregos - conditions) and the drakes carry the
+    // group from one to the next.
+    if (item->fly)
+    {
+        if (!FlyOver(*item, index))
+            return true;
+        _fliesDone.insert(index);
+        _flyItem = UINT32_MAX;
         return false;
     }
 
@@ -1217,6 +1238,68 @@ bool DungeonRunAdvanceAction::CrossOver(DungeonRouteItem const& item, uint32 ind
     return across;
 }
 
+bool DungeonRunAdvanceAction::FlyOver(DungeonRouteItem const& item, uint32 index)
+{
+    uint32 const now = getMSTime();
+    if (_flyItem != index)
+    {
+        _flyItem = index;
+        _flySinceMs = now;
+        _flyArrivedMs = 0;
+        _flyWanted = true;
+        LOG_DEBUG("playerbots", "dungeon-run bot={} fly item={} along={:.0f} to ({:.1f},{:.1f},{:.1f})",
+                  bot->GetName(), index, item.along, item.x, item.y, item.z);
+    }
+    bool allUp = true, allThere = true, anyUp = false;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || member->GetMapId() != bot->GetMapId() ||
+                !GET_PLAYERBOT_AI(member))
+                continue;
+            Unit* mount = member->GetVehicleBase();
+            anyUp = anyUp || mount;
+            allUp = allUp && mount;
+            allThere = allThere && (mount ? mount : member)->GetExactDist(item.x, item.y, item.z) <= FLY_GATHER;
+        }
+    Unit* mount = bot->GetVehicleBase();
+    if (_flyWanted && bot->GetExactDist(item.x, item.y, item.z) > FLY_ARRIVED)
+    {
+        // Mounting is the dungeon strategy's (it sees WantsToFly); the others mount after the leader.
+        if (!mount || (!allUp && getMSTimeDiff(_flySinceMs, now) < FLY_MOUNT_WAIT_MS))
+            return false;
+        // Straight through the air: MoveTo paths only for a mount that cannot fly.
+        if (!mount->CanFly())
+        {
+            mount->SetCanFly(true);
+            mount->SendMovementFlagUpdate();
+        }
+        MoveTo(bot->GetMapId(), item.x, item.y, item.z, false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
+        return false;
+    }
+    if (_flyWanted)
+    {
+        _flyWanted = false;
+        _flyArrivedMs = now;
+    }
+    bool const late = getMSTimeDiff(_flyArrivedMs, now) >= FLY_GATHER_WAIT_MS;
+    if (mount)
+    {
+        // Off first once the others are round: they get off after the leader (Landing()).
+        if (!allThere && !late)
+            return false;
+        LOG_DEBUG("playerbots", "dungeon-run bot={} fly item={} landed, getting off (all there={})", bot->GetName(),
+                  index, allThere);
+        bot->ExitVehicle();
+        return false;
+    }
+    if (anyUp && getMSTimeDiff(_flyArrivedMs, now) < 2 * FLY_GATHER_WAIT_MS)
+        return false;
+    LOG_DEBUG("playerbots", "dungeon-run bot={} fly item={} group down (still up={})", bot->GetName(), index, anyUp);
+    return true;
+}
+
 // A member out of range that stands still with nothing hitting it is walked over to the leader. One whose combat
 // flag outlives its fight stays in the combat engine, which has no follow, and the leader waited for it until the run
 // stalled: Azjol-Nerub an_ncaoe realm 4, the priest 38 yd off and 13 yd up the ramp with a path of 58 yd to the
@@ -1337,7 +1420,9 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
     if (!item.stay)
         ReleaseGroup();
     PullStrategy* strategy = PullStrategy::Get(botAI);
-    if (!strategy || strategy->HasPullStarted() || !strategy->CanDoPullAction(target))
+    // A target already fighting is never pulled (PullAction gives up on it) and the pull stays pending, its multiplier
+    // holding every other tank action: Urom's phantasms killed the healer next to the tank in 3 s (oc_eregos8 realm 1).
+    if (!strategy || strategy->HasPullStarted() || target->IsInCombat() || !strategy->CanDoPullAction(target))
         return Attack(target);
     // Already at the tank and not fighting: there is nothing to pull it to. Cyanigosa lands on the Violet Hold centre
     // where the group waits; the pull ended at once as arrived, she never aggroes on sight, and both stood there until
@@ -1359,7 +1444,11 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
     PositionInfo pullPosition = positions["pull"];
     // A pack with a hold point is fought there, as players do: Krik'thir's watchers are pulled back up the entrance
     // ramp, round the corner, so the casters have to come into melee and the groups he sends arrive one at a time.
-    if (item.hold)
+    // Ahead of the group, as a tank stands: fought on the hold, the pack stood on the healer and went for him with a
+    // 110% threshold and no step to taunt in (Oculus pack 793, oc_full8e realm 8).
+    if (item.fight)
+        pullPosition.Set(item.fightX, item.fightY, item.fightZ, bot->GetMapId());
+    else if (item.hold)
         pullPosition.Set(item.holdX, item.holdY, item.holdZ, bot->GetMapId());
     else if (back)
         pullPosition.Set(back->x, back->y, back->z, bot->GetMapId());
@@ -1836,9 +1925,9 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
             index = i;
             return &item;
         }
-        if (item.cross)
+        if (item.cross || item.fly)
         {
-            if (_crossesDone.count(i))
+            if (_crossesDone.count(i) || _fliesDone.count(i))
                 continue;
             target = nullptr;
             index = i;

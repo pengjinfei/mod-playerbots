@@ -31,6 +31,10 @@ public:
     bool isUseful() override;
 
     bool HoldsGroup() const { return !_held.empty() || _backtracking || _backtrackWaitSinceMs; }
+    // A fly item: the leader wants its flying mount (the dungeon strategy mounts it; the others mount after it)...
+    bool WantsToFly() const { return _flyWanted; }
+    // ...and is over the landing point: the others fly their mounts to it and get off.
+    bool Landing() const { return _flyItem != UINT32_MAX && !_flyWanted; }
     void ReleaseGroup();  // the members waiting at a hold point follow again
 
 private:
@@ -88,6 +92,10 @@ private:
     static constexpr float STOP_REACHED = 3.0f;           // this close to the stop short of a pack, walk on at it
     static constexpr float CROSS_AT_START = 4.0f;         // this close to a walkway's start, walk over it
     static constexpr float CROSS_ARRIVED = 6.0f;          // this close to its end, across
+    static constexpr float FLY_ARRIVED = 5.0f;            // this close to a fly item's point, landed
+    static constexpr float FLY_GATHER = 20.0f;            // the others' mounts this close to it before getting off
+    static constexpr uint32 FLY_MOUNT_WAIT_MS = 30000;    // longest wait for the others to mount before flying
+    static constexpr uint32 FLY_GATHER_WAIT_MS = 30000;   // ...and for them to come round the landing point
     static constexpr float DROP_LEDGE_HEIGHT = 20.0f;     // a member this far above the leader below a drop is stuck
     static constexpr float DROP_LEDGE_RADIUS = 15.0f;     // ... when over the hole within this
     static constexpr float DROP_JUMP_HEIGHT = 2.0f;       // the jump lands this far above the hole's centre...
@@ -108,6 +116,7 @@ private:
     bool PushOverDrop(DungeonRouteItem const& item);
     void FetchStillStragglers();
     bool CrossOver(DungeonRouteItem const& item, uint32 index);  // true once the whole group is across
+    bool FlyOver(DungeonRouteItem const& item, uint32 index);    // true once the whole group has landed there
     void StepOverDrop(DungeonRouteItem const& item);  // the leader itself, over the rim
     // Every path refused: step straight towards (x, y) and re-path from there - what WASD gives a player and the
     // path search alone does not. Only onto ground at the leader's own height, so this never steps off a ledge.
@@ -149,6 +158,11 @@ private:
     mutable std::unordered_set<uint32> _summonedDone;  // summoned packs seen cleared
     mutable std::unordered_set<uint32> _summonedSeen;  // sent summoned packs seen alive at least once
     std::unordered_set<uint32> _crossesDone;           // walkways the group is over
+    std::unordered_set<uint32> _fliesDone;             // fly items the group has landed at
+    uint32 _flyItem = UINT32_MAX;                      // fly item under way, since when, and arrived since when
+    uint32 _flySinceMs = 0;
+    uint32 _flyArrivedMs = 0;
+    bool _flyWanted = false;
     mutable std::unordered_set<uint32> _objectsDone;   // objects seen used
     std::unordered_set<uint32> _waitsDone;             // waits stood out
     std::unordered_set<uint32> _gossipsDone;           // event starters talked to
