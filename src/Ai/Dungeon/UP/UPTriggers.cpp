@@ -5,12 +5,15 @@
  */
 
 #include "UPTriggers.h"
+#include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
 bool SkadiFreezingCloudTrigger::IsActive()
 {
-    Unit* bossMount = FindThreatTarget(bot, "grauf");
+    // Not FindThreatTarget: between gauntlet packs the group drops out of combat and a healer sat drinking in the
+    // cloud until it died (12-11 b1 realm1, b2 realm6, b3 realm1, each followed by a wipe).
+    Unit* bossMount = bot->FindNearestCreature(NPC_GRAUF, 250.0f, true);
     if (!bossMount) { return false; }
 
     // Need to check two conditions here - the persistent ground effect doesn't
@@ -26,24 +29,22 @@ bool SkadiFreezingCloudTrigger::IsActive()
     }
 
     // Otherwise, check for persistent ground objects emitting the freezing cloud
-    GuidVector objects = AI_VALUE(GuidVector, "nearest hostile npcs");
-    for (auto i = objects.begin(); i != objects.end(); ++i)
+    return !SkadiFreezingClouds(bot, SKADI_CLOUD_SEARCH_RANGE).empty();
+}
+
+std::vector<Unit*> SkadiFreezingClouds(Player* bot, float range)
+{
+    std::vector<Unit*> clouds;
+    for (uint32 entry : { NPC_BREATH_TRIGGER, NPC_HARPOON_LOOT_SPARKLES, NPC_YMIRJAR_WARRIOR, NPC_YMIRJAR_WITCH_DOCTOR,
+                          NPC_YMIRJAR_HARPOONER })
     {
-        Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_BREATH_TRIGGER)
-        {
-            Unit::AuraApplicationMap const& Auras = unit->GetAppliedAuras();
-            for (Unit::AuraApplicationMap::const_iterator itr = Auras.begin(); itr != Auras.end(); ++itr)
-            {
-                Aura* aura = itr->second->GetBase();
-                if (aura && aura->GetId() == SPELL_FREEZING_CLOUD)
-                {
-                    return true;
-                }
-            }
-        }
+        std::list<Creature*> creatures;
+        bot->GetCreatureListWithEntryInGrid(creatures, entry, range);
+        for (Creature* creature : creatures)
+            if (creature->HasAura(SPELL_FREEZING_CLOUD))
+                clouds.push_back(creature);
     }
-    return false;
+    return clouds;
 }
 
 float SkadiBreathSafeY(Player* bot)
@@ -84,6 +85,41 @@ bool YmironBaneTrigger::IsActive()
     return boss->FindCurrentSpellBySpellId(SPELL_BANE) || boss->HasAura(SPELL_BANE);
 }
 
+Unit* YmironBaneUp(Player* bot)
+{
+    Unit* boss = FindThreatTarget(bot, "king ymiron");
+    if (!boss || !(boss->FindCurrentSpellBySpellId(SPELL_BANE) || boss->HasAura(SPELL_BANE)))
+        return nullptr;
+    return boss;
+}
+
+bool YmironBaneStepOutTrigger::IsActive()
+{
+    if (botAI->IsTank(bot))
+        return false;
+    Unit* boss = YmironBaneUp(bot);
+    return boss && bot->GetExactDist2d(boss) < YMIRON_BANE_CLEAR;
+}
+
+GameObject* SkadiNearestLauncher(Player* bot)
+{
+    GameObject* launcher = nullptr;
+    for (uint32 entry : { GO_HARPOON_LAUNCHER_1, GO_HARPOON_LAUNCHER_2, GO_HARPOON_LAUNCHER_3 })
+        if (GameObject* go = bot->FindNearestGameObject(entry, 250.0f))
+            if (!launcher || bot->GetDistance(go) < bot->GetDistance(launcher))
+                launcher = go;
+    return launcher;
+}
+
+bool SkadiCarrierWaitsForTank(Player* bot)
+{
+    GameObject* launcher = SkadiNearestLauncher(bot);
+    if (!launcher || bot->GetDistance(launcher) <= INTERACTION_DISTANCE - 1.0f)
+        return false;
+    Player* tank = EncounterHelpers::GetGroupMainTank(bot);
+    return tank && tank != bot && tank->IsAlive() && tank->GetDistance(launcher) > 25.0f;
+}
+
 Unit* SkadiNextGauntletAdd(Player* bot)
 {
     Unit* nearest = nullptr;
@@ -100,6 +136,101 @@ Unit* SkadiNextGauntletAdd(Player* bot)
         }
     }
     return nearest;
+}
+
+uint32 SkadiGauntletAddsNear(Unit* center, Player* bot, float range)
+{
+    uint32 count = 0;
+    for (uint32 entry : { NPC_YMIRJAR_WARRIOR, NPC_YMIRJAR_WITCH_DOCTOR, NPC_YMIRJAR_HARPOONER })
+    {
+        std::list<Creature*> adds;
+        center->GetCreatureListWithEntryInGrid(adds, entry, range);
+        for (Creature* add : adds)
+            if (add->IsAlive() && add->IsHostileTo(bot) && add->isTargetableForAttack(true, bot))
+                ++count;
+    }
+    return count;
+}
+
+bool SkadiHoldsBack(Player* bot, PlayerbotAI* botAI)
+{
+    if (botAI->IsTank(bot) || !bot->FindNearestCreature(NPC_GRAUF, 250.0f, true))
+        return false;
+    Player* tank = EncounterHelpers::GetGroupMainTank(bot);
+    if (!tank || tank == bot || !tank->IsAlive() || bot->GetDistance(tank) > 28.0f)
+        return false;
+    for (uint32 entry : { NPC_YMIRJAR_WARRIOR, NPC_YMIRJAR_WITCH_DOCTOR, NPC_YMIRJAR_HARPOONER })
+    {
+        std::list<Creature*> adds;
+        bot->GetCreatureListWithEntryInGrid(adds, entry, 45.0f);
+        for (Creature* add : adds)
+            if (add->IsAlive() && add->isMoving() && !add->IsInCombat() && add->IsHostileTo(bot) &&
+                tank->GetDistance(add) < bot->GetDistance(add))
+                return true;
+    }
+    return false;
+}
+
+bool SvalaHealCover(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && PlayerbotAI::IsHeal(member) && member->IsInMap(bot) &&
+            !member->HasUnitState(UNIT_STATE_STUNNED) && bot->GetDistance(member) <= 40.0f)
+            return true;
+    }
+    return false;
+}
+
+bool SvalaIsChanneler(Player* bot, Unit* unit)
+{
+    // Compared, never dereferenced: "current target" and action targets are raw pointers that outlive the channelers'
+    // despawn (b14 realm 4 crashed reading one).
+    if (!unit)
+        return false;
+    std::list<Creature*> channelers;
+    bot->GetCreatureListWithEntryInGrid(channelers, NPC_RITUAL_CHANNELER, 100.0f);
+    for (Creature* channeler : channelers)
+        if (channeler == unit && channeler->IsAlive())
+            return true;
+    return false;
+}
+
+bool SvalaChannelerBlocked(Player* bot, Unit* channeler)
+{
+    // channeler: one SvalaIsChanneler matched, so alive and safe to read
+    return !SvalaHealCover(bot) || (bot->HasAura(SPELL_SHADOWS_IN_THE_DARK_DOT) &&
+                                    !bot->HasAura(SPELL_SHADOWS_IN_THE_DARK_DOT, channeler->GetGUID()));
+}
+
+Unit* SvalaChannelerAimedAt(Player* bot, PlayerbotAI* botAI)
+{
+    if (SvalaIsChanneler(bot, bot->GetVictim()))
+        return bot->GetVictim();
+    Unit* current = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (SvalaIsChanneler(bot, current))
+        return current;
+    for (CurrentSpellTypes type : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL })
+        if (Spell* spell = bot->GetCurrentSpell(type))
+            if (SvalaIsChanneler(bot, spell->m_targets.GetUnitTarget()))
+                return spell->m_targets.GetUnitTarget();
+    return nullptr;
+}
+
+bool SvalaRitualHealSpotTrigger::IsActive()
+{
+    return botAI->IsHeal(bot) && bot->FindNearestCreature(NPC_RITUAL_CHANNELER, 100.0f, true) &&
+           bot->GetExactDist(SVALA_HEAL_SPOT_X, SVALA_HEAL_SPOT_Y, SVALA_HEAL_SPOT_Z) > 5.0f;
+}
+
+bool SkadiTankPackTrigger::IsActive()
+{
+    return botAI->IsTank(bot) && bot->FindNearestCreature(NPC_GRAUF, 250.0f, true) &&
+           SkadiGauntletAddsNear(bot, bot, 8.0f) >= 2;
 }
 
 Unit* SkadiOnGround(Player* bot)

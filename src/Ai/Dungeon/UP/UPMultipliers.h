@@ -16,6 +16,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+class SvalaMultiplier : public Multiplier
+{
+public:
+    SvalaMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "svala sorrowgrave") {}
+    float GetValue(Action* action) override;
+};
+
 class YmironMultiplier : public Multiplier
 {
 public:

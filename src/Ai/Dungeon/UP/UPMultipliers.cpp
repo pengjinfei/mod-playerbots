@@ -17,11 +17,19 @@
 
 float SkadiMultiplier::GetValue(Action* action)
 {
-    // A bot carrying a harpoon stays at the launcher until it fires; only the freezing cloud may move it.
+    // A bot carrying a harpoon stays at the launcher until it fires; only the freezing cloud may move it. While it
+    // waits for the tank to reach the launchers it moves with the group as usual.
     if (bot->HasItemCount(ITEM_HARPOON, 1) && dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<SkadiHarpoonLaunchAction*>(action) && !dynamic_cast<AvoidFreezingCloudAction*>(action) &&
         !dynamic_cast<SkadiBreathSideAction*>(action) &&
-        bot->FindNearestCreature(NPC_GRAUF, 250.0f, true))
+        bot->FindNearestCreature(NPC_GRAUF, 250.0f, true) && !SkadiCarrierWaitsForTank(bot))
+        return 0.0f;
+
+    // While holding back (SkadiHoldsBack) only the cloud, breath and harpoon moves still go.
+    if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<SkadiHoldBackAction*>(action) &&
+        !dynamic_cast<AvoidFreezingCloudAction*>(action) && !dynamic_cast<SkadiBreathSideAction*>(action) &&
+        !dynamic_cast<SkadiHarpoonPickupAction*>(action) && !dynamic_cast<SkadiHarpoonLaunchAction*>(action) &&
+        SkadiHoldsBack(bot, botAI))
         return 0.0f;
 
     Unit* boss = FindThreatTarget(bot, "skadi the ruthless");
@@ -99,6 +107,19 @@ float SkadiMultiplier::GetValue(Action* action)
     return 1.0f;
 }
 
+float SvalaMultiplier::GetValue(Action* action)
+{
+    // No new attack or spell on a channeler without heal cover, or that would add a second Shadows in the Dark (see
+    // SvalaChannelerBlocked).
+    if (dynamic_cast<SvalaChannelerStopAction*>(action) ||
+        !bot->FindNearestCreature(NPC_RITUAL_CHANNELER, 100.0f, true))
+        return 1.0f;
+    Unit* target = action->GetTarget();
+    if (SvalaIsChanneler(bot, target) && SvalaChannelerBlocked(bot, target))
+        return 0.0f;
+    return 1.0f;
+}
+
 float YmironMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "king ymiron");
@@ -107,6 +128,12 @@ float YmironMultiplier::GetValue(Action* action)
     if (boss->FindCurrentSpellBySpellId(SPELL_BANE) || boss->HasAura(SPELL_BANE))
     {
         if (dynamic_cast<AttackAction*>(action))
+        {
+            return 0.0f;
+        }
+        // Out of Bane's reach the rest stay put until it ends: following or chasing would walk them back in.
+        if (!botAI->IsTank(bot) && dynamic_cast<MovementAction*>(action) &&
+            !dynamic_cast<YmironBaneStepOutAction*>(action))
         {
             return 0.0f;
         }
