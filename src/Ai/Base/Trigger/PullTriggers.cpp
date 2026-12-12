@@ -59,7 +59,10 @@ bool PullEndTrigger::IsActive()
     }
 
     float distanceToPullTarget = bot->GetDistance(target);
-    if (distanceToPullTarget > ATTACK_DISTANCE && !target->IsNonMeleeSpellCast(false, false, true) &&
+    // Casting counts only in a fight: Mage-Lord Urom channels Evocation on his platforms until engaged, and the pull ended
+    // the tick it began, 20 yd off, every time for 90 s (oc_urom_smoke).
+    if (distanceToPullTarget > ATTACK_DISTANCE &&
+        !(target->IsInCombat() && target->IsNonMeleeSpellCast(false, false, true)) &&
         (!PlayerbotAI::IsRanged(bot) || distanceToPullTarget > botAI->GetRange("spell")))
         return false;
 

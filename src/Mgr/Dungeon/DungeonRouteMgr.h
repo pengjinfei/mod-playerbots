@@ -40,6 +40,7 @@ struct DungeonRouteItem
     bool drop = false;                 // a hole to jump down: the group walks to its rim and steps over (x, y, z)
     float rimX = 0.0f, rimY = 0.0f, rimZ = 0.0f;  // drop: a point on the floor at the hole's edge, walked to first
     bool cross = false;                // a walkway the navmesh lacks (a game object floor): from= to (x, y, z) straight
+    bool fly = false;                  // fly: on the dungeon's flying mounts (the Oculus drakes) to (x, y, z), off there
     uint32 gossipEntry = 0;            // gossip: the creature the leader talks to once (an event's starter)...
     uint32 gossipMenu = 0;             // ...menu=<id> and...
     uint32 gossipOption = 0;           // ...option=<n> it picks
@@ -61,6 +62,8 @@ struct DungeonRouteItem
     float fromX = 0.0f, fromY = 0.0f, fromZ = 0.0f;
     bool hold = false;                 // sent: where to wait for the pack (hold=<x>,<y>,<z>); else where the leader is
     float holdX = 0.0f, holdY = 0.0f, holdZ = 0.0f;
+    bool fight = false;                // fight=<x>,<y>,<z>: the leader fights the pack there, ahead of the group at hold=
+    float fightX = 0.0f, fightY = 0.0f, fightZ = 0.0f;
     std::vector<uint32> spawnIds;      // creature spawn ids (packs)
     std::vector<uint32> bossEntries;   // creature entries (boss encounters)
     std::vector<uint32> objectEntries; // game object entries (objects)

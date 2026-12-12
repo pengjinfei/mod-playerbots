@@ -43,6 +43,14 @@ bool AvoidUnstableSphereAction::Execute(Event /*event*/)
 bool MountDrakeAction::isPossible() { return bot->GetMapId() == OCULUS_MAP_ID; }
 bool MountDrakeAction::Execute(Event /*event*/)
 {
+    // On a ground mount the essence fails (SPELL_FAILED_NOT_MOUNTED) and the mounting multiplier blocks check mount
+    // state, which would get it off: off first, as a player does (oc_smoke2: the leader stood mounted for 300 s).
+    if (bot->IsMounted() && !bot->GetVehicleBase())
+    {
+        WorldPacket emptyPacket;
+        bot->GetSession()->HandleCancelMountAuraOpcode(emptyPacket);
+        return true;
+    }
     std::map<int32, int32> drakeAssignments;
     // Composition can be adjusted - both 3/1/1 and 2/2/1 are good default comps
     std::vector<uint8> composition = {2, 2, 1};
@@ -127,6 +135,22 @@ bool MountDrakeAction::Execute(Event /*event*/)
 
 bool DismountDrakeAction::Execute(Event /*event*/)
 {
+    // Masterless, the leader got off at a landing point on the ground: fly over to it first, not off in mid-air.
+    // Not over ground either: oc_smoke3 dropped two members 200 yd through the inner ring's hole 1 s after the leader
+    // got off, 12 yd from it.
+    Unit* vehicleBase = bot->GetVehicleBase();
+    // The raidtest members' master is the leader bot: the same goes for a master.
+    Player* anchor = botAI->GetMaster() ? botAI->GetMaster() : OccMasterlessDrakeAnchor(bot);
+    float const ground = bot->GetMapHeight(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ() + 2.0f);
+    bool const overGround = bot->GetPositionZ() - ground < 6.0f;
+    if (vehicleBase && anchor && (vehicleBase->GetExactDist(anchor) > 5.0f || !overGround))
+    {
+        if (!vehicleBase->CanFly())
+            vehicleBase->SetCanFly(true);
+        vehicleBase->GetMotionMaster()->MovePoint(0, anchor->GetPositionX(), anchor->GetPositionY(),
+                                                  anchor->GetPositionZ(), FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false);
+        return true;
+    }
     if (bot->GetVehicle())
     {
         bot->ExitVehicle();
@@ -149,6 +173,15 @@ bool OccFlyDrakeAction::Execute(Event /*event*/)
     Unit* boss = FindThreatTarget(bot, "ley-guardian eregos");
     if (!boss && !botAI->GetMaster())
         boss = OccMasterlessDrakeTarget(bot);
+    // The masterless leader goes up only with everyone on a drake: pulled, Eregos puts the whole platform in combat and
+    // the essence does not work in combat - the one not mounted yet was left under his volleys (oc_full8 realms 3, 4).
+    if (boss && !boss->IsInCombat() && !botAI->GetMaster() && !OccMasterlessDrakeAnchor(bot))
+        if (Group* group = bot->GetGroup())
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* member = ref->GetSource();
+                    member && member != bot && member->IsAlive() && member->IsInMap(bot) && !member->GetVehicleBase())
+                    return false;
+
     if (boss && !boss->HasAura(SPELL_PLANAR_SHIFT))
     {
         // Handle as boss encounter instead of formation flight. Drake spells reach 60 yd; Eregos wanders 50 yd,
@@ -159,9 +192,13 @@ bool OccFlyDrakeAction::Execute(Event /*event*/)
         {
             // MoveForwards(target, dist) ends dist yards from the target on our side; the old "range - distance" was
             // negative here and put the end point on the far side of Eregos.
+            // In a straight line, as a player flies: MoveForwards checks the ground path and from Urom's centre platform
+            // refused every time - the drake hung there 300 s, the action reporting success (oc_urom_smoke2, 3).
+            float const angle = boss->GetAngle(vehicleBase);
             mm->Clear(false);
             vehicleBase->SetCanFly(true);
-            mm->MoveForwards(boss, range);
+            mm->MovePoint(0, boss->GetPositionX() + range * std::cos(angle), boss->GetPositionY() + range * std::sin(angle),
+                          boss->GetPositionZ(), FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false);
             vehicleBase->SendMovementFlagUpdate();
             return true;
         }
@@ -172,7 +209,8 @@ bool OccFlyDrakeAction::Execute(Event /*event*/)
         return false;
     }
 
-    Player* master = botAI->GetMaster();
+    // Masterless: with the group leader's drake, which flies the dungeon route.
+    Player* master = botAI->GetMaster() ? botAI->GetMaster() : OccMasterlessDrakeAnchor(bot);
     Unit* masterVehicle = master ? master->GetVehicleBase() : nullptr;
     if (!masterVehicle) { return false; }
 
@@ -245,6 +283,10 @@ bool OccDrakeAttackAction::Execute(Event /*event*/)
     if (!vehicleBase) { return false; }
 
     Unit* target = AI_VALUE(Unit*, "current target");
+    // On a drake nothing drops a dead target (the flying multiplier holds drop target): Urom's corpse stayed the target
+    // 300 s and no drake spell went out at Eregos (oc_urom_smoke5).
+    if (target && !target->IsAlive())
+        target = nullptr;
 
     if (!target)
     {

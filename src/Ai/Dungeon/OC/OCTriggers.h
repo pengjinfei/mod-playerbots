@@ -49,6 +49,7 @@ enum OculusIDs
 
     // Mage-Lord Urom
     NPC_MAGE_LORD_UROM              = 27655,
+    SPELL_FROSTBOMB_UROM            = 51103,  // the heroic one logs as 51103 too (oc_eregos8)
     SPELL_TIME_BOMB_N               = 51121,
     SPELL_TIME_BOMB_H               = 59376,
     SPELL_EMPOWERED_ARCANE_EXPLOSION_N = 51110,
@@ -73,6 +74,13 @@ const uint32 NPC_LEY_GUARDIAN_EREGOS = 27656;
 // With no human master there is no master's drake to mount after or to follow. Masterless bots take a drake and
 // fly at Eregos once he is attackable (Urom DONE clears his NON_ATTACKABLE). Returns him, or nullptr.
 Unit* OccMasterlessDrakeTarget(Player* bot);
+// Who a masterless bot's drake flies with: the group leader, who flies the dungeon route; null for the leader itself.
+Player* OccMasterlessDrakeAnchor(Player* bot);
+// Masterless and off a drake: whether to take one - Eregos is up, or the dungeon route flies (the leader at a fly
+// item, the others once the leader is up).
+bool OccMasterlessWantsDrake(Player* bot);
+// Masterless and on a drake: the leader has landed at a fly item and got off; get off by it.
+bool OccMasterlessLanding(Player* bot);
 
 // const float uromCoords[4][4] =
 // {
