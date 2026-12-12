@@ -11,6 +11,8 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "PriestActions.h"
+#include "ShamanActions.h"
 #include "ThreatHelpers.h"
 
 float BronjahmMultiplier::GetValue(Action* action)
@@ -22,8 +24,18 @@ float BronjahmMultiplier::GetValue(Action* action)
     // Kept on Bronjahm, not off to a fragment - but only once he is the target: with none (the group came to him off
     // the trash, no scripted pull) the tank never chose him and did 1.5k damage in a five-minute fight he won by
     // eating the fragments (Forge of Souls full run, runs 2213, 2214).
+    // Keep Fear Ward (3 min) for the priest's own storm phase (see BronjahmFearWardTrigger), not on the tank.
+    if (dynamic_cast<CastFearWardOnMainTankAction*>(action))
+        return 0.0f;
+
     if (dynamic_cast<TankAssistAction*>(action))
         return AI_VALUE(Unit*, "current target") == boss ? 0.0f : 1.0f;
+
+    // In his storm phase everyone stacks on him (see BronjahmGroupPositionAction). Flee pushed a healer back out of
+    // melee each time the stack move brought him in: 2-4 yd to and fro for 8 s, no cast-time heal, dead from 50%
+    // to Magic's Bane (2026-12-13 fos_k2 realm5).
+    if (BronjahmStormPhase(boss) && dynamic_cast<FleeAction*>(action))
+        return 0.0f;
 
     if (bot->HasAura(SPELL_CORRUPT_SOUL))
     {
@@ -33,6 +45,19 @@ float BronjahmMultiplier::GetValue(Action* action)
         }
     }
     return 1.0f;
+}
+
+float BronjahmTremorTotemMultiplier::GetValue(Action* action)
+{
+    // The other earth totems would replace Tremor Totem in the one earth slot (same list as Delrissa, MgT), and so
+    // would Call of the Elements (the elemental shaman's totem bar puts Stoneskin there); Totemic Recall removes it.
+    bool const isCompeting = dynamic_cast<CastStrengthOfEarthTotemAction*>(action) ||
+        dynamic_cast<CastStoneskinTotemAction*>(action) || dynamic_cast<CastEarthbindTotemAction*>(action) ||
+        dynamic_cast<CastCallOfTheElementsAction*>(action) || dynamic_cast<CastTotemicRecallAction*>(action);
+    if (!isCompeting || bot->getClass() != CLASS_SHAMAN)
+        return 1.0f;
+
+    return BronjahmStormPhase(FindThreatTarget(bot, "bronjahm")) ? 0.0f : 1.0f;
 }
 
 float AttackFragmentMultiplier::GetValue(Action* action)
@@ -51,7 +76,9 @@ float AttackFragmentMultiplier::GetValue(Action* action)
         }
     }
 
-    if (fragment && PlayerbotAI::IsDps(bot) && dynamic_cast<BronjahmGroupPositionAction*>(action))
+    // Not in his storm phase: then the position action only brings people into the circle (see it).
+    if (fragment && PlayerbotAI::IsDps(bot) && dynamic_cast<BronjahmGroupPositionAction*>(action) &&
+        !BronjahmStormPhase(FindThreatTarget(bot, "bronjahm")))
         return 0.0f;
 
     return 1.0f;

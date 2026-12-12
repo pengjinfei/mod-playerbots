@@ -16,6 +16,12 @@ void WotlkDungeonFoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("attack corrupted soul fragment", ACTION_RAID + 2) }));
     triggers.push_back(new TriggerNode("bronjahm position",
         { NextAction("bronjahm group position", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("bronjahm tremor totem",
+        { NextAction("tremor totem", ACTION_HIGH + 5) }));
+    triggers.push_back(new TriggerNode("reaper frost nova",
+        { NextAction("move from reaper nova", ACTION_MOVE + 4) }));
+    triggers.push_back(new TriggerNode("bronjahm fear ward",
+        { NextAction("bronjahm fear ward", ACTION_HIGH + 5) }));
     triggers.push_back(new TriggerNode("devourer of souls",
         { NextAction("devourer of souls", ACTION_RAID + 1) }));
 }
@@ -23,4 +29,5 @@ void WotlkDungeonFoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void WotlkDungeonFoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new BronjahmMultiplier(botAI));
+    multipliers.push_back(new BronjahmTremorTotemMultiplier(botAI));
 }
