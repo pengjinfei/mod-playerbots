@@ -94,7 +94,7 @@ public:
             return GetIntervalLevel(new_unit) > GetIntervalLevel(old_unit);
 
         int32_t interval = GetIntervalLevel(new_unit);
-        if (interval == 2)
+        if (interval >= 2)
             return new_dis < old_dis;
 
         return new_threat < old_threat;
@@ -102,6 +102,10 @@ public:
     int32_t GetIntervalLevel(Unit* unit)
     {
         if (!botAI->HasAggro(unit))
+            return 3;
+
+        // Held, but someone else leads its threat list: next, and kept until the tank leads again.
+        if (botAI->IsThreatSlipping(unit))
             return 2;
 
         if (botAI->GetBot()->IsWithinMeleeRange(unit))

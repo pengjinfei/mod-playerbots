@@ -112,7 +112,7 @@ bool LoseAggroTrigger::IsActive()
     Unit* target = AI_VALUE(Unit*, "current target");
     if (target && target->IsPlayer())
         return false;  // players have no threat: taunts only waste the cooldown
-    if (AI_VALUE2(bool, "has aggro", "current target"))
+    if (AI_VALUE2(bool, "has aggro", "current target") && !botAI->IsThreatSlipping(target))
         return false;
 
     // An off-tank must not taunt a target another group tank is holding.

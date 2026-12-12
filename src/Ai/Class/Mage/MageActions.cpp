@@ -151,12 +151,25 @@ Unit* CastFocusMagicOnPartyAction::GetTarget()
     return target;
 }
 
+// Only away from what is hitting the mage. Its target close by on the tank is nothing to escape, and blinking away
+// from it took the mage 17 yd from the group, where he sat to drink alone (Azjol-Nerub, an_slip2 realm 5).
+bool CastBlinkBackAction::isUseful()
+{
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->GetVictim() == bot && CastSpellAction::isUseful();
+}
+
+// Towards the tank when it stands off, so what follows the mage comes to it; straight back from the target otherwise.
 bool CastBlinkBackAction::Execute(Event event)
 {
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target)
         return false;
 
-    bot->SetOrientation(bot->GetAngle(target) + M_PI);
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (tank && tank != bot && tank->IsAlive() && tank->GetMapId() == bot->GetMapId() && bot->GetDistance(tank) > 10.0f)
+        bot->SetOrientation(bot->GetAngle(tank));
+    else
+        bot->SetOrientation(bot->GetAngle(target) + M_PI);
     return CastSpellAction::Execute(event);
 }

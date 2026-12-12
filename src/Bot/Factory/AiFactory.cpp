@@ -631,6 +631,12 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
     if (sPlayerbotAIConfig.AutoSaveMana && PlayerbotAI::IsHeal(player, true))
         nonCombatEngine->addStrategy("save mana", false);
 
+    // A ground effect outlives the fight: Hadronox's Acid Cloud ticked on the group drinking beside her body for a
+    // minute after she died and killed three (Azjol-Nerub, an_keep realm 7); every run took 20k-310k from it.
+    if (sPlayerbotAIConfig.AutoAvoidAoe &&
+        (facade->HasGameClientMaster() || sPlayerbotAIConfig.AutoAvoidAoeWithoutMaster))
+        nonCombatEngine->addStrategy("avoid aoe", false);
+
     if ((sRandomPlayerbotMgr.IsRandomBot(player)) && !player->InBattleground())
     {
         Player* master = facade->GetMaster();

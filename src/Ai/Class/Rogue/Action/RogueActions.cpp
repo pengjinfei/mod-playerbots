@@ -60,8 +60,25 @@ bool CheckStealthAction::Execute(Event /*event*/)
 bool CastVanishAction::isUseful()
 {
     // do not use with WSG flag or EYE flag
-    return !bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) && !bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG) &&
-           !bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL);
+    if (bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) || bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG) ||
+        bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL))
+        return false;
+    // Vanish hands what attacks the rogue to whoever else it has threat on; one with nobody else leaves combat and
+    // goes home. A Hadronox crusher pack that engaged the stealthed rogue did so, and its evade reset the whole
+    // encounter (Azjol-Nerub, xd9 realm 6 and xd_anb realm 8).
+    for (Unit* attacker : bot->getAttackers())
+    {
+        bool other = false;
+        for (ThreatReference const* ref : attacker->GetThreatMgr().GetUnsortedThreatList())
+            if (ref->GetVictim() != bot && ref->GetVictim()->IsControlledByPlayer())
+            {
+                other = true;
+                break;
+            }
+        if (!other)
+            return false;
+    }
+    return true;
 }
 
 bool CastEnvenomAction::isUseful()
