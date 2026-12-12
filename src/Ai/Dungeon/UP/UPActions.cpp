@@ -5,6 +5,7 @@
  */
 
 #include "UPActions.h"
+#include "EncounterHelpers.h"
 #include "GameObject.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
@@ -46,36 +47,62 @@ bool YmironBaneStopAttackAction::Execute(Event /*event*/)
     return true;
 }
 
+bool YmironBaneStepOutAction::Execute(Event /*event*/)
+{
+    Unit* boss = YmironBaneUp(bot);
+    if (!boss)
+        return false;
+
+    // Straight out from Ymiron first, then turning off that line, to 2 yd past the edge of Bane.
+    float const out = boss->GetAngle(bot);
+    for (float turn : { 0.0f, 0.785f, -0.785f, 1.571f, -1.571f })
+    {
+        float const x = boss->GetPositionX() + (YMIRON_BANE_CLEAR + 2.0f) * std::cos(out + turn);
+        float const y = boss->GetPositionY() + (YMIRON_BANE_CLEAR + 2.0f) * std::sin(out + turn);
+        float stepX, stepY, stepZ;
+        if (!EncounterHelpers::CanTakeStepTowards(bot, x, y, 2.0f * YMIRON_BANE_CLEAR + 4.0f, stepX, stepY, stepZ))
+            continue;
+        return MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true,
+                      MovementPriority::MOVEMENT_FORCED);
+    }
+    return false;
+}
+
 bool AvoidFreezingCloudAction::Execute(Event /*event*/)
 {
-    Unit* closestTrigger = nullptr;
-    GuidVector objects = AI_VALUE(GuidVector, "nearest hostile npcs");
+    // Only a trigger with a cloud on it hurts (60020: 3 yd persistent area). Stepping away from the nearest trigger
+    // whatever it held pushed bots off a clean trigger of one row into the cloud of the other (12-11 b4 realm8: a
+    // rogue hit 7 times in 10 s swinging between y -511.7 and -516).
+    std::vector<Unit*> const clouds = SkadiFreezingClouds(bot, SKADI_CLOUD_SEARCH_RANGE);
 
-    for (auto i = objects.begin(); i != objects.end(); ++i)
+    constexpr float safe = 5.0f;
+    auto clear = [&clouds](float x, float y)
     {
-        Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_BREATH_TRIGGER)
-        {
-            if (!closestTrigger || bot->GetExactDist2d(unit) < bot->GetExactDist2d(closestTrigger))
-            {
-                closestTrigger = unit;
-            }
-        }
-    }
+        for (Unit* cloud : clouds)
+            if (cloud->GetExactDist2d(x, y) < safe)
+                return false;
+        return true;
+    };
+    if (clear(bot->GetPositionX(), bot->GetPositionY()))
+        return false;
 
-    if (!closestTrigger) { return false; }
+    Unit* nearest = nullptr;
+    for (Unit* cloud : clouds)
+        if (!nearest || bot->GetExactDist2d(cloud) < bot->GetExactDist2d(nearest))
+            nearest = cloud;
 
-    float distance = bot->GetExactDist2d(closestTrigger->GetPosition());
-    float radius = 3.0f;
-    // Large buffer for this - the radius of the breath is a lot smaller than the graphic, but it looks dumb
-    // if the bot stands just outside the hitbox but still visibly in the cloud patches.
-    float distanceExtra = 3.0f;
-
-    if (distance < radius + distanceExtra - 1.0f)
+    // Straight away from the nearest cloud first, then turning further off it, to a spot clear of every cloud.
+    float const away = nearest->GetAngle(bot);
+    for (float turn : { 0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f })
     {
-        return MoveAway(closestTrigger, radius + distanceExtra - distance);
+        float const x = nearest->GetPositionX() + (safe + 1.0f) * std::cos(away + turn);
+        float const y = nearest->GetPositionY() + (safe + 1.0f) * std::sin(away + turn);
+        float stepX, stepY, stepZ;
+        if (!clear(x, y) || !EncounterHelpers::CanTakeStepTowards(bot, x, y, 2.0f * safe + 2.0f, stepX, stepY, stepZ))
+            continue;
+        return MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true,
+                      MovementPriority::MOVEMENT_FORCED);
     }
-
     return false;
 }
 
@@ -109,6 +136,9 @@ bool SkadiTankPullNextAction::Execute(Event /*event*/)
     if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "skadi-pull bot={} add={} dist={:.1f} x={:.1f}", bot->GetName(), add->GetEntry(),
                   bot->GetExactDist2d(add), add->GetPositionX());
+    // A pack: Avenger's Shield hits three of it from range, so they come to the tank, not past it.
+    if (SkadiGauntletAddsNear(add, bot, 8.0f) >= 2 && botAI->CanCastSpell("avenger's shield", add))
+        botAI->CastSpell("avenger's shield", add);
     return Attack(add);
 }
 
@@ -141,6 +171,41 @@ bool SkadiBreathSideAction::Execute(Event /*event*/)
                   MovementPriority::MOVEMENT_COMBAT);
 }
 
+bool SvalaChannelerStopAction::Execute(Event /*event*/)
+{
+    Unit* channeler = SvalaChannelerAimedAt(bot, botAI);
+    if (!channeler)
+        return false;
+    if (bot->GetVictim() == channeler)
+        bot->AttackStop();
+    for (CurrentSpellTypes type : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL })
+        if (Spell* spell = bot->GetCurrentSpell(type))
+            if (spell->m_targets.GetUnitTarget() == channeler)
+                bot->InterruptSpell(type);
+    if (AI_VALUE(Unit*, "current target") == channeler)
+    {
+        context->GetValue<Unit*>("current target")->Set(nullptr);
+        bot->SetTarget(ObjectGuid::Empty);
+    }
+    return true;
+}
+
+bool SvalaRitualHealSpotAction::Execute(Event /*event*/)
+{
+    return MoveTo(bot->GetMapId(), SVALA_HEAL_SPOT_X, SVALA_HEAL_SPOT_Y, SVALA_HEAL_SPOT_Z, false, false, false, true,
+                  MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool SkadiHoldBackAction::Execute(Event /*event*/)
+{
+    // Only spends the tick when there is a move to stop; standing still, heals and attacks go on as usual.
+    if (!bot->isMoving())
+        return false;
+    bot->StopMoving();
+    bot->GetMotionMaster()->Clear();
+    return true;
+}
+
 bool SkadiHarpoonPickupAction::Execute(Event /*event*/)
 {
     GameObject* harpoon = bot->FindNearestGameObject(GO_HARPOON, 60.0f);
@@ -164,12 +229,8 @@ bool SkadiHarpoonLaunchAction::Execute(Event /*event*/)
     if (!item || !grauf)
         return false;
 
-    GameObject* launcher = nullptr;
-    for (uint32 entry : { GO_HARPOON_LAUNCHER_1, GO_HARPOON_LAUNCHER_2, GO_HARPOON_LAUNCHER_3 })
-        if (GameObject* go = bot->FindNearestGameObject(entry, 250.0f))
-            if (!launcher || bot->GetDistance(go) < bot->GetDistance(launcher))
-                launcher = go;
-    if (!launcher)
+    GameObject* launcher = SkadiNearestLauncher(bot);
+    if (!launcher || SkadiCarrierWaitsForTank(bot))
         return false;
 
     if (bot->GetDistance(launcher) > INTERACTION_DISTANCE - 1.0f)

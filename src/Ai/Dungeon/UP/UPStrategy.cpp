@@ -19,6 +19,14 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("skadi harpoon pickup", ACTION_RAID + 2) }));
     triggers.push_back(new TriggerNode("skadi harpoon launch",
         { NextAction("skadi harpoon launch", ACTION_RAID + 3) }));
+    triggers.push_back(new TriggerNode("svala channeler no cover",
+        { NextAction("svala channeler stop", ACTION_RAID + 5) }));
+    triggers.push_back(new TriggerNode("svala ritual heal spot",
+        { NextAction("svala ritual heal spot", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("skadi hold back",
+        { NextAction("skadi hold back", ACTION_RAID + 3) }));
+    triggers.push_back(new TriggerNode("skadi tank pack",
+        { NextAction("consecration", ACTION_RAID + 2) }));
     triggers.push_back(new TriggerNode("skadi breath side",
         { NextAction("skadi breath side", ACTION_RAID + 6) }));
     triggers.push_back(new TriggerNode("freezing cloud",
@@ -29,10 +37,13 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // King Ymiron
     triggers.push_back(new TriggerNode("ymiron bane",
         { NextAction("ymiron bane stop attack", ACTION_RAID + 5) }));
+    triggers.push_back(new TriggerNode("ymiron bane step out",
+        { NextAction("ymiron bane step out", ACTION_RAID + 4) }));
 }
 
 void WotlkDungeonUPStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new SkadiMultiplier(botAI));
+    multipliers.push_back(new SvalaMultiplier(botAI));
     multipliers.push_back(new YmironMultiplier(botAI));
 }

@@ -20,6 +20,12 @@ enum UtgardePinnacleIDs
     SPELL_FREEZING_CLOUD_BREATH_RIGHT = 47592,
     SPELL_FREEZING_CLOUD_BREATH_LEFT  = 47590,
     NPC_BREATH_TRIGGER              = 28351,
+    // Without a target condition on 47574 (47594 has one; this fork adds it in core) the left pass also freezes the
+    // gauntlet adds and the sparkles over dropped harpoons, which lie by the gauntlet hold (b17 realm 6: a mage drank
+    // 4.3 yd from one).
+    NPC_HARPOON_LOOT_SPARKLES       = 30684,
+    NPC_RITUAL_CHANNELER            = 27281,
+    SPELL_SHADOWS_IN_THE_DARK_DOT   = 59408,
     NPC_GRAUF                       = 26893,
     NPC_SKADI_THE_RUTHLESS          = 26693,
     NPC_YMIRJAR_WARRIOR             = 26690,
@@ -43,6 +49,11 @@ enum UtgardePinnacleIDs
 #define SPELL_FREEZING_CLOUD        DUNGEON_MODE(bot, SPELL_FREEZING_CLOUD_N, SPELL_FREEZING_CLOUD_H)
 #define SPELL_SKADI_WHIRLWIND       DUNGEON_MODE(bot, SPELL_SKADI_WHIRLWIND_N, SPELL_SKADI_WHIRLWIND_H)
 #define SPELL_BANE                  DUNGEON_MODE(bot, SPELL_BANE_N, SPELL_BANE_H)
+
+// Every creature near the bot carrying Freezing Cloud: the breath triggers, and on a core without the 47574 condition
+// also gauntlet adds and harpoon sparkles.
+constexpr float SKADI_CLOUD_SEARCH_RANGE = 20.0f;
+std::vector<Unit*> SkadiFreezingClouds(Player* bot, float range);
 
 class SkadiFreezingCloudTrigger : public Trigger
 {
@@ -72,10 +83,82 @@ public:
 // Grauf's hover point at the east end of the gauntlet, inside all three launchers' 60 yd cone.
 const Position GRAUF_HOVER_POSITION = Position(521.9f, -545.3f, 117.4f);
 
+// The launchers stand where the gauntlet adds spawn: a carrier who walks there ahead of the tank dies alone
+// (12-11 b1 8/8 runs, b2 5/8, 40-86 yd from the tank). It stays with the group until the tank is near its launcher.
+GameObject* SkadiNearestLauncher(Player* bot);
+bool SkadiCarrierWaitsForTank(Player* bot);
+
 // Gauntlet: the first wave stands spread along the whole corridor and walking through it pulls several packs onto
 // whoever is behind the tank (baseline run1401-1405: someone dies to 4-5 warriors at once ~10 s in). While nothing
 // attacks the group, the tank pulls the nearest gauntlet add and the others follow its target.
 Unit* SkadiNextGauntletAdd(Player* bot);
+
+// Periodic adds walk the corridor in packs of 4-6. Pulled one at a time, the rest of a pack went for the healer or
+// a damage dealer 15-18 yd away and killed it in 1.2 s, before any single taunt landed (12-11 b4 realm4, b6 realm7,
+// b7 realm1; Consecration 0.1-4.7 s and Avenger's Shield 6 s after the pack engaged). The tank opens on a pack with
+// Avenger's Shield and keeps Consecration down while two or more stand on it. (Blocking Divine Plea near
+// adds was tried in b8 and drained the tank's mana: p10 0.54 -> 0.04.)
+uint32 SkadiGauntletAddsNear(Unit* center, Player* bot, float range);
+
+// Walking packs aggro the first player their 20 yd detection radius finds, not the nearest (SmartAI
+// MoveInLineOfSight): b5-b8, 157 of 164 gauntlet engages on non-tanks had the victim within 20 yd, 101 with someone
+// else closer; the two gauntlet deaths since b6 were packs meeting the group head-on at x 370-400. Stopping at 25 yd
+// (b9) came too late to open a gap. Non-tanks stop once a pack not yet fighting is within 45 yd and the tank is nearer
+// to it, so the tank walks on into it alone; never farther than 28 yd from the tank, to stay in heal range. Walking
+// adds only: three standing at the launchers held the healer 45 yd short of the hold point until the leader gave the
+// hold up and walked on, and Skadi reset (b10 realm 1).
+bool SkadiHoldsBack(Player* bot, PlayerbotAI* botAI);
+
+class SkadiHoldBackTrigger : public Trigger
+{
+public:
+    SkadiHoldBackTrigger(PlayerbotAI* ai) : Trigger(ai, "skadi hold back") {}
+    bool IsActive() override { return SkadiHoldsBack(bot, botAI); }
+};
+
+// Svala's ritual: the channelers stand at the altar, 15 yd below the room where she is fought. In heroic each hit on
+// one puts Shadows in the Dark (59408, a 3 s shadow DoT) on the attacker. Whoever went down to them fought alone: the
+// healer stayed upstairs 57-59 yd away, and the rogue died to the DoT in 5 of 104 runs (b1-b12). While a channeler
+// lives the healer goes down the ramp to a spot 25-30 yd from the altar, where healers that went down stood.
+constexpr float SVALA_HEAL_SPOT_X = 285.0f;
+constexpr float SVALA_HEAL_SPOT_Y = -326.0f;
+constexpr float SVALA_HEAL_SPOT_Z = 86.4f;
+
+// The healer itself sacrificed is paralyzed at the altar and heals no one: with the healer down there the rogue still
+// died at the channelers twice in b13 (realms 4, 6). Nobody hits a channeler without a healer able to act within
+// 40 yd; in this core the sacrificed player takes no damage, so leaving them alone costs nothing.
+// Each channeler's DoT keeps ramping (5k -> 10k a tick) after that channeler dies: b15 realm 4's rogue took a second
+// one from the next channeler and two ticking together outran the healer. Nobody hits a channeler other than the one
+// whose Shadows they already carry.
+bool SvalaHealCover(Player* bot);
+bool SvalaIsChanneler(Player* bot, Unit* unit);
+bool SvalaChannelerBlocked(Player* bot, Unit* channeler);
+Unit* SvalaChannelerAimedAt(Player* bot, PlayerbotAI* botAI);
+
+class SvalaChannelerNoCoverTrigger : public Trigger
+{
+public:
+    SvalaChannelerNoCoverTrigger(PlayerbotAI* ai) : Trigger(ai, "svala channeler no cover") {}
+    bool IsActive() override
+    {
+        Unit* channeler = SvalaChannelerAimedAt(bot, botAI);
+        return channeler && SvalaChannelerBlocked(bot, channeler);
+    }
+};
+
+class SvalaRitualHealSpotTrigger : public Trigger
+{
+public:
+    SvalaRitualHealSpotTrigger(PlayerbotAI* ai) : Trigger(ai, "svala ritual heal spot") {}
+    bool IsActive() override;
+};
+
+class SkadiTankPackTrigger : public Trigger
+{
+public:
+    SkadiTankPackTrigger(PlayerbotAI* ai) : Trigger(ai, "skadi tank pack") {}
+    bool IsActive() override;
+};
 
 class SkadiTankPullNextTrigger : public Trigger
 {
@@ -112,6 +195,19 @@ class YmironBaneTrigger : public Trigger
 {
 public:
     YmironBaneTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ymiron bane") {}
+    bool IsActive() override;
+};
+
+// Bane (59302) hits every enemy within 10 yd of Ymiron each time he is struck, and the DoTs already on him keep
+// striking him through it (Living Bomb, Ignite, Consecration, Flame Shock, poisons, the wand: 12-11 b1-b5, 8 deaths
+// in 40 runs, all but one melee). Everyone but the tank steps out of it while Bane is up.
+Unit* YmironBaneUp(Player* bot);
+constexpr float YMIRON_BANE_CLEAR = 11.0f;
+
+class YmironBaneStepOutTrigger : public Trigger
+{
+public:
+    YmironBaneStepOutTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ymiron bane step out") {}
     bool IsActive() override;
 };
 

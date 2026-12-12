@@ -19,6 +19,11 @@ public:
         creators["freezing cloud"] = &WotlkDungeonUPTriggerContext::freezing_cloud;
         creators["skadi whirlwind"] = &WotlkDungeonUPTriggerContext::whirlwind;
         creators["ymiron bane"] = &WotlkDungeonUPTriggerContext::bane;
+        creators["ymiron bane step out"] = &WotlkDungeonUPTriggerContext::bane_step_out;
+        creators["skadi tank pack"] = &WotlkDungeonUPTriggerContext::skadi_tank_pack;
+        creators["skadi hold back"] = &WotlkDungeonUPTriggerContext::skadi_hold_back;
+        creators["svala ritual heal spot"] = &WotlkDungeonUPTriggerContext::svala_ritual_heal_spot;
+        creators["svala channeler no cover"] = &WotlkDungeonUPTriggerContext::svala_channeler_no_cover;
         creators["skadi tank pull next"] = &WotlkDungeonUPTriggerContext::skadi_tank_pull_next;
         creators["skadi landed"] = &WotlkDungeonUPTriggerContext::skadi_landed;
         creators["skadi harpoon pickup"] = &WotlkDungeonUPTriggerContext::skadi_harpoon_pickup;
@@ -33,6 +38,11 @@ private:
     static Trigger* freezing_cloud(PlayerbotAI* botAI) { return new SkadiFreezingCloudTrigger(botAI); }
     static Trigger* whirlwind(PlayerbotAI* botAI) { return new SkadiWhirlwindTrigger(botAI); }
     static Trigger* bane(PlayerbotAI* botAI) { return new YmironBaneTrigger(botAI); }
+    static Trigger* bane_step_out(PlayerbotAI* botAI) { return new YmironBaneStepOutTrigger(botAI); }
+    static Trigger* skadi_tank_pack(PlayerbotAI* botAI) { return new SkadiTankPackTrigger(botAI); }
+    static Trigger* skadi_hold_back(PlayerbotAI* botAI) { return new SkadiHoldBackTrigger(botAI); }
+    static Trigger* svala_ritual_heal_spot(PlayerbotAI* botAI) { return new SvalaRitualHealSpotTrigger(botAI); }
+    static Trigger* svala_channeler_no_cover(PlayerbotAI* botAI) { return new SvalaChannelerNoCoverTrigger(botAI); }
 };
 
 #endif

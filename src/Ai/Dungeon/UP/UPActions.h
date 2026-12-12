@@ -49,6 +49,27 @@ public:
     bool Execute(Event event) override;
 };
 
+class SkadiHoldBackAction : public MovementAction
+{
+public:
+    SkadiHoldBackAction(PlayerbotAI* ai) : MovementAction(ai, "skadi hold back") {}
+    bool Execute(Event event) override;
+};
+
+class SvalaChannelerStopAction : public Action
+{
+public:
+    SvalaChannelerStopAction(PlayerbotAI* ai) : Action(ai, "svala channeler stop") {}
+    bool Execute(Event event) override;
+};
+
+class SvalaRitualHealSpotAction : public MovementAction
+{
+public:
+    SvalaRitualHealSpotAction(PlayerbotAI* ai) : MovementAction(ai, "svala ritual heal spot") {}
+    bool Execute(Event event) override;
+};
+
 class SkadiTankPullNextAction : public AttackAction
 {
 public:
@@ -60,6 +81,13 @@ class SkadiTankLandedAction : public AttackAction
 {
 public:
     SkadiTankLandedAction(PlayerbotAI* ai) : AttackAction(ai, "skadi tank landed") {}
+    bool Execute(Event event) override;
+};
+
+class YmironBaneStepOutAction : public MovementAction
+{
+public:
+    YmironBaneStepOutAction(PlayerbotAI* ai) : MovementAction(ai, "ymiron bane step out") {}
     bool Execute(Event event) override;
 };
 
