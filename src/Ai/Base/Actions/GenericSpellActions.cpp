@@ -646,25 +646,6 @@ bool CastEveryManForHimselfAction::isPossible()
     return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
 }
 
-// Creatures pass over a victim that is confused or in a stun damage breaks (ThreatReference::ShouldBeSuppressed) and
-// stay on their top threat only when every victim is. With the tank held too, breaking out alone makes this bot the
-// only target: two mobs left the webbed tank for the mage who had broken out (Watcher Narjil's Blinding Webs,
-// Azjol-Nerub an_merge realm 7, dead in 2 s).
-static bool SuppressedForCreatures(Unit* unit)
-{
-    return unit->HasAuraType(SPELL_AURA_MOD_CONFUSE) || unit->HasBreakableByDamageAuraType(SPELL_AURA_MOD_STUN);
-}
-
-bool CastEveryManForHimselfAction::isUseful()
-{
-    if (!CastSpellAction::isUseful())
-        return false;
-    if (!bot->GetGroup() || PlayerbotAI::IsTank(bot) || !SuppressedForCreatures(bot))
-        return true;
-    Unit* tank = AI_VALUE(Unit*, "main tank");
-    return !tank || tank == bot || !tank->IsAlive() || !SuppressedForCreatures(tank);
-}
-
 bool CastWillOfTheForsakenAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);

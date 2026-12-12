@@ -21,6 +21,8 @@ enum AzjolNerubIDs
     NPC_WATCHER_SHADOWCASTER        = 28733,
     NPC_WATCHER_WARRIOR             = 28732,
     DEBUFF_WEB_WRAP                 = 52086,
+    SPELL_BLINDING_WEBS_N           = 52524,
+    SPELL_BLINDING_WEBS_H           = 59365,
     NPC_WEB_WRAP                    = 28619,
 
     // Anub'arak

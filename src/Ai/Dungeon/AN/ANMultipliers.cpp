@@ -140,3 +140,20 @@ float HadronoxWalkMultiplier::GetValue(Action* action)
     Creature* boss = bot->FindNearestCreature(kHadronox, 30.0f);
     return boss && boss->HasReactState(REACT_PASSIVE) ? 0.0f : 1.0f;
 }
+
+static bool HasBlindingWebs(Unit* unit)
+{
+    return unit->HasAura(SPELL_BLINDING_WEBS_N) || unit->HasAura(SPELL_BLINDING_WEBS_H);
+}
+
+float BlindingWebsMultiplier::GetValue(Action* action)
+{
+    if (!dynamic_cast<CastEveryManForHimselfAction*>(action) || !HasBlindingWebs(bot))
+        return 1.0f;
+
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank || tank == bot || !tank->IsAlive() || !HasBlindingWebs(tank))
+        return 1.0f;
+
+    return 0.0f;
+}

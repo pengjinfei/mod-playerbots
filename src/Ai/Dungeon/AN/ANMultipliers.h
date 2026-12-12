@@ -50,4 +50,15 @@ public:
     float GetValue(Action* action) override;
 };
 
+// Watcher Narjil's Blinding Webs disorients everyone within 30 yd, the tank too. Creatures pass over a confused victim
+// (ThreatReference::ShouldBeSuppressed) and stay on their top threat only when every victim is, so the one bot that
+// broke out with Every Man for Himself became the only target: two mobs left the webbed tank for the mage, dead in 2 s
+// (an_merge realm 7). Not while this bot and the main tank are both webbed.
+class BlindingWebsMultiplier : public Multiplier
+{
+public:
+    BlindingWebsMultiplier(PlayerbotAI* ai) : Multiplier(ai, "blinding webs") {}
+    float GetValue(Action* action) override;
+};
+
 #endif
