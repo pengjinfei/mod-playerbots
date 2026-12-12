@@ -61,6 +61,26 @@ WorldLocation MoveAheadFormation::GetLocation()
     float y = loc.GetPositionY();
     float z = loc.GetPositionZ();
 
+    // A swimmer's spot beside the leader never lies far below him. Where the core's ground search finds no collision
+    // floor under the spot - a hole in a channel's bed, or a spot tucked under a bank's lip, the search running only
+    // downwards from the leader's height - it falls back to the terrain under the instance and the spot comes back at
+    // z 0; MoveTo skips its floor checks for a swimmer and moves it straight, so it swam down to z 0 (Gundrak's
+    // entrance pool, gd g13 realm 6: 120 yd down, 60 s at the bottom). The leader's own spot instead. Swimmers only:
+    // a walker keeps MoveTo's floor checks, and one left on a ledge above Azjol-Nerub's pit is carried down by its
+    // follow while the leader is still falling (regress-gd r1 realm 4).
+    static constexpr float SWIM_BELOW_LEADER = 10.0f;
+    if (bot->isSwimming() && z < master->GetPositionZ() - SWIM_BELOW_LEADER &&
+        master->GetExactDist2d(x, y) < SWIM_BELOW_LEADER)
+    {
+        LOG_DEBUG("playerbots",
+                  "formation bot={} spot ({:.1f},{:.1f},{:.1f}) {:.1f} yd under the leader, to the "
+                  "leader's spot",
+                  bot->GetName(), x, y, z, master->GetPositionZ() - z);
+        x = master->GetPositionX();
+        y = master->GetPositionY();
+        z = master->GetPositionZ();
+    }
+
     // if (master->isMoving())
     // {
     //     float ori = master->GetOrientation();

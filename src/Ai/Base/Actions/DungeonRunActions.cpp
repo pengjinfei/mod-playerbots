@@ -110,6 +110,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return true;
         _crossesDone.insert(_crossItem);
         _crossItem = UINT32_MAX;
+        _crossTry = UINT32_MAX;
     }
     // Waiting yields the tick: eating, drinking, resurrecting and rebuffing are other actions.
     std::string waitReason;
@@ -705,6 +706,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return true;
         _crossesDone.insert(index);
         _crossItem = UINT32_MAX;
+        _crossTry = UINT32_MAX;
         return false;
     }
 
@@ -1197,12 +1199,54 @@ void DungeonRunAdvanceAction::StepOverDrop(DungeonRouteItem const& item)
                                          DROP_JUMP_SPEED_Z);
 }
 
+// Where a unit is along a walkway: 0 at its start, 1 at its end; and whether it stands on its line at its height,
+// not in a pit under it, beside it or above it.
+static constexpr float WALKWAY_ABOVE = 5.0f;
+static float AlongWalkway(Unit const* unit, DungeonRouteItem const& item, float width, float below, bool& on)
+{
+    float const dx = item.x - item.fromX;
+    float const dy = item.y - item.fromY;
+    float const length = std::sqrt(dx * dx + dy * dy);
+    if (length < 0.1f)
+    {
+        on = false;
+        return 1.0f;
+    }
+    float const ux = unit->GetPositionX() - item.fromX;
+    float const uy = unit->GetPositionY() - item.fromY;
+    float const t = (ux * dx + uy * dy) / (length * length);
+    float const side = std::fabs(ux * dy - uy * dx) / length;
+    float const height = item.fromZ + std::clamp(t, 0.0f, 1.0f) * (item.z - item.fromZ);
+    on = side <= width && unit->GetPositionZ() >= height - below && unit->GetPositionZ() <= height + WALKWAY_ABOVE;
+    return t;
+}
+
 bool DungeonRunAdvanceAction::CrossOver(DungeonRouteItem const& item, uint32 index)
 {
-    // To the start on the navmesh first, as the group follows.
+    // Not over after two minutes of crossing (a gap - a fight, a wait - starts the clock again): said in the log, as
+    // the crossing yields every tick ahead of the route's own stall checks. Nothing is reset: members not over are
+    // sent again every tick anyway, and a leader sent back to the start from the far end walks down into the channel.
+    uint32 const now = getMSTime();
+    if (_crossTry != index || getMSTimeDiff(_crossLastMs, now) > WAIT_GAP_MS)
+    {
+        _crossTry = index;
+        _crossSinceMs = now;
+    }
+    _crossLastMs = now;
+    if (getMSTimeDiff(_crossSinceMs, now) > CROSS_TIMEOUT_MS)
+    {
+        LOG_DEBUG("playerbots", "dungeon-run bot={} cross item={} not over after {} s", bot->GetName(), index,
+                  CROSS_TIMEOUT_MS / 1000);
+        _crossSinceMs = now;
+    }
+    // To the start on the navmesh first, as the group follows; on the walkway already, over from there (a fight
+    // drifted the group back onto Gundrak's keystone, gd g10 realm 8).
     if (_crossItem != index)
     {
-        if (bot->GetExactDist(item.fromX, item.fromY, item.fromZ) > CROSS_AT_START)
+        bool on = false;
+        float const along = AlongWalkway(bot, item, CROSS_AT_START, CROSS_BELOW, on);
+        if (bot->GetExactDist(item.fromX, item.fromY, item.fromZ) > CROSS_AT_START && !(on && along >= 0.0f &&
+                                                                                         along < 1.0f))
         {
             MoveTo(bot->GetMapId(), item.fromX, item.fromY, item.fromZ, false, false, false, false,
                    MovementPriority::MOVEMENT_NORMAL);
@@ -1222,18 +1266,37 @@ bool DungeonRunAdvanceAction::CrossOver(DungeonRouteItem const& item, uint32 ind
         if (!member || !member->IsAlive() || member->GetMapId() != bot->GetMapId() ||
             (member != bot && !GET_PLAYERBOT_AI(member)))
             continue;
-        if (member->GetExactDist(item.x, item.y, item.z) <= CROSS_ARRIVED)
+        // Past the end at the walkway's height and near it: on the far side (not the entrance, past it as well).
+        bool on = false;
+        float const along = AlongWalkway(member, item, CROSS_AT_START, CROSS_BELOW, on);
+        if (member->GetExactDist(item.x, item.y, item.z) <= CROSS_ARRIVED ||
+            (along >= 1.0f && member->GetPositionZ() >= item.z - CROSS_BELOW &&
+             member->GetExactDist2d(item.x, item.y) <= GROUP_RANGE))
             continue;
         across = false;
         // Mid-walk: let it finish; a new order every tick restarted it.
         if (!member->movespline->Finalized())
             continue;
-        // At the start: straight over, no path (there is none). Elsewhere: to the start on the navmesh. In the
-        // controlled slot, so the member's own follow movement does not replace it.
-        bool const atStart = member->GetExactDist(item.fromX, item.fromY, item.fromZ) <= CROSS_AT_START;
-        member->GetMotionMaster()->MovePoint(0, atStart ? item.x : item.fromX, atStart ? item.y : item.fromY,
-                                             atStart ? item.z : item.fromZ, FORCED_MOVEMENT_NONE, 0.0f, 0.0f,
-                                             !atStart, true, MOTION_SLOT_CONTROLLED);
+        // Neither at the start nor on the walkway: to the start on the navmesh. In the controlled slot, so the
+        // member's own follow movement does not replace it. One on the walkway goes on from where it stands: sent to
+        // the start, its path began in the channel under it.
+        if (member->GetExactDist(item.fromX, item.fromY, item.fromZ) > CROSS_AT_START &&
+            !(on && along >= 0.0f && along < 1.0f))
+        {
+            member->GetMotionMaster()->MovePoint(0, item.fromX, item.fromY, item.fromZ, FORCED_MOVEMENT_NONE, 0.0f,
+                                                 0.0f, true, true, MOTION_SLOT_CONTROLLED);
+            continue;
+        }
+        // At the start: straight over the walkway, as players walk it. A point move is pathfound whatever it is told,
+        // and the navmesh's way went down into the channel under Gundrak's keystone, swam it and ended with a 10 yd
+        // straight climb onto the far bank, where members stuck under it (gd g8 realm 5). A given path of three points
+        // is walked as it is.
+        Movement::PointsArray const path = {
+            G3D::Vector3(member->GetPositionX(), member->GetPositionY(), member->GetPositionZ()),
+            G3D::Vector3((member->GetPositionX() + item.x) / 2, (member->GetPositionY() + item.y) / 2,
+                         (member->GetPositionZ() + item.z) / 2),
+            G3D::Vector3(item.x, item.y, item.z)};
+        member->GetMotionMaster()->MoveCharge(item.x, item.y, item.z, member->GetSpeed(MOVE_RUN), 0, &path);
     }
     return across;
 }
@@ -1881,14 +1944,14 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
 }
 
 DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& route, Unit*& target,
-                                                          GameObject*& object, uint32& index) const
+                                                          GameObject*& object, uint32& index, uint32 first) const
 {
     Map* map = bot->GetMap();
     if (!map)
         return nullptr;
 
     uint32 idle = UINT32_MAX;  // a wave item with none there, to wait at if nothing else is open
-    for (uint32 i = 0; i < route.items.size(); ++i)
+    for (uint32 i = first; i < route.items.size(); ++i)
     {
         DungeonRouteItem const& item = route.items[i];
         if (!ItemOpen(route, i) || item.along < _startAlong)
@@ -1927,8 +1990,24 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
         }
         if (item.cross || item.fly)
         {
-            if (_crossesDone.count(i) || _fliesDone.count(i))
+            if (_fliesDone.count(i))
                 continue;
+            // Back at its start: over again. A fight drifted the group back over Gundrak's keystone, the leader led on
+            // from there along the navmesh, through the channel under it, to a bank 17 yd up it could not climb, and
+            // the whole group stood in the water until the run was stopped (gd g10 realm 8).
+            // Not with nothing left past it (following a player back out after the route).
+            if (_crossesDone.count(i))
+            {
+                float const start = bot->GetExactDist(item.fromX, item.fromY, item.fromZ);
+                if (start > CROSS_BACK_AT_START ||
+                    start >= bot->GetExactDist(item.x, item.y, item.z))
+                    continue;
+                Unit* laterTarget = nullptr;
+                GameObject* laterObject = nullptr;
+                uint32 later = 0;
+                if (!NextItem(route, laterTarget, laterObject, later, i + 1))
+                    continue;
+            }
             target = nullptr;
             index = i;
             return &item;

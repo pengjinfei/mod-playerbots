@@ -460,6 +460,7 @@ public:
     static bool IsAssistRangedDpsOfIndex(Player* player, uint8 index, bool indexLivingOnly = false);
     bool HasAggro(Unit* unit);
     bool IsThreatSlipping(Unit* unit);
+    bool InNavmeshWater(float beside) const;
     bool IsMovementImpaired(Unit* unit);
     static int32 GetAssistTankIndex(Player* player);
     int32 GetGroupSlotIndex(Player* player);
@@ -690,6 +691,7 @@ private:
     bool UpdateRouteDrop();
     uint32 _gravityCheckMs = 0;
     uint8 _airborneChecks = 0;  // consecutive checks found standing in mid-air
+    uint8 _underWaterChecks = 0;  // consecutive checks found standing under water for no reason
 protected:
     Player* bot;
     Player* master;

@@ -38,15 +38,15 @@ pack 344 1719.9 693.3 108.0 radius=0.0 side=1 elite=0 spawns=127089 # 1xDrakkari
 node 344 1724.0 637.8 129.8
 node 365 1704.0 638.6 130.6
 pack 377 1692.4 633.1 127.5 radius=7.1 side=0 elite=3 spawns=127009,127010,127018 hold=1735.0,638.5,129.6 pull=26 from=1716.7,635.4,129.2 clear=127045:40 # 2xUnyielding Constrictor, 1xSpitting Cobra
-pack 377 1695.6 673.4 120.3 radius=0.0 side=1 elite=1 spawns=127019 # 1xSpitting Cobra
+pack 377 1695.6 673.4 120.3 radius=0.0 side=0 elite=1 spawns=127019 hold=1735.0,638.5,129.6 pull=24 from=1708.0,662.0,131.3 # 1xSpitting Cobra; was side=1 but engaged in 6/8 g13 and 6/7 g14 runs at 17 yd while the tank met the pool cobra in the water; pulled from the dry east rim that sees it (static LOS, g15-side-cobra-los.txt)
 node 381 1688.0 639.5 126.5
 pack 394 1668.2 588.2 113.6 radius=0.0 side=1 elite=1 spawns=127007 # 1xUnyielding Constrictor
 pack 394 1677.7 636.9 129.5 radius=18.3 side=0 elite=2 spawns=127045,127058 hold=1735.0,638.5,129.6 pull=22 from=1716.7,635.4,129.2 cc=0 # 1xDrakkari Lancer, 1xDrakkari Fire Weaver
 node 398 1672.6 642.3 127.7
 pack 402 1642.8 607.8 109.0 radius=0.0 side=1 elite=1 spawns=127008 # 1xUnyielding Constrictor
-pack 410 1676.1 670.5 116.8 radius=0.0 side=0 elite=1 spawns=127020 # 1xSpitting Cobra
 pack 418 1647.0 638.0 126.1 radius=15.9 side=0 elite=3 spawns=127013,127023,127024 hold=1716.7,635.4,129.2 pull=20 from=1692.0,637.6,127.4 # 1xUnyielding Constrictor, 2xSpitting Cobra
 node 418 1655.6 652.7 127.8
+pack 419 1676.1 670.5 116.8 radius=0.0 side=0 elite=1 spawns=127020 hold=1716.7,635.4,129.2 pull=24 from=1668.0,651.3,125.5 # 1xSpitting Cobra; from= on the dry south rim that sees it on the pool floor (static LOS, g14-pool-los.txt)
 pack 435 1579.8 651.0 97.0 radius=0.0 side=1 elite=1 spawns=127006 # 1xUnyielding Constrictor
 node 435 1641.9 661.1 124.5
 pack 453 1639.8 677.0 132.5 radius=0.0 side=0 elite=1 spawns=127012 # 1xUnyielding Constrictor
@@ -91,7 +91,7 @@ node 826 1677.9 890.5 135.3
 node 846 1695.8 884.5 131.8
 node 862 1707.7 873.7 131.4
 pack 878 1706.8 857.2 130.0 radius=0.0 side=0 elite=1 spawns=127070 # 1xDrakkari Earthshaker
-pack 878 1690.5 854.3 122.3 radius=0.0 side=0 elite=0 spawns=127102 # 1xDrakkari Frenzy
+pack 878 1690.5 854.3 122.3 radius=0.0 side=1 elite=0 spawns=127102 # 1xDrakkari Frenzy; skipped like the route's other Frenzies: the tank walked to the ledge edge to pull it in all 40 runs of g9-g13 and fell 13 yd into its water 13 times; it only bites at 9-18 yd
 node 878 1713.5 858.8 130.3
 pack 882 1675.1 811.6 121.7 radius=0.0 side=1 elite=0 spawns=127104 # 1xDrakkari Frenzy
 node 898 1732.0 856.8 129.8
@@ -110,12 +110,12 @@ pack 988 1780.5 813.5 108.3 radius=0.0 side=0 elite=0 spawns=127092 # 1xDrakkari
 pack 988 1812.1 747.8 108.2 radius=0.0 side=1 elite=0 spawns=127093 # 1xDrakkari Frenzy
 pack 988 1740.3 796.2 107.9 radius=0.0 side=1 elite=0 spawns=127101 # 1xDrakkari Frenzy
 pack 988 1827.1 770.2 107.8 radius=0.0 side=1 elite=0 spawns=127103 # 1xDrakkari Frenzy
-pack 988 1739.5 774.7 108.0 radius=0.0 side=1 elite=0 spawns=127106 # 1xDrakkari Frenzy
 node 988 1772.5 809.5 129.3
 pack 1010 1708.5 927.0 116.1 radius=0.0 side=0 elite=1 spawns=127204 # 1xRuins Dweller
 pack 1010 1701.7 951.0 116.5 radius=0.0 side=0 elite=1 spawns=127205 # 1xRuins Dweller
 pack 1010 1717.3 935.6 117.1 radius=0.0 side=0 elite=1 spawns=127206 # 1xRuins Dweller
 pack 1030 1646.4 938.8 107.3 radius=5.7 side=0 elite=3 spawns=127201,127202,127203 # 3xRuins Dweller
+pack 1130 1739.5 774.7 108.0 radius=0.0 side=0 elite=0 spawns=127106 hold=1752.7,758.3,109.3 pull=26 from=1747.4,757.1,113.4 # 1xDrakkari Frenzy
 pack 1150 1865.1 742.8 136.4 radius=0.0 side=0 elite=1 spawns=127207 hold=1830.0,746.0,126.2 pull=26 from=1840.0,745.0,135.5 # 1xDrakkari Rhino
 pack 1160 1880.7 756.7 136.2 radius=0.0 side=0 elite=1 spawns=127110 hold=1830.0,746.0,126.2 pull=33 from=1855.0,744.0,136.0 cc=0 # 1xDrakkari Rhino
 pack 1162 1887.6 742.9 136.2 radius=0.0 side=0 elite=1 spawns=127111 hold=1830.0,746.0,126.2 pull=33 from=1855.0,744.0,136.0 cc=0 # 1xDrakkari Rhino
