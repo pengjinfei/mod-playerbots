@@ -169,7 +169,10 @@ std::vector<NextAction> PullAction::getPrerequisites()
 {
     PullStrategy* strategy = PullStrategy::Get(botAI);
     Unit* target = strategy ? strategy->GetTarget() : nullptr;
-    if (!strategy || !target)
+    // Thrown (or pulled by someone else): Execute refuses a target in combat, so walking to it only turns the tank
+    // around on its way back to the pull position - a 5 s move that blocked the walk back until the 15 s cap
+    // (Utgarde Keep pack 114, uk-run-2026-12-13 b5 pullback-move diagnostics).
+    if (!strategy || !target || target->IsInCombat())
         return {};
 
     return IsWithinPullRange(bot, target, strategy) ? std::vector<NextAction>{}

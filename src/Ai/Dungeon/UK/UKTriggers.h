@@ -167,4 +167,22 @@ public:
     bool IsActive() override;
 };
 
+// Enslaved Proto-Drake (utgarde_keep.cpp npc_enslaved_proto_drake): Flame Breath 59692 (50653 normal) at its victim,
+// a 15 yd front cone, every 11-12 s; Knock Away 49722, 10 yd around it, every 7-8.5 s, knocks the tank back so the
+// drake turns and walks after it - towards the members stacked on the tank's side (b7-b9: 54/62 breath hits on a
+// non-tank were within 45 deg of the tank's direction). A player stands at the drake's flank or rear, ranged outside
+// the Knock Away ring.
+constexpr uint32 NPC_ENSLAVED_PROTO_DRAKE = 24083;
+constexpr float kProtoDrakeBreathRadius = 15.0f;
+constexpr float kProtoDrakeKnockRadius = 10.0f;
+constexpr float kProtoDrakeMargin = 2.0f;
+Unit* UkEngagedProtoDrake(PlayerbotAI* botAI, Player* bot);
+
+class UkProtoDrakeFrontTrigger : public Trigger
+{
+public:
+    UkProtoDrakeFrontTrigger(PlayerbotAI* ai) : Trigger(ai, "uk proto-drake front") {}
+    bool IsActive() override;
+};
+
 #endif

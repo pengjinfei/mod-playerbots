@@ -152,10 +152,10 @@ public:
     WindShearInterruptEnemyHealerSpellTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "wind shear") {}
 };
 
-class PurgeTrigger : public TargetAuraDispelTrigger
+class PurgeTrigger : public AttackerAuraDispelTrigger
 {
 public:
-    PurgeTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "purge", DISPEL_MAGIC) {}
+    PurgeTrigger(PlayerbotAI* botAI) : AttackerAuraDispelTrigger(botAI, "purge", DISPEL_MAGIC) {}
 };
 
 class CleanseSpiritPoisonTrigger : public NeedCureTrigger

@@ -26,36 +26,63 @@ bool PullStartTrigger::IsActive()
     return strategy && strategy->IsPullPendingToStart();
 }
 
+// Back at the pull position: the same reach ReturnToPullPosition stops at. The "follow" range is 0 unless set, so a
+// tank 1.5-3 yd from the spot neither walked back nor counted as there, and waited out the 15 s cap while the drake of
+// the pack it pulled killed the mage (Utgarde Keep, uk-run-2026-12-13 b3 realm 4).
+static float PullPositionReach(PlayerbotAI* botAI)
+{
+    return std::max(botAI->GetRange("follow"), sPlayerbotAIConfig.FollowDistance);
+}
+
 bool PullEndTrigger::IsActive()
 {
-    PullStrategy const* strategy = PullStrategy::Get(botAI);
+    PullStrategy* strategy = PullStrategy::Get(botAI);
 
     if (!strategy || !strategy->HasPullStarted())
         return false;
 
     Unit* target = strategy->GetTarget();
-    if (!target || !target->IsInWorld() || !target->IsAlive())
+    // Each end logged with its rule: which one ends a pull cannot be told from the action list (uk-run-2026-12-13).
+    auto const end = [&](char const* reason)
+    {
+        LOG_DEBUG("playerbots", "pull end bot={} target={} reason={} engaged_ms={} dist={:.1f}", bot->GetName(),
+                  target ? target->GetName() : "none", reason, strategy->GetEngagedForMs(),
+                  target ? bot->GetDistance(target) : 0.0f);
         return true;
+    };
+
+    if (!target || !target->IsInWorld() || !target->IsAlive())
+        return end("gone");
+
+    if (target->IsInCombat())
+        strategy->NoteEngaged();
 
     // Fighting someone else, the pull is over: the tank on top of a Portal Keeper that hit the priest held every other
     // action until the 15 s cap, while the keeper and its adds killed her (Violet Hold, home-mbp vh_tankfirst2 realm 1).
-    if (target->IsInCombat() && target->GetVictim() != bot)
-        return true;
+    // No victim yet counts only after the grace: on the tick the hit lands the mob is in combat before it has picked
+    // anyone; later a mob with none (passive, between victims) still ends the pull as before.
+    Unit* const victim = target->GetVictim();
+    if (target->IsInCombat() && victim != bot && (victim || !strategy->IsJustEngaged()))
+        return end(victim ? "other-victim" : "no-victim");
 
     time_t const secondsSincePullStarted = time(nullptr) - strategy->GetPullStartTime();
     if (secondsSincePullStarted >= PullStrategy::GetMaxPullTime())
-        return true;
+        return end("cap");
 
     // It fights me from where it stands and I am back where the pull ends: it is not coming, the pull is over. A Ymirjar
     // Deathbringer casts from its spot; waiting for it to walk up held the tank 12 s, melee and judgements off, going
     // back and forth while the two Ymirjar already on it went over to the healer and the shaman, who died (Pit of
     // Saron first ambush, pos_drk2 realm 2).
-    if (target->IsInCombat() && !target->isMoving() && botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
+    // Not before it has had time to take its first step: the Utgarde Keep Forge Master pulled from 28 yd ended the pull
+    // on the tick the shield landed, and the tank walked round the whole forge ring to meet it, into two more packs
+    // (uk-run-2026-12-13 b2 realms 1 and 8).
+    if (target->IsInCombat() && !target->isMoving() && !strategy->IsJustEngaged() &&
+        botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
     {
         PositionInfo pullPosition = AI_VALUE(PositionMap&, "position")["pull"];
         if (pullPosition.isSet() && pullPosition.mapId == bot->GetMapId() &&
-            bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z) <= botAI->GetRange("follow"))
-            return true;
+            bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z) <= PullPositionReach(botAI))
+            return end("not-coming");
     }
 
     float distanceToPullTarget = bot->GetDistance(target);
@@ -67,17 +94,19 @@ bool PullEndTrigger::IsActive()
         return false;
 
     if (!botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
-        return true;
+        return end("reached");
 
     PositionInfo pullPosition = AI_VALUE(PositionMap&, "position")["pull"];
     if (!pullPosition.isSet() || pullPosition.mapId != bot->GetMapId())
-        return true;
+        return end("reached");
 
     // Once it fights, beyond PULL_BACK_MAX_DISTANCE there is no return to it (ReturnToPullPositionTrigger): waiting for it
     // held the pull to the cap - the Violet Hold balcony portals are 87 yd from the node behind. Not before: next to big
     // Zuramat the pull ended before the shield went out and he was never pulled (vh_pullend realms 2, 4, 5).
     float const distance = bot->GetDistance(pullPosition.x, pullPosition.y, pullPosition.z);
-    return distance <= botAI->GetRange("follow") || (distance > PULL_BACK_MAX_DISTANCE && target->IsInCombat());
+    if (distance <= PullPositionReach(botAI) || (distance > PULL_BACK_MAX_DISTANCE && target->IsInCombat()))
+        return end("reached");
+    return false;
 }
 
 bool ReturnToPullPositionTrigger::IsActive()

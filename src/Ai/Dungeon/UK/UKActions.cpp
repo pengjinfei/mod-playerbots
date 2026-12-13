@@ -163,10 +163,26 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
-    boss->GetNearPoint(bot, x, y, z, 0.0f, distance, angle);
-
-    if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                         bot->GetPositionZ(), x, y, z))
+    // Ranged: straight out on its bearing first; a wall behind clips that point back onto the bot (b5 realm 3: the
+    // priest stood at 9.7 yd, destination = its own spot, 152 such refusals in b5, Dark Smash 33k). Then turn the
+    // bearing either way until a point clears the cone radius. Melee keeps its single rear point.
+    static constexpr float kTurns[] = {0.0f, 0.5236f, -0.5236f, 1.0472f, -1.0472f, 1.5708f, -1.5708f, 2.0944f, -2.0944f};
+    bool found = false;
+    for (float const turn : kTurns)
+    {
+        if (!keepsRange && turn != 0.0f)
+            break;
+        float const tryAngle = Position::NormalizeOrientation(angle + turn);
+        boss->GetNearPoint(bot, x, y, z, 0.0f, distance, tryAngle);
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                             bot->GetPositionZ(), x, y, z))
+            continue;
+        if (keepsRange && boss->GetExactDist2d(x, y) <= kIngvarSmashConeRadius + 0.5f)
+            continue;
+        found = true;
+        break;
+    }
+    if (!found)
     {
         LOG_DEBUG("playerbots", "Ingvar diagnostic: get-behind rejected bot={} reason={} priority={} collision=false",
                   bot->GetName(), reason, static_cast<uint32>(priority));
@@ -593,4 +609,61 @@ bool IngvarAvoidShadowAxeAction::isUseful()
     }
 
     return useful;
+}
+
+Unit* UkProtoDrakeRearFlankAction::GetTarget() { return UkEngagedProtoDrake(botAI, bot); }
+
+bool UkProtoDrakeRearFlankAction::Execute(Event /*event*/)
+{
+    Unit* drake = GetTarget();
+    if (!drake)
+        return false;
+
+    // Same radius as RearFlankAction (half the melee range, plus the Knock Away ring for ranged), but every candidate
+    // and the walk to it must stay on this floor: the 1729 drake fights on a ledge, and a random flank point past its
+    // edge dropped the shaman 60 yd (b11 realm 8, run aborted).
+    float const radius = bot->GetMeleeRange(drake) * 0.5f +
+                         (PlayerbotAI::IsMelee(bot) ? 0.0f
+                                                    : kProtoDrakeKnockRadius + drake->GetCombatReach() + kProtoDrakeMargin -
+                                                          bot->GetMeleeRange(drake) * 0.5f);
+    auto onFloor = [this](float x, float y)
+    {
+        float const z = bot->GetMapWaterOrGroundLevel(x, y, bot->GetPositionZ());
+        return z != INVALID_HEIGHT && z > -100000.0f && std::fabs(z - bot->GetPositionZ()) <= 4.0f;
+    };
+
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = 0.0f;
+    bool found = false;
+    for (float const deg : { 90.0f, 105.0f, 120.0f, 135.0f, 150.0f })
+        for (float const side : { 1.0f, -1.0f })
+        {
+            float const angle = drake->GetOrientation() + side * deg * float(M_PI) / 180.0f;
+            float x = drake->GetPositionX() + radius * std::cos(angle);
+            float y = drake->GetPositionY() + radius * std::sin(angle);
+            float const dist = bot->GetExactDist2d(x, y);
+            if (found && dist >= bestDist)
+                continue;
+            bool clear = onFloor(x, y);
+            for (float f = 2.0f; clear && f < dist; f += 2.0f)
+                clear = onFloor(bot->GetPositionX() + (x - bot->GetPositionX()) * f / dist,
+                                bot->GetPositionY() + (y - bot->GetPositionY()) * f / dist);
+            float z = bot->GetMapWaterOrGroundLevel(x, y, bot->GetPositionZ());
+            float const wantX = x, wantY = y;
+            if (!clear ||
+                !bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                bot->GetPositionZ(), x, y, z) ||
+                std::hypot(x - wantX, y - wantY) > 1.0f)
+                continue;
+            found = true;
+            bestX = x;
+            bestY = y;
+            bestZ = z;
+            bestDist = dist;
+        }
+
+    LOG_DEBUG("playerbots", "uk proto-drake: {} rear flank dist={:.1f} front={} radius={:.1f} found={}", bot->GetName(),
+              bot->GetExactDist2d(drake), drake->HasInArc(M_PI, bot), radius, found);
+    if (!found)
+        return false;
+    return MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, true, MovementPriority::MOVEMENT_COMBAT);
 }

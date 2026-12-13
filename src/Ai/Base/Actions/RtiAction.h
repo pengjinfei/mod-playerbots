@@ -108,6 +108,9 @@ public:
     bool Execute(Event event) override;
     bool isUseful() override;
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
+
+private:
+    uint32 distractMs = 0;
 };
 
 #endif

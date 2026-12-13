@@ -99,4 +99,17 @@ private:
     ObjectGuid _lastLoggedAxe;
 };
 
+// Out of the drake's breath cone (and, for members that do not need melee contact, out of its Knock Away ring): the
+// drake's flank or rear, 90-150 deg off its facing.
+class UkProtoDrakeRearFlankAction : public RearFlankAction
+{
+public:
+    UkProtoDrakeRearFlankAction(PlayerbotAI* ai)
+        : RearFlankAction(ai, 0.0f, ANGLE_90_DEG, float(M_PI) * 5.0f / 6.0f, "uk proto-drake rear flank") {}
+
+    Unit* GetTarget() override;
+    bool isUseful() override { return GetTarget() != nullptr; }
+    bool Execute(Event event) override;
+};
+
 #endif

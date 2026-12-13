@@ -149,3 +149,8 @@ bool SetTotemAction::Execute(Event /*event*/)
     bot->addActionButton(actionButtonId, totemSpell, ACTION_BUTTON_SPELL);
     return true;
 }
+
+Value<Unit*>* CastPurgeAction::GetTargetValue()
+{
+    return context->GetValue<Unit*>("attacker to dispel", std::to_string(DISPEL_MAGIC) + " purge");
+}

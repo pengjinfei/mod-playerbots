@@ -26,6 +26,7 @@ public:
         creators["ingvar spread"] = &WotlkDungeonUKTriggerContext::ingvar_spread;
         creators["ingvar ranged clearance"] = &WotlkDungeonUKTriggerContext::ingvar_ranged_clearance;
         creators["ingvar los lost"] = &WotlkDungeonUKTriggerContext::ingvar_los_lost;
+        creators["uk proto-drake front"] = &WotlkDungeonUKTriggerContext::uk_proto_drake_front;
     }
 private:
     static Trigger* keleseth_frost_tomb(PlayerbotAI* botAI) { return new KelesethFrostTombTrigger(botAI); }
@@ -39,6 +40,7 @@ private:
     static Trigger* ingvar_spread(PlayerbotAI* botAI) { return new IngvarSpreadTrigger(botAI); }
     static Trigger* ingvar_ranged_clearance(PlayerbotAI* botAI) { return new IngvarRangedClearanceTrigger(botAI); }
     static Trigger* ingvar_los_lost(PlayerbotAI* botAI) { return new IngvarLosLostTrigger(botAI); }
+    static Trigger* uk_proto_drake_front(PlayerbotAI* botAI) { return new UkProtoDrakeFrontTrigger(botAI); }
 };
 
 #endif

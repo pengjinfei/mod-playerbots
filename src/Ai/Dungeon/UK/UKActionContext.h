@@ -26,6 +26,7 @@ public:
         creators["ingvar spread"] = &WotlkDungeonUKActionContext::ingvar_spread;
         creators["ingvar keep range"] = &WotlkDungeonUKActionContext::ingvar_keep_range;
         creators["ingvar regain los"] = &WotlkDungeonUKActionContext::ingvar_regain_los;
+        creators["uk proto-drake rear flank"] = &WotlkDungeonUKActionContext::uk_proto_drake_rear_flank;
     }
 private:
     static Action* attack_frost_tomb(PlayerbotAI* botAI) { return new AttackFrostTombAction(botAI); }
@@ -39,6 +40,7 @@ private:
     static Action* ingvar_spread(PlayerbotAI* botAI) { return new IngvarSpreadAction(botAI); }
     static Action* ingvar_keep_range(PlayerbotAI* botAI) { return new IngvarKeepRangeAction(botAI); }
     static Action* ingvar_regain_los(PlayerbotAI* botAI) { return new IngvarRegainLosAction(botAI); }
+    static Action* uk_proto_drake_rear_flank(PlayerbotAI* botAI) { return new UkProtoDrakeRearFlankAction(botAI); }
 };
 
 #endif

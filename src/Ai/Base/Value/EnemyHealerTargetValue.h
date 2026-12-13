@@ -22,4 +22,16 @@ protected:
     Unit* Calculate() override;
 };
 
+// The enemy to take a dispellable buff off (qualifier: "<dispel type> <spell>"): the current target if it has one,
+// else (not for healers) the nearest attacker in spell range and sight that has one - a player purges every Runecaster's Rune of Flame in a
+// pull, not only the one the group is killing.
+class AttackerToDispelValue : public UnitCalculatedValue, public Qualified
+{
+public:
+    AttackerToDispelValue(PlayerbotAI* botAI) : UnitCalculatedValue(botAI, "attacker to dispel") {}
+
+protected:
+    Unit* Calculate() override;
+};
+
 #endif

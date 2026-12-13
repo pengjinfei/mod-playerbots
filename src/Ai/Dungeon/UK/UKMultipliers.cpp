@@ -51,11 +51,23 @@ float SkarvaldAndDalronnMultiplier::GetValue(Action* action)
     return 1.0f;
 }
 
+// Below this the cursed tank is healed anyway: losing the tank costs more than the backlash.
+static constexpr float kIngvarWoeStrikeHealFloorPct = 35.0f;
+
 float IngvarThePlundererMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss) { return 1.0f; }
     bool isTank = PlayerbotAI::IsTank(bot);
+
+    // 悲伤打击（Woe Strike 42730/59735）：10 秒可驱散诅咒，中者每受一次治疗，治疗者自己吃 874/1749。真人等法师
+    // 几秒内驱散，期间不奶他，除非他快死。bot 照奶：每场平均反伤 13.4k、最多 28.4k，b4 realm 5 牧师 3.5 秒吃
+    // 7.4k 后被咆哮和黑暗猛击带走（uk-run-2026-12-13）。
+    if (auto* heal = dynamic_cast<CastHealingSpellAction*>(action))
+        if (Unit* healTarget = heal->GetTarget())
+            if (healTarget->GetHealthPct() > kIngvarWoeStrikeHealFloorPct &&
+                (healTarget->HasAura(SPELL_WOE_STRIKE_N) || healTarget->HasAura(SPELL_WOE_STRIKE_H)))
+                return 0.0f;
 
     // 暗影斧落在随机成员脚下，光环 42750 每秒在 5 码内触发一次 42751。麻烦不在规避
     // 动作本身——它被执行时是有效的——而在 `PlayerbotAI::UpdateAI`：自身施法处于

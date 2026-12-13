@@ -14,6 +14,14 @@ bool NeedCureTrigger::IsActive()
     return target && target->IsInWorld() && botAI->HasAuraToDispel(target, dispelType);
 }
 
+Value<Unit*>* AttackerAuraDispelTrigger::GetTargetValue()
+{
+    return context->GetValue<Unit*>("attacker to dispel", std::to_string(dispelType) + " " + spell);
+}
+
+// The value already ran the core's dispel test.
+bool AttackerAuraDispelTrigger::IsActive() { return GetTarget() != nullptr; }
+
 Value<Unit*>* PartyMemberNeedCureTrigger::GetTargetValue()
 {
     return context->GetValue<Unit*>("party member to dispel", dispelType);
