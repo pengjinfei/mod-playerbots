@@ -174,12 +174,62 @@ bool ReachPartyMemberToHealAction::Execute(Event /*event*/)
     // the tank died (Pit of Saron pack 1586, pos_fw realm 8).
     float const reach = bot->GetCombatReach() + target->GetCombatReach();
     if (bot->GetExactDist(target) > 10.0f + reach)
-        return ReachCombatTo(target, 8.0f);
+    {
+        if (ReachCombatTo(target, 8.0f))
+            return true;
+    }
     // Close and still out of sight: walk onto the target itself. ReachCombatTo stops 2 yd + both reaches short, which from
     // 5.6 yd was a 0.6 yd step still behind what was in the way; the priest stood 5-9 yd from the tank 20 s, the tank at
     // 6%, and it died (Pit of Saron first ambush by the Forge, pos_hold1441 realm 5). Sight back, the trigger goes out.
-    return MoveTo(target->GetMapId(), target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false, false,
-                  false, false, MovementPriority::MOVEMENT_COMBAT);
+    else if (MoveTo(target->GetMapId(), target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false,
+                    false, false, false, MovementPriority::MOVEMENT_COMBAT))
+        return true;
+    return StepIntoSight(target);
+}
+
+// The walk got nowhere: what is in the way is a game object, which the navmesh does not know; the walk toward the
+// target is cut short against it and the same end point is then refused as a duplicate, tick after tick. Step round it
+// to floor that sees the target, as a player would. The Ancient Nerubian Device stood between the priest and the tank
+// 14-18 yd off; the priest stood behind it 20 s healing nobody and the tank died (Ahn'kahet, ak-run-2026-12-13 b2 realm
+// 2 trace, b3 realm 6; 8 of the 9 tank deaths on those platforms, in 18 runs out of 89).
+// Not while a walk is under way or movement is barred (no search then), and only within healing range: farther off,
+// the walk there is the job, not a detour round a corner.
+bool ReachPartyMemberToHealAction::StepIntoSight(Unit* target)
+{
+    if (!IsMovingAllowed() || IsWaitingForLastMove(MovementPriority::MOVEMENT_COMBAT) ||
+        bot->GetExactDist(target) > distance)
+        return false;
+    Map* map = bot->GetMap();
+    float const tz = target->GetPositionZ();
+    float bestDistance = 0.0f, bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f;
+    bool found = false;
+    for (float const radius : {6.0f, 10.0f, 14.0f})
+        for (uint32 i = 0; i < 16; ++i)
+        {
+            float const angle = target->GetAngle(bot) + float(i) * float(M_PI) / 8.0f;
+            float const x = target->GetPositionX() + radius * std::cos(angle);
+            float const y = target->GetPositionY() + radius * std::sin(angle);
+            float const floor = map->GetHeight(bot->GetPhaseMask(), x, y, tz + 3.0f, true, 6.0f);
+            // The target's floor only: not off the edge of a platform or a ledge onto the floor below.
+            if (floor <= INVALID_HEIGHT || std::fabs(floor - tz) > 3.0f)
+                continue;
+            float const away = bot->GetExactDist(x, y, floor);
+            // Not where it stands: that is out of sight already (the trigger's own check, M2 models included).
+            if (away < 1.0f || (found && away >= bestDistance))
+                continue;
+            if (!map->isInLineOfSight(x, y, floor + 2.0f, target->GetPositionX(), target->GetPositionY(), tz + 2.0f,
+                                      bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
+                continue;
+            found = true;
+            bestDistance = away;
+            bestX = x;
+            bestY = y;
+            bestZ = floor;
+        }
+    if (!found)
+        return false;
+    return MoveTo(target->GetMapId(), bestX, bestY, bestZ, false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
 }
 
 ReachPartyMemberToResurrectAction::ReachPartyMemberToResurrectAction(PlayerbotAI* botAI)

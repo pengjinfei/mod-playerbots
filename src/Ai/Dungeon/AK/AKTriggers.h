@@ -28,6 +28,15 @@ enum OldKingdomIDs
     // Forgotten One(s)
     SPELL_SHADOW_CRASH_N               = 60833,
     SPELL_SHADOW_CRASH_H               = 60848,
+    NPC_FORGOTTEN_ONE                  = 30414,
+
+    NPC_JEDOGA                         = 29310,
+    NPC_EYE_OF_TALDARAM                = 30285,
+    NPC_TWILIGHT_DARKCASTER            = 30319,
+    SPELL_CYCLONE_STRIKE_N             = 56855,
+    SPELL_CYCLONE_STRIKE_H             = 60030,
+    SPELL_FLAMESTRIKE_N                = 56858,  // Twilight Worshipper (smart_scripts 30111)
+    SPELL_FLAMESTRIKE_H                = 61568,
 };
 
 #define SPELL_SHADOW_CRASH             DUNGEON_MODE(bot, SPELL_SHADOW_CRASH_N, SPELL_SHADOW_CRASH_H)
@@ -51,6 +60,12 @@ public:
 // stepping away from the nearest one did not hold, melee walked straight back to the boss. The side opposite the
 // first sphere's way is clear: everyone waits there until they are gone.
 constexpr float TALDARAM_SPHERE_SIGHT = 40.0f;
+// Flamestrike's 8 yd and a yard of margin.
+constexpr float FLAMESTRIKE_CLEAR = 9.0f;
+// A side picked for the spheres is kept while a candidate stays this close to it, for as long as one cast lasts.
+constexpr float TALDARAM_SPHERE_KEEP_DISTANCE = 8.0f;
+constexpr uint32 TALDARAM_SPHERE_KEEP_MS = 12000;
+constexpr float TALDARAM_EMBRACE_SIGHT = 100.0f; // his Embrace target is picked within 100 yd
 constexpr uint32 SPELL_EMBRACE_OF_THE_VAMPYR_OK = 55959;
 constexpr uint32 SPELL_CONJURE_FLAME_SPHERE_OK = 55931;
 constexpr uint32 TALDARAM_SPHERE_CAST_SAME_MS = 5000;   // looks at his cast within this long are the same cast
@@ -91,12 +106,47 @@ public:
     bool IsActive() override;
 };
 
+// A rogue beside an Eye of Taldaram about to die: it casts Shadowfury as it dies (smart_scripts 30285 event 6, 61463),
+// two dying together did 15k to the rogue in one go, four times (ak-run-2026-12-13 b4 r8, b5 r6, b10 r2, b11 r8).
+class EyeOfTaldaramDyingTrigger : public Trigger
+{
+public:
+    EyeOfTaldaramDyingTrigger(PlayerbotAI* ai) : Trigger(ai, "eye of taldaram dying") {}
+    bool IsActive() override;
+};
+
 Unit* TaldaramEmbracing(Player* bot);
 
 class JedogaWorshipperTrigger : public Trigger
 {
 public:
     JedogaWorshipperTrigger(PlayerbotAI* ai) : Trigger(ai, "jedoga worshipper") {}
+    bool IsActive() override;
+};
+
+// An area cast on its way that will land where a non-tank stands: a Forgotten One's Shadow Crash (missile 60849,
+// 10 yd round the spot it was launched at, ~4 s before it lands) or Jedoga's Cyclone Strike (6 yd round her, 1.5 s
+// cast on heroic). Gives the centre and how far from it is clear; the hit reaches a target whose edge is in range.
+constexpr float SHADOW_CRASH_CLEAR = 13.0f;
+constexpr float CYCLONE_STRIKE_CLEAR = 10.0f;
+bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float& clear);
+
+class AkDodgeAreaCastTrigger : public Trigger
+{
+public:
+    AkDodgeAreaCastTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ak area cast") {}
+    bool IsActive() override;
+};
+
+// The Twilight hall's hold point on the ledge above the casters (route 619 packs 1180-1280).
+constexpr float TWILIGHT_HOLD_X = 497.3f, TWILIGHT_HOLD_Y = -806.1f, TWILIGHT_HOLD_Z = -24.2f;
+constexpr float TWILIGHT_HOLD_NEAR = 25.0f;     // the tank fights its pulls within this of the hold point
+constexpr float DARKCASTER_STANDOFF = 30.0f;    // a Darkcaster this far that stands still is casting from its place
+
+class TwilightDarkcasterStandoffTrigger : public Trigger
+{
+public:
+    TwilightDarkcasterStandoffTrigger(PlayerbotAI* botAI) : Trigger(botAI, "twilight darkcaster standoff") {}
     bool IsActive() override;
 };
 

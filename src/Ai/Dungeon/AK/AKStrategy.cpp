@@ -19,12 +19,16 @@ void WotlkDungeonOKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // Prince Taldaram
     // Flame spheres spawn on him and move out 25 yd in three directions; on heroic three of them killed four of five
-    // standing in them (runs 1970/1971). Step out of their way.
+    // standing in them (runs 1970/1971). Step out of their way, before anything else: at ACTION_MOVE + 5, flee (too
+    // close for spells) and reach-to-heal took the priest's moves tick by tick and held her in the burn (gd r2 realm4).
     triggers.push_back(new TriggerNode("taldaram flame sphere",
-        { NextAction("avoid flame sphere", ACTION_MOVE + 5) }));
+        { NextAction("avoid flame sphere", ACTION_EMERGENCY + 1) }));
     // His Embrace of the Vampyr breaks after enough damage: everyone back on him the moment he starts it.
     triggers.push_back(new TriggerNode("taldaram embrace",
         { NextAction("attack taldaram embracing", ACTION_RAID + 4) }));
+    // As players do before an Eye dies next to them: Cloak, or Feint (half the area damage) while Cloak is cooling down.
+    triggers.push_back(new TriggerNode("eye of taldaram dying",
+        { NextAction("cloak of shadows", ACTION_EMERGENCY + 2), NextAction("feint", ACTION_EMERGENCY + 1) }));
 
     // Jedoga Shadowseeker
     triggers.push_back(new TriggerNode("jedoga volunteer",
@@ -32,6 +36,14 @@ void WotlkDungeonOKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Her worshippers join the fight casting Fireball round the room: the casters first.
     triggers.push_back(new TriggerNode("jedoga worshipper",
         { NextAction("attack jedoga worshipper", ACTION_RAID + 3) }));
+
+    // Shadow Crash and Cyclone Strike: out of where they land, before healing or attacking (as the flame spheres).
+    triggers.push_back(new TriggerNode("ak area cast",
+        { NextAction("ak dodge area cast", ACTION_EMERGENCY + 1) }));
+
+    // Twilight hall: a Darkcaster left casting from its place - the tank backs out of its sight to the hold point.
+    triggers.push_back(new TriggerNode("twilight darkcaster standoff",
+        { NextAction("twilight back to hold", ACTION_MOVE + 6) }));
 
     // Herald Volazj
     // Trash mobs before him have a big telegraphed shadow crash spell,
@@ -48,4 +60,5 @@ void WotlkDungeonOKStrategy::InitMultipliers(std::vector<Multiplier*>& multiplie
     multipliers.push_back(new JedogaKneelingWorshippersMultiplier(botAI));
     multipliers.push_back(new TwilightLedgeMultiplier(botAI));
     multipliers.push_back(new ForgottenOneMultiplier(botAI));
+    multipliers.push_back(new EyeCounterspellMultiplier(botAI));
 }

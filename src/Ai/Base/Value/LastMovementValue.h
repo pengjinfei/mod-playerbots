@@ -79,7 +79,7 @@ public:
     uint32 msTime;
     MovementPriority priority;
     MovementIntent intent;
-    std::string issuer;  // name of the action that issued the movement; for diagnostics only
+    std::string issuer;  // name of the action that issued the movement (diagnostics; dungeon run advance stops its own)
     TravelPath lastPath;
     time_t nextTeleport;
     std::future<TravelPath> future;

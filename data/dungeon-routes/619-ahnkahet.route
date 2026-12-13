@@ -17,16 +17,16 @@ node 159 459.8 -1035.7 31.0
 node 175 474.4 -1029.1 31.0
 node 191 489.0 -1022.6 30.9
 pack 199 485.2 -995.7 30.6 radius=0.0 side=0 elite=1 spawns=131894 hold=466.4,-1027.0,30.3 pull=30 # 1xDeep Crawler
-pack 199 507.1 -1037.6 30.4 radius=6.9 side=0 elite=3 spawns=131895,131896,131897 hold=466.4,-1027.0,30.3 pull=30 # 3xDeep Crawler
+pack 199 507.1 -1037.6 30.4 radius=6.9 side=0 elite=3 spawns=131895,131896,131897 hold=466.4,-1027.0,30.3 pull=30 cc=0 # 3xDeep Crawler
 node 209 503.6 -1016.0 37.0
-pack 221 493.4 -972.8 30.4 radius=8.1 side=0 elite=4 spawns=131889,131890,131891,131893 hold=466.4,-1027.0,30.3 pull=30 # 4xDeep Crawler
+pack 221 493.4 -972.8 30.4 radius=8.1 side=0 elite=4 spawns=131889,131890,131891,131893 hold=466.4,-1027.0,30.3 pull=30 cc=0 # 4xDeep Crawler
 pack 229 528.4 -963.8 38.2 radius=7.7 side=1 elite=0 spawns=131972,131973,131974,131975,131976,131977 # 6xAhn'kahar Swarmer
 node 229 522.5 -1011.5 38.6
 node 245 538.5 -1012.1 38.6
-pack 245 550.1 -1000.5 38.0 radius=3.7 side=0 elite=3 spawns=131865,131881,131901 hold=490.0,-1032.0,30.3 pull=15 from=522.5,-1011.5,37.9 cc=0 # 1xAhn'kahar Web Winder, 1xAhn'kahar Spell Flinger, 1xPlague Walker
-pack 262 550.8 -972.3 38.0 radius=5.2 side=0 elite=4 spawns=131867,131874,131883,131892 hold=512.0,-1013.0,37.9 pull=35 from=538.0,-1002.0,37.9 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xDeep Crawler
+pack 245 550.1 -1000.5 38.0 radius=3.7 side=0 elite=3 spawns=131865,131881,131901 hold=490.0,-1032.0,30.3 pull=15 from=522.5,-1011.5,37.9 fight=512.0,-1013.0,37.9 cc=0 # 1xAhn'kahar Web Winder, 1xAhn'kahar Spell Flinger, 1xPlague Walker
+pack 262 550.8 -972.3 38.0 radius=5.2 side=0 elite=4 spawns=131867,131874,131883,131892 hold=512.0,-1013.0,37.9 pull=35 from=538.0,-1002.0,37.9 fight=538.0,-1002.0,37.9 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xDeep Crawler
 node 265 558.3 -1014.9 38.6
-pack 273 569.9 -1013.6 38.0 radius=5.7 side=0 elite=4 spawns=131872,131879,131888,131899 hold=512.0,-1013.0,37.9 pull=35 from=538.0,-1002.0,37.9 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xDeep Crawler
+pack 273 569.9 -1013.6 38.0 radius=5.7 side=0 elite=4 spawns=131872,131879,131888,131899 hold=512.0,-1013.0,37.9 pull=35 from=538.0,-1002.0,37.9 fight=538.0,-1002.0,37.9 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xDeep Crawler
 pack 273 565.9 -1040.7 38.0 radius=10.8 side=0 elite=0 spawns=131966,131967,131968,131969,131970,131971 # 6xAhn'kahar Swarmer
 node 281 574.1 -1017.6 38.7
 node 297 589.9 -1020.2 38.7
@@ -102,16 +102,16 @@ node 1122 506.9 -818.9 -23.8
 node 1138 497.3 -806.1 -23.5
 node 1154 487.7 -793.3 -23.2
 node 1173 478.0 -780.6 -29.5
-pack 1180 453.1 -792.7 -31.6 radius=1.5 side=0 elite=2 spawns=131939,132052 hold=497.3,-806.1,-23.5 pull=28 from=470.0,-800.0,-25.1 # 1xTwilight Darkcaster, 1xTwilight Apostle
-pack 1182 462.7 -765.8 -31.6 radius=3.7 side=0 elite=3 spawns=131943,131995,132057 hold=497.3,-806.1,-23.5 pull=32 from=483.0,-787.0,-24.2 # 1xTwilight Darkcaster, 1xTwilight Worshipper, 1xTwilight Apostle
-pack 1185 504.8 -765.2 -31.6 radius=5.7 side=0 elite=3 spawns=131944,131996,132060 hold=497.3,-806.1,-23.5 pull=30 from=486.0,-780.0,-30.5 # 1xTwilight Darkcaster, 1xTwilight Worshipper, 1xTwilight Apostle
+pack 1180 453.1 -792.7 -31.6 radius=1.5 side=0 elite=2 spawns=131939,132052 hold=497.3,-806.1,-23.5 pull=24 from=468.0,-812.0,-23.4 fight=468.0,-812.0,-23.4 spotwait=120 # 1xTwilight Darkcaster, 1xTwilight Apostle
+pack 1182 462.7 -765.8 -31.6 radius=3.7 side=0 elite=3 spawns=131943,131995,132057 hold=497.3,-806.1,-23.5 pull=32 from=483.0,-787.0,-24.2 stay=1 # 1xTwilight Darkcaster, 1xTwilight Worshipper, 1xTwilight Apostle
+pack 1185 504.8 -765.2 -31.6 radius=5.7 side=0 elite=3 spawns=131944,131996,132060 hold=497.3,-806.1,-23.5 pull=30 from=486.0,-780.0,-30.5 fight=486.0,-780.0,-30.5 # 1xTwilight Darkcaster, 1xTwilight Worshipper, 1xTwilight Apostle
 node 1193 474.6 -761.4 -31.0
 node 1209 473.5 -745.4 -30.5
 node 1230 468.0 -756.4 -30.5
 node 1246 462.7 -771.5 -30.6
 node 1262 458.9 -787.1 -30.9
 node 1278 455.2 -802.6 -30.8
-pack 1280 468.1 -743.3 -31.6 radius=6.8 side=0 elite=4 spawns=131940,131990,131991,132053 hold=497.3,-806.1,-23.5 pull=30 # 1xTwilight Darkcaster, 2xTwilight Worshipper, 1xTwilight Apostle
+pack 1280 468.1 -743.3 -31.6 radius=6.8 side=0 elite=4 spawns=131940,131990,131991,132053 hold=497.3,-806.1,-23.5 pull=30 stay=1 # 1xTwilight Darkcaster, 2xTwilight Worshipper, 1xTwilight Apostle
 node 1298 453.9 -822.2 -31.0
 node 1314 457.0 -837.9 -31.3
 node 1330 460.1 -853.6 -34.2
@@ -155,7 +155,7 @@ node 1818 388.1 -724.6 -15.3
 node 1840 399.8 -705.8 -15.3
 node 1860 418.0 -708.3 -17.5
 node 1876 433.1 -713.4 -17.4
-pack 1897 448.8 -719.9 -30.6 radius=8.2 side=0 elite=4 spawns=132014,132019,132024,132054 # 1xBound Fire Elemental, 1xBound Air Elemental, 1xBound Water Elemental, 1xTwilight Apostle
+pack 1897 448.8 -719.9 -30.6 radius=8.2 side=0 elite=4 spawns=132014,132019,132024,132054 fight=448.3,-718.5,-29.4 cc=0 # 1xBound Fire Elemental, 1xBound Air Elemental, 1xBound Water Elemental, 1xTwilight Apostle
 node 1897 448.3 -718.5 -29.4
 node 1917 467.3 -724.8 -31.0
 node 1933 482.8 -728.5 -30.6
