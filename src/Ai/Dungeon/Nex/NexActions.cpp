@@ -138,16 +138,36 @@ bool ChaoticRiftTargetAction::Execute(Event /*event*/)
 bool DodgeSpikesAction::isUseful()
 {
     Unit* boss = FindThreatTarget(bot, "ormorok the tree-shaper");
-    if (!boss) { return false; }
-
-    return bot->GetExactDist2d(boss) > 0.5f;
+    return boss != nullptr;  // standing in a spike beside his centre still has to step out
 }
 bool DodgeSpikesAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "ormorok the tree-shaper");
     if (!boss) { return false; }
 
-    return Move(bot->GetAngle(boss), bot->GetExactDist2d(boss) - 0.3f);
+    // The spikes ring out from where Ormorok stood when he cast them (5 yd steps, 3 yd blast 2 s after each rises),
+    // so his centre at the cast is the safe spot, not wherever he steps to afterwards. Following him to stay stacked
+    // walked the fire mage into a first-ring spike (nx_far realm 1, two spikes, 14k). While spikes stand nobody walks
+    // except out of one; the group stacks on him again between casts.
+    std::list<GameObject*> spikes;
+    bot->GetGameObjectListWithEntryInGrid(spikes, GO_CRYSTAL_SPIKE, 20.0f);
+    if (spikes.empty())
+        return bot->GetExactDist2d(boss) > 0.5f && Move(bot->GetAngle(boss), bot->GetExactDist2d(boss) - 0.3f);
+
+    float constexpr SPIKE_CLEARANCE = 4.0f;  // 3 yd blast plus the body it reaches
+    GameObject* inside = nullptr;
+    for (GameObject* spike : spikes)
+        if (bot->GetExactDist2d(spike) < SPIKE_CLEARANCE &&
+            (!inside || bot->GetExactDist2d(spike) < bot->GetExactDist2d(inside)))
+            inside = spike;
+    if (!inside)
+        return false;
+
+    float const away = inside->GetAngle(bot);
+    float const step = SPIKE_CLEARANCE + 0.5f - bot->GetExactDist2d(inside);
+    return MoveTo(bot->GetMapId(), bot->GetPositionX() + step * std::cos(away),
+                  bot->GetPositionY() + step * std::sin(away), bot->GetPositionZ(), false, false, false, false,
+                  MovementPriority::MOVEMENT_FORCED);
 }
 
 bool IntenseColdJumpAction::Execute(Event /*event*/)
