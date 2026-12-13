@@ -616,6 +616,7 @@ void AddSC_BlackTempleBotScripts();
 void AddSC_HyjalBotScripts();
 void AddSC_IcecrownBotScripts();
 void AddSC_MagtheridonBotScripts();
+void AddSC_HoLBotScripts();
 void AddSC_RubySanctumBotScripts();
 void AddSC_SerpentshrineCavernBotScripts();
 void AddSC_TempestKeepBotScripts();
@@ -642,6 +643,7 @@ void AddPlayerbotsScripts()
     AddSC_HyjalBotScripts();
     AddSC_IcecrownBotScripts();
     AddSC_MagtheridonBotScripts();
+    AddSC_HoLBotScripts();
     AddSC_RubySanctumBotScripts();
     AddSC_SerpentshrineCavernBotScripts();
     AddSC_TempestKeepBotScripts();

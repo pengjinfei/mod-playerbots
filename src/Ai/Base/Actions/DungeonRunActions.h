@@ -82,6 +82,7 @@ private:
     static constexpr float GOSSIP_POST = 5.0f;            // a repeat=1 gossip's creature this close to its point is back
     static constexpr float START_NODE_RANGE = 25.0f;      // a leader this close to a route node joins the route there
     static constexpr float START_AT_ENTRANCE = 30.0f;     // ... unless that node is this close to the entrance
+    static constexpr uint32 SPOT_GAP_MS = 10000;          // not run this long (the leader fought): a pull spot is waited at anew
     static constexpr uint32 SPOT_WAIT_MS = 120000;        // at a pull spot, wait this long for a pack out of reach
     static constexpr float SPOT_HEIGHT_TOLERANCE = 8.0f;  // over a pull spot within this height counts as at it
     static constexpr uint32 STOP_LEVEL_TRIES = 6;        // a stop short of a pack whose path ends below it moves...
@@ -206,6 +207,7 @@ private:
     uint32 _sentSinceMs = 0;
     uint32 _spotItem = UINT32_MAX;    // the item waited for at its pull spot
     uint32 _spotSinceMs = 0;
+    uint32 _spotLastMs = 0;           // last tick this action ran (it does not while the leader has attackers)
     ObjectGuid _ccGateTarget;
     // 2026-10-11：计时器只在**换 item** 时重置。原先跟着 `_ccGateTarget` 重置，而钉住的目标在同一个包内
     // 会来回翻（谁离包心最近就钉谁），于是 `waited` 永远归零、`timeout` 永不触发、领队在 hold 上站到底

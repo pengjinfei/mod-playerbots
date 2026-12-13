@@ -56,6 +56,19 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (!route)
         return false;
 
+    // Not run for a while means the leader fought (this action does not run while it has attackers): a pull spot's
+    // wait starts anew. The Nexus leader's own fights while waiting there were 1-4 s, a pull of the pack far longer.
+    // Not reset by the group's own waits, which run here: a member fighting on kept the Nexus leader's wait at the
+    // Crystalline Protector's spot restarting for 8 minutes (reg_b realm 1) when it was reset by the spot's code.
+    uint32 const tickMs = getMSTime();
+    if (_spotItem != UINT32_MAX && getMSTimeDiff(_spotLastMs, tickMs) > SPOT_GAP_MS)
+    {
+        LOG_DEBUG("playerbots", "dungeon-run bot={} pull spot wait of item={} restarted after {} ms away",
+                  bot->GetName(), _spotItem, getMSTimeDiff(_spotLastMs, tickMs));
+        _spotItem = UINT32_MAX;
+    }
+    _spotLastMs = tickMs;
+
     // Joined part way along the route (players who brought the group there, a test started at a later stretch): go
     // on from the nearest node on the leader's floor; what lies behind it is not walked back to.
     if (!_started)
@@ -774,7 +787,22 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return false;
         }
     }
-    if (target && item->from)
+    // The wait at the spot over and the pack still out of reach: walk at it from here, not back to the spot. Sent back
+    // to it every other tick, the leader went to and fro between the spot and the stop short until the approach timed
+    // out and the pack was given up: Halls of Lightning's pack 579 Firestorm, wandering 33-40 yd off the spot, was left
+    // alive in 6 runs of 6 (hol_579), the "walked to after a while" below never happening. Back at the item after a
+    // fight the wait starts anew (Execute resets it).
+    uint32 const spotNow = getMSTime();
+    bool const spotWaitOver = target && item->from && _spotItem == index &&
+                              getMSTimeDiff(_spotSinceMs, spotNow) >=
+                                  (item->spotWaitMs ? item->spotWaitMs : SPOT_WAIT_MS);
+    if (spotWaitOver)
+    {
+        if (TraceDue())
+            LOG_DEBUG("playerbots", "dungeon-run bot={} spot wait over for item={}: walking at {} dist={:.1f}",
+                      bot->GetName(), index, target->GetName(), bot->GetDistance(target));
+    }
+    if (target && item->from && !spotWaitOver)
     {
         // Over the spot counts as at it: a spot written at the floor's height under a ledge (z -31.6 for -25.1) kept
         // the leader 6.5 yd "away" standing on it, the move went nowhere and the spot was taken as refused, and the
@@ -1803,6 +1831,17 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
         {
             if (member != bot && bot->GetDistance(member) > GROUP_RANGE)
             {
+                // One left behind under attack is fought for, not waited for: neither fetching nor backtracking takes a
+                // member in combat, so "yd away" held the leader 43 yd off for 45 s while Slags (immune to nature) beat
+                // the elemental shaman to death (Halls of Lightning, hol_final realm 5). As "in combat" the leader
+                // walks over below and the tank takes them.
+                if (member->IsInCombat() && !member->getAttackers().empty())
+                {
+                    reason = Acore::StringFormat("{} in combat {:.0f} yd away", member->GetName(),
+                                                 bot->GetDistance(member));
+                    fighting = member;
+                    return false;
+                }
                 reason = Acore::StringFormat("{} {:.0f} yd away", member->GetName(), bot->GetDistance(member));
                 return false;
             }

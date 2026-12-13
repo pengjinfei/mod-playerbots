@@ -619,6 +619,8 @@ public:
     void SetJumpDestination(Position pos) { jumpDestination = pos; }
     void ResetJumpDestination() { jumpDestination = Position(); }
 
+    // Something attacks this bot or a group member within 100 yd: a sitting bot stands up for it.
+    bool IsGroupJumped() const;
     bool CanMove();
     bool IsInRealGuild();
     static std::vector<std::string> dispel_whitelist;

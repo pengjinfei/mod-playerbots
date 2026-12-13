@@ -54,7 +54,7 @@ node 436 1331.2 -101.1 23.9
 node 452 1333.5 -116.9 23.9
 node 468 1335.7 -132.7 23.9
 node 484 1338.0 -148.6 23.9
-node 500 1340.2 -164.4 23.9
+node 500 1345.0 -164.4 23.4 # moved 4.8 yd east off a hole in the pit floor (x 1336-1339, y -156..-170, z 20 island below; hol-run-2026-12-12)
 node 516 1340.4 -180.4 23.9
 node 532 1340.5 -196.4 23.9
 pack 549 1362.2 -215.2 23.3 radius=0.0 side=0 elite=1 spawns=126961 # 1xUnbound Firestorm
@@ -62,13 +62,13 @@ pack 549 1300.0 -214.8 23.3 radius=0.0 side=1 elite=1 spawns=126965 # 1xUnbound 
 node 549 1340.7 -212.4 30.0
 node 567 1340.8 -228.4 38.7
 pack 571 1299.8 -238.0 37.9 radius=7.0 side=1 elite=3 spawns=126956,126957,126966 # 2xBlistering Steamrager, 1xUnbound Firestorm
-pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 hold=1340.7,-212.4,30.0 pull=30 from=1340.8,-228.4,38.7 # 2xBlistering Steamrager, 1xUnbound Firestorm; the group gathers below the ramp and the tank pulls from its top: walked into at node 567 with the healer 14-48 yd behind on the ramp, the tank fell in 9 s and two of five wiped (pullmargin-hol-1118)
+pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 hold=1340.7,-212.4,30.0 pull=30 from=1332.0,-229.0,37.8 # 2xBlistering Steamrager, 1xUnbound Firestorm; the group gathers below the ramp and the tank pulls from its top: walked into at node 567 with the healer 14-48 yd behind on the ramp, the tank fell in 9 s and two of five wiped (pullmargin-hol-1118); HAND EDIT from (hol-run-2026-12-12: old spot 12 yd off had no sight, 24/78 skipped the live pack)
 node 583 1348.6 -226.0 39.6
 node 602 1349.2 -210.0 48.8
 node 619 1349.8 -194.0 52.7
-pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,126964 hold=1349.2,-210.0,48.0 pull=35 from=1349.2,-210.0,48.0 # 1xBlistering Steamrager, 2xUnbound Firestorm
+pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,126964 hold=1348.5,-221.0,41.7 pull=35 from=1346.0,-206.0,50.3 stay=1 clear=126955:20 # 1xBlistering Steamrager, 2xUnbound Firestorm; HAND EDIT (hol-run-2026-12-12)
 node 635 1350.3 -178.0 52.7
-pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1349.2,-210.0,48.0 pull=35 from=1349.8,-194.0,52.7 # 2xBlistering Steamrager; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
+pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1348.5,-221.0,41.7 pull=35 from=1349.8,-194.0,52.7 stay=1 # HAND EDIT hold/stay (hol-run-2026-12-12); 2xBlistering Steamrager; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
 node 655 1350.6 -158.1 52.7
 pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1349.2,-210.0,48.0 pull=30 from=1350.6,-158.1,52.7 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
 node 671 1345.7 -142.8 52.9
@@ -119,7 +119,7 @@ node 1135 1066.9 -215.5 61.7
 pack 1143 1065.9 -209.2 61.3 radius=0.0 side=0 elite=1 spawns=126893 # 1xStormforged Construct
 pack 1143 1081.4 -209.6 61.3 radius=0.0 side=0 elite=1 spawns=126894 # 1xStormforged Construct
 node 1151 1065.0 -199.6 62.1
-pack 1160 1092.8 -156.8 59.9 radius=10.2 side=0 elite=2 spawns=126937,126938 hold=1072.0,-245.0,61.2 pull=26 from=1072.0,-226.0,61.2 spotwait=180 # 2xTitanium Vanguard
+pack 1160 1092.8 -156.8 59.9 radius=10.2 side=0 elite=2 spawns=126937,126938 hold=1072.0,-245.0,61.2 pull=26 from=1070.0,-216.0,61.2 spotwait=180 # 2xTitanium Vanguard; HAND EDIT pull spot 10 yd nearer the south end of their loop (hol-run-2026-12-12)
 pack 1165 1059.2 -171.8 56.7 radius=4.3 side=0 elite=3 spawns=126907,126908,126927 clear=126938:20 # 2xStormforged Runeshaper, 1xStormforged Sentinel
 node 1168 1063.1 -183.7 57.6
 pack 1180 1087.0 -171.9 56.7 radius=4.3 side=0 elite=3 spawns=126911,126928,126929 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xStormforged Tactician
@@ -160,6 +160,7 @@ node 1528 1182.5 33.2 61.3
 boss 1532 1186.5 33.8 60.8 radius=0.0 entry=28923 spawns=126985 # 1xLoken
 node 1532 1186.5 33.8 60.8
 pass 420 0 0 0 to=575 entry=28585
+wait 550 1340.6 -207.6 26.4 ms=1000 # ramp foot: from the pit floor 549 counted as reached under the ramp
 wait 914 1212.0 -170.7 52.8 ms=10000
 wait 936 1190.0 -178.0 52.9 ms=10000
 wait 967 1182.0 -206.0 53.0 ms=10000

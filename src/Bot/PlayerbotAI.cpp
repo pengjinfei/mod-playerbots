@@ -561,15 +561,7 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     // Attackers, not the combat flag: that lingers for seconds after a fight and would stand every drink up.
     if (nextAICheckDelay > 1000 && bot->IsSitState() && bot->IsAlive())
     {
-        bool jumped = !bot->getAttackers().empty();
-        if (Group* group = bot->GetGroup())
-            for (GroupReference* ref = group->GetFirstMember(); ref && !jumped; ref = ref->next())
-            {
-                Player* member = ref->GetSource();
-                jumped = member && member != bot && member->IsAlive() && member->GetMapId() == bot->GetMapId() &&
-                         bot->GetDistance(member) < 100.0f && !member->getAttackers().empty();
-            }
-        if (jumped)
+        if (IsGroupJumped())
         {
             nextAICheckDelay = 0;
             bot->SetStandState(UNIT_STAND_STATE_STAND);
@@ -6802,6 +6794,21 @@ int32 PlayerbotAI::GetNearGroupMemberCount(float dis)
         }
     }
     return count;
+}
+
+bool PlayerbotAI::IsGroupJumped() const
+{
+    if (!bot->getAttackers().empty())
+        return true;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (member && member != bot && member->IsAlive() && member->GetMapId() == bot->GetMapId() &&
+                bot->GetDistance(member) < 100.0f && !member->getAttackers().empty())
+                return true;
+        }
+    return false;
 }
 
 bool PlayerbotAI::CanMove()

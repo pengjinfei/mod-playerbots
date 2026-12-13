@@ -148,7 +148,9 @@ bool DrinkAction::isUseful()
 
 bool DrinkAction::isPossible()
 {
-    if (bot->IsInCombat() || bot->IsMounted() || IsDisallowedFoodState(bot))
+    // Not while the group is jumped: the AI stands a sitting bot up for it, which ends the drink at once, and the next
+    // tick opened another (18 teas in 24 s, the tank's whole stock, hol_kite realm 1).
+    if (bot->IsInCombat() || bot->IsMounted() || IsDisallowedFoodState(bot) || botAI->IsGroupJumped())
         return false;
 
     if (bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) || bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG) ||
@@ -187,7 +189,9 @@ bool EatAction::isUseful()
 
 bool EatAction::isPossible()
 {
-    if (bot->IsInCombat() || bot->IsMounted() || IsDisallowedFoodState(bot))
+    // Not while the group is jumped: the AI stands a sitting bot up for it, which ends the drink at once, and the next
+    // tick opened another (18 teas in 24 s, the tank's whole stock, hol_kite realm 1).
+    if (bot->IsInCombat() || bot->IsMounted() || IsDisallowedFoodState(bot) || botAI->IsGroupJumped())
         return false;
 
     if (bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) || bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG) ||
