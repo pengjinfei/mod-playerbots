@@ -17,6 +17,9 @@
 #define PLAYERBOTS_PULLSTRATEGY_H
 
 #include "Strategy.h"
+#include "Timer.h"
+
+#include <algorithm>
 
 class Action;
 class Multiplier;
@@ -44,6 +47,16 @@ public:
     time_t GetPullStartTime() const { return pullStartTime; }
     bool IsPullPendingToStart() const { return pendingToStart; }
     bool HasPullStarted() const { return pullStartTime > 0; }
+    // The pull target was first seen in combat less than this long ago: it has not had time to pick a victim or take
+    // its first step. Counted from the hit, not the cast: an Avenger's Shield in flight leaves the mob out of combat.
+    static uint32 GetEngageGraceMs() { return 1500; }
+    void NoteEngaged()
+    {
+        if (!engageMs)
+            engageMs = std::max<uint32>(getMSTime(), 1);
+    }
+    uint32 GetEngagedForMs() const { return engageMs ? getMSTimeDiff(engageMs, getMSTime()) : 0; }
+    bool IsJustEngaged() const { return engageMs && GetEngagedForMs() < GetEngageGraceMs(); }
 
     bool CanDoPullAction(Unit* target);
     Unit* GetTarget() const;
@@ -69,6 +82,7 @@ private:
     std::string const preAction;
     bool pendingToStart = false;
     time_t pullStartTime = 0;
+    uint32 engageMs = 0;
     ReactStates petReactState = REACT_DEFENSIVE;
 };
 

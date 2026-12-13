@@ -38,6 +38,19 @@ public:
     std::string const GetTargetName() override { return "current target"; }
 };
 
+// An enemy buff worth taking off, on the current target or another attacker ("attacker to dispel").
+class AttackerAuraDispelTrigger : public NeedCureTrigger
+{
+public:
+    AttackerAuraDispelTrigger(PlayerbotAI* botAI, std::string const spell, uint32 dispelType)
+        : NeedCureTrigger(botAI, spell, dispelType)
+    {
+    }
+
+    Value<Unit*>* GetTargetValue() override;
+    bool IsActive() override;
+};
+
 class PartyMemberNeedCureTrigger : public NeedCureTrigger
 {
 public:

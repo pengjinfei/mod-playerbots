@@ -405,6 +405,31 @@ bool PlayerbotAI::UpdateRouteDrop()
     return false;
 }
 
+// Under the navmesh's water surface, horizontally within `beside` of it: paths across water run 1-2 yd under that
+// surface, and where the WMO group under the bot carries no liquid the core reports no water there (Gundrak's channel
+// before Moorabi, the pool by the entrance hold).
+bool PlayerbotAI::InNavmeshWater(float beside) const
+{
+    static constexpr float NAVMESH_WATER_ABOVE = 3.0f;  // a water surface this close above is water the bot is in
+    dtNavMeshQuery const* query = bot->GetMap()->GetMapCollisionData().GetMMapData().GetNavMeshQuery();
+    if (!query)
+        return false;
+    float const point[3] = {bot->GetPositionY(), bot->GetPositionZ(), bot->GetPositionX()};
+    float const extents[3] = {2.0f, NAVMESH_WATER_ABOVE, 2.0f};
+    float closest[3] = {0.0f, 0.0f, 0.0f};
+    dtQueryFilter water;
+    water.setIncludeFlags(NAV_WATER);
+    dtPolyRef poly = 0;
+    if (!dtStatusSucceed(query->findNearestPoly(point, extents, &water, &poly, closest)) || !poly ||
+        closest[1] < bot->GetPositionZ() || bot->GetExactDist2d(closest[2], closest[0]) >= beside)
+        return false;
+    // A floor between: the bot is under a shallow pool's floor, or under a liquid plane the navmesh has and the core
+    // ignores, not in water.
+    float const between = bot->GetMap()->GetHeight(bot->GetPhaseMask(), bot->GetPositionX(), bot->GetPositionY(),
+                                                   closest[1], true, closest[1] - bot->GetPositionZ());
+    return between <= bot->GetPositionZ() + 0.5f;
+}
+
 void PlayerbotAI::UpdateGravity(uint32 elapsed)
 {
     static constexpr uint32 GRAVITY_CHECK_MS = 500;
@@ -412,6 +437,8 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     static constexpr float FALL_SPEED = 40.0f;  // yd/s for a fall that ends on water
     static constexpr float NAVMESH_FLOOR_SEARCH = 4.0f;  // a navmesh floor this close below is ground, not air
     static constexpr float NAVMESH_FLOOR_UNDER = 0.3f;   // and this close sideways: the polygon is under the bot
+    static constexpr float UNDERWATER_SURFACE_DEPTH = 1.0f;  // a bot surfacing stops this far under the surface
+    static constexpr uint8 UNDERWATER_DWELL_CHECKS = 20;     // 10 s under water before it surfaces
     static constexpr float NAVMESH_FLOOR_BESIDE = 2.0f;  // sideways, where the collision model has no floor at all
     static constexpr float NAVMESH_FLOOR_RETURN = 6.0f;  // and a polygon this far is walked back to instead of falling
     static constexpr float NAVMESH_FLOOR_SUNK = 12.0f;   // ...this far above or below
@@ -421,6 +448,35 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         return;
     _gravityCheckMs = 0;
 
+    // Standing still under water for a while with no reason to be there: swim straight up, as a player would. From
+    // the bottom every way up is a climb the navmesh has no path for, and every move is snapped to the bottom:
+    // Gundrak's mage blinked into the pool by the entrance hold and stood on its floor until he drowned (gd g3 realm
+    // 4). A point move is pathfound even when told not to be and crept up the pool's slope, a yard a try. Not a bot
+    // that breathes water, fights or follows someone under water, is under someone else's control, or has rock
+    // overhead (a submerged tunnel's water level is above its ceiling).
+    Player* leader = GetGroupLeader();
+    auto const underWater = [this](Unit const* unit)
+    { return unit && unit != bot && unit->IsInMap(bot) && unit->IsUnderWater(); };
+    MotionMaster* motion = bot->GetMotionMaster();
+    if (!bot->IsAlive() || !bot->IsUnderWater() || bot->HasAuraType(SPELL_AURA_WATER_BREATHING) ||
+        !bot->movespline->Finalized() || bot->GetTransport() || bot->GetVehicle() || bot->IsCharmed() ||
+        bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || motion->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE ||
+        motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || underWater(bot->GetVictim()) ||
+        underWater(master) || underWater(leader))
+        _underWaterChecks = 0;
+    else if (++_underWaterChecks >= UNDERWATER_DWELL_CHECKS)
+    {
+        _underWaterChecks = 0;
+        float const surface = bot->GetLiquidData().Level - UNDERWATER_SURFACE_DEPTH;
+        if (bot->IsWithinLOS(bot->GetPositionX(), bot->GetPositionY(), surface))
+        {
+            LOG_DEBUG("playerbots", "gravity bot={} under water at z={:.1f}, up to z={:.1f} at ({:.1f},{:.1f}) map={}",
+                      bot->GetName(), bot->GetPositionZ(), surface, bot->GetPositionX(), bot->GetPositionY(),
+                      bot->GetMapId());
+            motion->MoveLand(0, bot->GetPositionX(), bot->GetPositionY(), surface, bot->GetSpeed(MOVE_SWIM));
+            return;
+        }
+    }
     // Only a bot standing still in mid-air: a jump or a knockback still in flight is left alone.
     if (bot->IsInFlight() || bot->IsFlying() || bot->CanFly() || bot->IsInWater() || bot->GetTransport() ||
         bot->GetVehicle() || bot->HasUnitMovementFlag(MOVEMENTFLAG_HOVER) || !bot->movespline->Finalized() ||
@@ -482,6 +538,15 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         if (dtStatusSucceed(query->findNearestPoly(point, extents, &filter, &poly, closest)) && poly &&
             closest[1] <= bot->GetPositionZ() + 0.5f && bot->GetExactDist2d(closest[2], closest[0]) < under)
             return;
+        // The navmesh's water surface just overhead: the bot swims in it, though the core may find no liquid there.
+        // Gundrak's channel before Moorabi and the pool by the entrance hold dropped the priest and the mage to the
+        // bottom, where every way up was a straight climb and they drowned (gd g1 realms 1 and 6).
+        if (InNavmeshWater(under))
+        {
+            LOG_DEBUG("playerbots", "gravity bot={} stays in the navmesh's water at z={:.1f} at ({:.1f},{:.1f}) map={}",
+                      bot->GetName(), bot->GetPositionZ(), bot->GetPositionX(), bot->GetPositionY(), bot->GetMapId());
+            return;
+        }
         // Off the navmesh with no collision floor, the navmesh a few yards off at the bot's height: back onto it,
         // not down to the terrain. A straight step away from Slad'ran's Poison Nova ended 1 yd off his dais and
         // the hunter fell from z 128 to z 0 and followed the group under the map (Gundrak, run 2157).

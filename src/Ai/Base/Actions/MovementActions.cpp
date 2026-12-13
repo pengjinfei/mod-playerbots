@@ -276,6 +276,25 @@ bool MovementAction::IsSameFloorDestination(float x, float y, float z, bool path
         if ((end - G3D::Vector3(x, y, z)).length() <= 3.0f && length >= 1.2f * dz)
             return true;
     }
+    // Out of the water onto a bank just above: the path swims along the surface and ends with a straight step up, the
+    // way every move of 30 yd or more already climbs out. From close under the bank every move was refused, and the
+    // priest floated 10 yd under the group at the end of Gundrak's bridge until the run was stopped (gd g8 realm 5).
+    // Only onto collision ground at the destination, and no higher than a bank.
+    static constexpr float MAX_BANK_CLIMB = 12.0f;
+    static constexpr float IN_WATER_BESIDE = 0.5f;
+    if (z > bot->GetPositionZ() && dz <= MAX_BANK_CLIMB &&
+        (bot->IsInWater() || botAI->InNavmeshWater(IN_WATER_BESIDE)) && !path.GetPath().empty() &&
+        (path.GetPath().back() - G3D::Vector3(x, y, z)).length() <= 3.0f)
+    {
+        float const floor = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, z + Z_OFFSET_FIND_HEIGHT, true, 6.0f);
+        if (floor > INVALID_HEIGHT && std::fabs(floor - z) < 3.0f)
+        {
+            LOG_DEBUG("playerbots", "floor-guard bot={} action={} out of the water dest=({:.1f},{:.1f},{:.1f}) dz={:.1f} "
+                      "path type={} points={}", bot->GetName(), getName(), x, y, z, dz, uint32(path.GetPathType()),
+                      path.GetPath().size());
+            return true;
+        }
+    }
     if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
         LOG_DEBUG("playerbots", "floor-guard bot={} action={} refused dest=({:.1f},{:.1f},{:.1f}) from=({:.1f},{:.1f},{:.1f}) dist2d={:.1f} dz={:.1f}",
                   bot->GetName(), getName(), x, y, z, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), dist2d, dz);

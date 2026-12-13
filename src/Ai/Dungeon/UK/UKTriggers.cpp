@@ -5,6 +5,7 @@
  */
 
 #include "UKTriggers.h"
+#include "Playerbots.h"
 #include "AiObjectContext.h"
 #include "Creature.h"
 #include "Log.h"
@@ -261,4 +262,39 @@ bool IngvarShadowAxeTrigger::IsActive()
     {
         return axe && axe->IsAlive();
     });
+}
+
+Unit* UkEngagedProtoDrake(PlayerbotAI* botAI, Player* bot)
+{
+    Unit* best = nullptr;
+    float bestDist = 40.0f;
+    for (ObjectGuid const guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !unit->IsInCombat() || unit->GetEntry() != NPC_ENSLAVED_PROTO_DRAKE)
+            continue;
+        float const dist = bot->GetExactDist2d(unit);
+        if (dist < bestDist)
+        {
+            best = unit;
+            bestDist = dist;
+        }
+    }
+    return best;
+}
+
+bool UkProtoDrakeFrontTrigger::IsActive()
+{
+    if (PlayerbotAI::IsTank(bot) || !bot->IsInCombat())
+        return false;
+
+    Unit* drake = UkEngagedProtoDrake(botAI, bot);
+    if (!drake)
+        return false;
+
+    float const dist = bot->GetExactDist2d(drake);
+    float const reach = drake->GetCombatReach();
+    bool const inBreath = dist < kProtoDrakeBreathRadius + reach + kProtoDrakeMargin && drake->HasInArc(M_PI, bot);
+    bool const inKnock = !PlayerbotAI::IsMelee(bot) && dist < kProtoDrakeKnockRadius + reach + kProtoDrakeMargin;
+    return inBreath || inKnock;
 }

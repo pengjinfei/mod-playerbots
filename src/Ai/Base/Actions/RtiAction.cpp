@@ -5,6 +5,10 @@
  */
 
 #include "RtiAction.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
+#include "LastMovementValue.h"
 #include "Event.h"
 #include "Group.h"
 #include "Log.h"
@@ -15,6 +19,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <list>
+#include <string>
+#include <vector>
 #include <set>
 
 bool RtiAction::Execute(Event event)
@@ -397,6 +404,150 @@ bool TrashCcSapAction::isUseful()
     return role && TrashCcCastTarget(botAI, bot, *role) != nullptr;
 }
 
+namespace
+{
+constexpr float kSapAlertMargin = 2.0f;  // facing drift and the overshoot of a move
+constexpr float kSapPathStep = 1.5f;
+constexpr float kSapFoeRangeTarget = 40.0f;
+constexpr float kSapFoeRangeBot = 30.0f;
+constexpr float kSapStageDist = 19.0f;   // waiting spot short of the pack: Distract (29 yd) still lands 9 yd past the target
+constexpr float kDistractRange = 29.0f;
+constexpr float kDistractRadius = 10.0f;            // Spell.dbc 1725 effect radius
+constexpr uint32 kDistractMs = 10 * IN_MILLISECONDS;  // Spell.dbc 1725 effect 69 base points
+constexpr uint32 kDistractSlackMs = 1500;
+
+// A creature notices a stealthed player in its front half out to this distance (core CanDetectStealthOf with
+// checkAlert, from the live stealth and detection values); behind it, only inside its combat reach. The alert turns
+// it to face the player (CreatureAI::TriggerAlert), which puts the player in its front: about 11 yd for a level 81
+// mob against a level 80 rogue, detection itself about 9 yd.
+float SapAlertRadius(Unit* foe, Player* bot)
+{
+    // Sees through stealth at any range, but only goes for what is within its attack distance.
+    if (foe->HasAuraTypeWithMiscvalue(SPELL_AURA_DETECT_STEALTH, STEALTH_GENERAL))
+        return foe->ToCreature() ? foe->ToCreature()->GetAttackDistance(bot) + foe->GetCombatReach() : 30.0f;
+
+    int32 const detection = 30 + int32(foe->getLevelForTarget(bot) - 1) * 5 +
+                            foe->m_stealthDetect.GetValue(STEALTH_GENERAL) - bot->m_stealth.GetValue(STEALTH_GENERAL);
+    float const radius = float(detection) * 0.3f + foe->GetCombatReach();
+    return radius + radius * 0.08f + 1.5f;
+}
+
+struct SapFoe
+{
+    Unit* unit;
+    float x, y, reach, radius, facing, homeFacing;
+    bool moving, distracted;
+};
+
+std::vector<SapFoe> SapFoes(Player* bot, Unit* target)
+{
+    std::list<Unit*> units;
+    for (std::pair<WorldObject*, float> const around : { std::pair<WorldObject*, float>(target, kSapFoeRangeTarget),
+                                                         std::pair<WorldObject*, float>(bot, kSapFoeRangeBot) })
+    {
+        Acore::AnyUnfriendlyUnitInObjectRangeCheck check(around.first, bot, around.second);
+        Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(around.first, units, check);
+        Cell::VisitObjects(around.first, searcher, around.second);
+    }
+
+    // The same creatures TriggerAlert would turn: hostile, out of combat, not civilian, passive or immune to players.
+    std::set<Unit*> seen;
+    std::vector<SapFoe> foes;
+    for (Unit* unit : units)
+    {
+        Creature* creature = unit->ToCreature();
+        if (!creature || !seen.insert(unit).second || creature->IsInCombat() || creature->IsCivilian() ||
+            creature->HasReactState(REACT_PASSIVE) || creature->IsImmuneToPC() || !creature->IsHostileTo(bot))
+            continue;
+        foes.push_back({ unit, unit->GetPositionX(), unit->GetPositionY(), unit->GetCombatReach(),
+                         SapAlertRadius(unit, bot), unit->GetOrientation(), creature->GetHomePosition().GetOrientation(),
+                         unit->isMoving(), unit->HasUnitState(UNIT_STATE_DISTRACTED) });
+    }
+    return foes;
+}
+
+// Same test as Position::HasInArc(M_PI, spot).
+bool SapFacesSpot(SapFoe const& foe, float facing, float x, float y)
+{
+    float const angle = Position::NormalizeOrientation(std::atan2(y - foe.y, x - foe.x) - facing);
+    return angle <= float(M_PI) / 2.0f || angle >= 3.0f * float(M_PI) / 2.0f;
+}
+
+// trustDistract: the distracted facings last for the whole walk (our own Distract, inside its time budget). Otherwise a
+// distracted creature (someone else's Distract, an alert, ours running out) may turn back to its home facing any moment.
+bool SapSpotHidden(std::vector<SapFoe> const& foes, float x, float y, bool trustDistract)
+{
+    for (SapFoe const& foe : foes)
+    {
+        float const dist = std::hypot(x - foe.x, y - foe.y);
+        if (dist <= foe.reach + 0.5f)
+            return false;
+        if (dist >= foe.radius + kSapAlertMargin)
+            continue;
+        // A walking creature turns on its way: count it as facing everywhere.
+        if (foe.moving || SapFacesSpot(foe, foe.facing, x, y))
+            return false;
+        if (foe.distracted && !trustDistract && SapFacesSpot(foe, foe.homeFacing, x, y))
+            return false;
+    }
+    return true;
+}
+
+// shortcut: samples the straight line, while MoveTo follows the navmesh path; good enough on the open floors packs
+// stand on, sample the real path if a rogue is still spotted on the way in.
+bool SapPathHidden(std::vector<SapFoe> const& foes, float fromX, float fromY, float toX, float toY, bool trustDistract)
+{
+    float const dx = toX - fromX;
+    float const dy = toY - fromY;
+    int const steps = std::max(1, int(std::ceil(std::hypot(dx, dy) / kSapPathStep)));
+    for (int i = 1; i <= steps; ++i)
+    {
+        float const f = float(i) / float(steps);
+        if (!SapSpotHidden(foes, fromX + dx * f, fromY + dy * f, trustDistract))
+            return false;
+    }
+    return true;
+}
+
+// A spot behind the target in melee range, hidden, reached by a hidden walk. msLeft (0: none) is what is left of a
+// Distract: distracted creatures turn back to their home facing when it ends (DistractMovementGenerator::Finalize),
+// so the walk in and the walk back out (the rogue follows the group after the sap) both fit in it.
+bool SapBackSpot(Player* bot, Unit* target, std::vector<SapFoe> const& foes, float targetFacing, uint32 msLeft,
+                 float& x, float& y, float& z)
+{
+    float const backDist = target->GetCombatReach() + 1.0f;
+    for (float const turn : { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f })
+    {
+        float const angle = Position::NormalizeOrientation(targetFacing + float(M_PI) + turn);
+        x = target->GetPositionX() + backDist * std::cos(angle);
+        y = target->GetPositionY() + backDist * std::sin(angle);
+        z = target->GetPositionZ();
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(target, target->GetPositionX(), target->GetPositionY(),
+                                                             target->GetPositionZ(), x, y, z))
+            continue;
+        if (target->GetExactDist2d(x, y) < backDist - 0.5f)
+            continue;
+        if (!SapSpotHidden(foes, x, y, msLeft != 0) ||
+            !SapPathHidden(foes, bot->GetPositionX(), bot->GetPositionY(), x, y, msLeft != 0))
+            continue;
+        if (msLeft)
+        {
+            float const speed = std::max(bot->GetSpeed(MOVE_RUN), 1.0f);
+            if (2.0f * bot->GetExactDist2d(x, y) / speed * IN_MILLISECONDS + kDistractSlackMs > msLeft)
+                continue;
+        }
+        return true;
+    }
+    return false;
+}
+}  // namespace
+
+// Sap is a melee spell (Spell.dbc range index 2: 5 yd plus combat reach). A rogue saps from behind: in front the
+// target notices the rogue long before melee range. So, like a player: Distract the pack so it faces away (all
+// creatures within 10 yd of the spot turn to it for 10 s, no threat, stealth kept), walk in from behind outside
+// every creature's front alert radius, sap. With no hidden way in, no sap: the pack is pulled with the target awake.
+// Replaces a straight walk to 11 yd that never reached melee range (b1-b7: 5 saps in 109 assignments) and stood
+// in the front of whatever faced it (2026-12-13 UK b7 realm 2 death).
 bool TrashCcSapAction::Execute(Event /*event*/)
 {
     TrashCcRole const* role = TrashCcRoleForClass(CLASS_ROGUE);
@@ -407,15 +558,132 @@ bool TrashCcSapAction::Execute(Event /*event*/)
     if (!bot->HasStealthAura())
         return botAI->CastSpell("stealth", bot);
 
-    // 闷棍射程 10 码，核心 CheckRange 还会加上双方的 combat reach（约 +3 码）；同级怪正面约 10.5 码
-    // 就能看穿潜行，所以停在 11 码。曾试过「绕到目标背后 10 码」（run412/413 共 4 场闷棍 0 次落地，
-    // 此前径直走是 5 场 4 次），绕行路线反而穿过怪堆，已退回径直接近。
-    if (bot->GetExactDist2d(target) > 11.5f)
-        return MoveNear(target, 11.0f);
+    auto trace = [&](char const* step, size_t foes, std::string const& extra = "")
+    {
+        LOG_DEBUG("playerbots", "trash cc sap: {} {} on {} ({}) dist={:.1f} foes={} distracted={}{}", bot->GetName(),
+                  step, target->GetName(), target->GetGUID().GetCounter(), bot->GetExactDist2d(target), foes,
+                  target->HasUnitState(UNIT_STATE_DISTRACTED), extra);
+    };
 
-    // 先走 CanCastSpell：失败原因会进 Playerbots.log（LogInGroupOnly = 0 时），直接 CastSpell 失败是静默的。
-    if (!botAI->CanCastSpell("sap", target))
-        return false;
+    // Waiting (out of energy, Distract cooling down, no hidden way yet) holds the rogue where it is: a false return
+    // hands the tick to follow / return-to-stay, which walks it back to the group and wastes the Distract window.
+    // Only before the pull, and only on a spot no creature can see.
+    bool const beforePull = !target->IsInCombat() && !TrashCcGroupInCombat(bot);
 
-    return botAI->CastSpell("sap", target);
+    // In melee range the target sees the rogue unless its back is turned; sap either way, it is the last chance.
+    if (bot->IsWithinMeleeRange(target))
+    {
+        trace("sap", 0);
+        // 先走 CanCastSpell：失败原因会进 Playerbots.log（LogInGroupOnly = 0 时），直接 CastSpell 失败是静默的。
+        if (botAI->CanCastSpell("sap", target))
+            return botAI->CastSpell("sap", target);
+        return beforePull;
+    }
+
+    std::vector<SapFoe> const foes = SapFoes(bot, target);
+
+    uint32 const now = getMSTime();
+    uint32 const sinceDistract = distractMs ? getMSTimeDiff(distractMs, now) : kDistractMs;
+    bool const ownDistract = sinceDistract < kDistractMs && target->HasUnitState(UNIT_STATE_DISTRACTED);
+
+    // A walk under way that is no longer hidden (Distract wore off, a creature turned) stops before it gets seen.
+    if (bot->isMoving())
+    {
+        LastMovement const& last = AI_VALUE(LastMovement&, "last movement");
+        if (!SapPathHidden(foes, bot->GetPositionX(), bot->GetPositionY(), last.lastMoveToX, last.lastMoveToY,
+                           ownDistract))
+        {
+            bot->StopMoving();
+            trace("stop", foes.size());
+            return true;
+        }
+    }
+
+    float x, y, z;
+    if (SapBackSpot(bot, target, foes, target->GetOrientation(), ownDistract ? kDistractMs - sinceDistract : 0, x, y,
+                    z))
+    {
+        trace("approach", foes.size());
+        return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true);
+    }
+
+    float const dx = target->GetPositionX() - bot->GetPositionX();
+    float const dy = target->GetPositionY() - bot->GetPositionY();
+    float const dist = std::max(std::hypot(dx, dy), 0.1f);
+
+    // Distract a spot past the target so the pack turns its back to us. A creature beyond the spot would turn to face
+    // us, so try spots further out until the predicted facings open a hidden way in.
+    uint32 const distractId = AI_VALUE2(uint32, "spell id", "distract");
+    if (distractId && sinceDistract >= kDistractMs && !target->HasUnitState(UNIT_STATE_DISTRACTED) &&
+        !bot->GetSpellHistory()->HasCooldown(distractId))
+    {
+        for (float const past : { 4.0f, 6.0f, 8.0f, 9.0f })
+        {
+            float const px = target->GetPositionX() + dx / dist * past;
+            float const py = target->GetPositionY() + dy / dist * past;
+            float const pz = target->GetPositionZ();
+            if (bot->GetExactDist2d(px, py) > kDistractRange)
+                break;
+            if (!bot->IsWithinLOS(px, py, pz + 1.0f))
+                continue;
+            std::vector<SapFoe> turned = foes;
+            std::string hit;
+            for (SapFoe& foe : turned)
+            {
+                if (std::hypot(px - foe.x, py - foe.y) > kDistractRadius - 0.5f)
+                    continue;
+                foe.facing = std::atan2(py - foe.y, px - foe.x);
+                foe.moving = false;  // MoveDistract stops a walker too
+                foe.distracted = true;
+                hit += " " + std::to_string(foe.unit->GetGUID().GetCounter());
+            }
+            if (!SapBackSpot(bot, target, turned, std::atan2(py - target->GetPositionY(), px - target->GetPositionX()),
+                             kDistractMs, x, y, z))
+                continue;
+            if (botAI->CanCastSpell(distractId, px, py, pz) && botAI->CastSpell(distractId, px, py, pz))
+            {
+                distractMs = now;
+                trace("distract", foes.size(), " past=" + std::to_string(int(past)) + " turned=" + hit);
+                return true;
+            }
+            break;
+        }
+    }
+
+    // Too far to Distract past the target: close in to a hidden spot short of the pack - on the line to it, or a
+    // little to either side, nearest first.
+    if (dist > kSapStageDist + 3.0f)
+    {
+        float const toBot = std::atan2(-dy, -dx);
+        for (float const stage : { kSapStageDist, kSapStageDist + 3.0f, kSapStageDist + 6.0f })
+        {
+            if (stage > dist - 1.0f)
+                break;
+            for (float const turn : { 0.0f, 0.5f, -0.5f })
+            {
+                float const sx = target->GetPositionX() + stage * std::cos(toBot + turn);
+                float const sy = target->GetPositionY() + stage * std::sin(toBot + turn);
+                x = sx;
+                y = sy;
+                z = bot->GetPositionZ();
+                // A wall cut the line short: the same clipped spot would come back every tick (clamped-move livelock).
+                if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                     bot->GetPositionZ(), x, y, z) ||
+                    std::hypot(x - sx, y - sy) >= 1.0f || !SapSpotHidden(foes, x, y, false) ||
+                    !SapPathHidden(foes, bot->GetPositionX(), bot->GetPositionY(), x, y, false))
+                    continue;
+                trace("stage", foes.size());
+                return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true);
+            }
+        }
+    }
+
+    if (beforePull && SapSpotHidden(foes, bot->GetPositionX(), bot->GetPositionY(), ownDistract))
+    {
+        trace("hold", foes.size());
+        return true;
+    }
+
+    trace("no-hidden-way", foes.size());
+    return false;
 }

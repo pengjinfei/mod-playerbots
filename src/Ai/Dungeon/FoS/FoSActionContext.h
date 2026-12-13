@@ -19,6 +19,8 @@ public:
         creators["attack corrupted soul fragment"] = &WotlkDungeonFoSActionContext::attack_corrupted_soul_fragment;
         creators["bronjahm group position"] = &WotlkDungeonFoSActionContext::bronjahm_group_position;
         creators["devourer of souls"] = &WotlkDungeonFoSActionContext::devourer_of_souls;
+        creators["bronjahm fear ward"] = &WotlkDungeonFoSActionContext::bronjahm_fear_ward;
+        creators["move from reaper nova"] = &WotlkDungeonFoSActionContext::move_from_reaper_nova;
     }
 private:
     static Action* move_from_bronjahm(PlayerbotAI* botAI) { return new MoveFromBronjahmAction(botAI); }
@@ -28,6 +30,8 @@ private:
     }
     static Action* bronjahm_group_position(PlayerbotAI* botAI) { return new BronjahmGroupPositionAction(botAI); }
     static Action* devourer_of_souls(PlayerbotAI* botAI) { return new DevourerOfSoulsAction(botAI); }
+    static Action* bronjahm_fear_ward(PlayerbotAI* botAI) { return new BronjahmFearWardAction(botAI); }
+    static Action* move_from_reaper_nova(PlayerbotAI* botAI) { return new MoveFromReaperNovaAction(botAI); }
 };
 
 #endif

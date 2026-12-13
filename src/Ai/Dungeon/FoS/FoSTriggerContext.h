@@ -19,6 +19,9 @@ public:
         creators["move from bronjahm"] = &WotlkDungeonFoSTriggerContext::move_from_bronjahm;
         creators["switch to soul fragment"] = &WotlkDungeonFoSTriggerContext::switch_to_soul_fragment;
         creators["devourer of souls"] = &WotlkDungeonFoSTriggerContext::devourer_of_souls;
+        creators["bronjahm tremor totem"] = &WotlkDungeonFoSTriggerContext::bronjahm_tremor_totem;
+        creators["bronjahm fear ward"] = &WotlkDungeonFoSTriggerContext::bronjahm_fear_ward;
+        creators["reaper frost nova"] = &WotlkDungeonFoSTriggerContext::reaper_frost_nova;
     }
 
 private:
@@ -26,6 +29,9 @@ private:
     static Trigger* switch_to_soul_fragment(PlayerbotAI* botAI) { return new SwitchToSoulFragment(botAI); }
     static Trigger* bronjahm_position(PlayerbotAI* botAI) { return new BronjahmPositionTrigger(botAI); }
     static Trigger* devourer_of_souls(PlayerbotAI* botAI) { return new DevourerOfSoulsTrigger(botAI); }
+    static Trigger* bronjahm_tremor_totem(PlayerbotAI* botAI) { return new BronjahmTremorTotemTrigger(botAI); }
+    static Trigger* bronjahm_fear_ward(PlayerbotAI* botAI) { return new BronjahmFearWardTrigger(botAI); }
+    static Trigger* reaper_frost_nova(PlayerbotAI* botAI) { return new ReaperFrostNovaTrigger(botAI); }
 };
 
 #endif

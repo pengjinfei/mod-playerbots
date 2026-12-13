@@ -16,6 +16,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+class BronjahmTremorTotemMultiplier : public Multiplier
+{
+public:
+    BronjahmTremorTotemMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "bronjahm tremor totem") {}
+    float GetValue(Action* action) override;
+};
+
 class AttackFragmentMultiplier : public Multiplier
 {
 public:

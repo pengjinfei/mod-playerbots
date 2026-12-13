@@ -14,14 +14,21 @@ enum ForgeOfSoulsBronjahmIDs
 {
     // Bronjahm
     NPC_CORRUPTED_SOUL_FRAGMENT = 36535,
+    NPC_SOULGUARD_REAPER = 36499,
+    NPC_WELL_OF_SOULS = 36536,
 
     SPELL_CORRUPT_SOUL          = 68839,
     SPELL_SOULSTORM_VISUAL      = 68870,
     SPELL_SOULSTORM_VISUAL2     = 68904,
     SPELL_SOULSTORM             = 68872,
+    SPELL_FEAR_WARD = 6346,
+    SPELL_TREMOR_TOTEM          = 8143,
 
     // Devourer of Souls
+    SPELL_PHANTOM_BLAST         = 68982,
+    SPELL_PHANTOM_BLAST_H       = 70322,
     SPELL_WAILING_SOULS         = 68899,
+    SPELL_WAILING_SOULS_TARGETING = 68912,
     SPELL_WAILING_SOULS_PERIODIC   = 68875,
     SPELL_WAILING_SOULS_PERIODIC_2 = 68876,
 };
@@ -44,6 +51,34 @@ class BronjahmPositionTrigger : public Trigger
 {
 public:
     BronjahmPositionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "bronjahm position") {}
+    bool IsActive() override;
+};
+
+// From his teleport at 35% to his death: rooted in the middle, Soulstorm outside 10 yd, Fear inside it.
+bool BronjahmStormPhase(Unit* boss);
+
+class BronjahmTremorTotemTrigger : public Trigger
+{
+public:
+    BronjahmTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "bronjahm tremor totem") {}
+    bool IsActive() override;
+};
+
+class BronjahmFearWardTrigger : public Trigger
+{
+public:
+    BronjahmFearWardTrigger(PlayerbotAI* botAI) : Trigger(botAI, "bronjahm fear ward") {}
+    bool IsActive() override;
+};
+
+// Soulguard Reaper's Frost Nova (heroic 70209): instant, damage to everyone within 15 yd of him.
+float constexpr REAPER_NOVA_RADIUS = 15.0f;
+bool ReaperNovaReaches(Player* bot, float x, float y, float margin);
+
+class ReaperFrostNovaTrigger : public Trigger
+{
+public:
+    ReaperFrostNovaTrigger(PlayerbotAI* botAI) : Trigger(botAI, "reaper frost nova") {}
     bool IsActive() override;
 };
 

@@ -8,6 +8,7 @@
 #define PLAYERBOTS_FOSACTIONS_H
 
 #include "AttackAction.h"
+#include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Position.h"
 
@@ -17,6 +18,21 @@ class MoveFromBronjahmAction : public MovementAction
 {
 public:
     MoveFromBronjahmAction(PlayerbotAI* botAI) : MovementAction(botAI, "move from bronjahm") {}
+    bool Execute(Event event) override;
+};
+
+// Fear Ward on himself, not on the main tank (the class buff): named apart from the priest's "fear ward" actions.
+class BronjahmFearWardAction : public CastBuffSpellAction
+{
+public:
+    BronjahmFearWardAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "fear ward") {}
+    std::string const getName() override { return "bronjahm fear ward"; }
+};
+
+class MoveFromReaperNovaAction : public MovementAction
+{
+public:
+    MoveFromReaperNovaAction(PlayerbotAI* botAI) : MovementAction(botAI, "move from reaper nova") {}
     bool Execute(Event event) override;
 };
 

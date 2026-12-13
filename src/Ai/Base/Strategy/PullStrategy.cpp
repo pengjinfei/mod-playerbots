@@ -159,7 +159,10 @@ void PullStrategy::RequestPull(Unit* target, bool resetTime)
     SetTarget(target);
     pendingToStart = true;
     if (resetTime)
+    {
         pullStartTime = time(nullptr);
+        engageMs = 0;
+    }
 }
 
 void PullStrategy::OnPullStarted() { pendingToStart = false; }
@@ -167,6 +170,7 @@ void PullStrategy::OnPullStarted() { pendingToStart = false; }
 void PullStrategy::OnPullEnded()
 {
     pullStartTime = 0;
+    engageMs = 0;
     pendingToStart = false;
     SetTarget(nullptr);
 }

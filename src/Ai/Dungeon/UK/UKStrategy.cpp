@@ -30,6 +30,10 @@ WotlkDungeonUKStrategy::WotlkDungeonUKStrategy(PlayerbotAI* ai) : TrashCcPullStr
 void WotlkDungeonUKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     TrashCcPullStrategy::InitTriggers(triggers);
+    // Enslaved Proto-Drake trash: flank or rear, out of Flame Breath (and Knock Away for ranged).
+    triggers.push_back(new TriggerNode("uk proto-drake front",
+             { NextAction("uk proto-drake rear flank", ACTION_MOVE + 5) }));
+
     // Prince Keleseth
     triggers.push_back(new TriggerNode("keleseth frost tomb",
              { NextAction("attack frost tomb", ACTION_RAID + 1) }));

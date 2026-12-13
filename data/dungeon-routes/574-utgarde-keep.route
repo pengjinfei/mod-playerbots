@@ -12,7 +12,7 @@ node 74 218.4 -59.5 25.3
 node 90 233.0 -53.0 25.3
 node 106 247.6 -46.4 25.3
 pack 114 268.9 -73.5 24.8 radius=0.0 side=1 elite=1 spawns=125899 # 1xDragonflayer Metalworker
-pack 114 263.9 -60.3 24.7 radius=8.9 side=0 elite=3 spawns=125900,125906,125907 # 1xDragonflayer Metalworker, 2xDragonflayer Weaponsmith
+pack 114 263.9 -60.3 24.7 radius=8.9 side=0 elite=3 spawns=125900,125906,125907 pull=28 from=240.0,-64.0,24.7 # 1xDragonflayer Metalworker, 2xDragonflayer Weaponsmith
 pack 118 260.6 -41.4 24.7 radius=4.6 side=0 elite=2 spawns=125894,125908 # 1xDragonflayer Metalworker, 1xDragonflayer Weaponsmith
 pack 118 254.0 -27.7 24.8 radius=0.0 side=0 elite=1 spawns=125895 # 1xDragonflayer Metalworker
 node 126 266.3 -39.7 25.3
@@ -24,9 +24,9 @@ node 178 311.8 -17.5 23.6
 pack 186 362.3 -52.6 22.8 radius=0.0 side=1 elite=1 spawns=125898 # 1xDragonflayer Metalworker
 node 194 323.0 -6.0 23.4
 pack 196 349.6 -39.3 24.8 radius=0.0 side=0 elite=1 spawns=125904 # 1xDragonflayer Forge Master
-pack 205 385.8 -16.2 24.8 radius=0.0 side=0 elite=1 spawns=125905 pull=25 from=375.0,-28.0,24.7 # 1xDragonflayer Forge Master
-pack 206 331.6 0.8 22.8 radius=0.0 side=0 elite=1 spawns=125897 # 1xDragonflayer Metalworker
-pack 214 347.6 4.6 24.7 radius=0.0 side=0 elite=1 spawns=125903 # 1xDragonflayer Forge Master
+pack 205 385.8 -16.2 24.8 radius=0.0 side=0 elite=1 spawns=125905 pull=28 from=382.0,-44.0,22.75 fight=378.0,-48.0,22.75 # 1xDragonflayer Forge Master
+pack 206 331.6 0.8 22.8 radius=0.0 side=0 elite=1 spawns=125897 pull=28 from=326.0,-24.0,22.75 # 1xDragonflayer Metalworker
+pack 214 347.6 4.6 24.7 radius=0.0 side=0 elite=1 spawns=125903 pull=28 from=323.0,-6.0,22.75 # 1xDragonflayer Forge Master
 node 214 336.3 8.9 23.3
 pack 222 334.3 18.6 22.8 radius=0.0 side=0 elite=1 spawns=125896 # 1xDragonflayer Metalworker
 node 230 346.1 21.5 23.3
@@ -47,10 +47,10 @@ pack 391 377.7 183.2 30.9 radius=0.0 side=1 elite=1 spawns=1971383 # 1xProto-Dra
 pack 403 316.4 170.3 30.9 radius=0.0 side=0 elite=1 spawns=125949 # 1xEnslaved Proto-Drake
 node 403 339.6 178.4 31.3
 node 419 336.2 194.0 31.4
-pack 435 335.7 206.5 30.9 radius=7.9 side=0 elite=3 spawns=125948,1971384,1971385 # 1xEnslaved Proto-Drake, 2xProto-Drake Handler
+pack 435 335.7 206.5 30.9 radius=7.9 side=0 elite=3 spawns=125948,1971384,1971385 cc=0 # 1xEnslaved Proto-Drake, 2xProto-Drake Handler
 node 435 332.7 209.6 31.4
 node 451 329.2 225.2 31.3
-pack 466 328.1 254.2 30.8 radius=4.9 side=0 elite=3 spawns=126030,126031,126040 # 2xDragonflayer Strategist, 1xDragonflayer Runecaster
+pack 466 328.1 254.2 30.8 radius=4.9 side=0 elite=3 spawns=126030,126031,126040 cc=0 # 2xDragonflayer Strategist, 1xDragonflayer Runecaster
 node 466 320.0 234.7 30.8
 node 482 304.3 237.0 32.4
 node 503 284.4 235.3 38.9
@@ -88,9 +88,9 @@ node 849 98.3 121.7 66.2
 node 865 102.1 106.2 66.0
 pack 881 108.8 88.2 65.9 radius=0.0 side=0 elite=1 spawns=125976 # 1xDragonflayer Overseer
 node 881 105.9 90.6 66.2
-pack 897 132.5 79.7 65.8 radius=4.1 side=0 elite=3 spawns=126027,126034,126043 # 1xDragonflayer Strategist, 1xDragonflayer Runecaster, 1xDragonflayer Ironhelm
+pack 897 132.5 79.7 65.8 radius=4.1 side=0 elite=3 spawns=126027,126034,126043 cc=0 # 1xDragonflayer Strategist, 1xDragonflayer Runecaster, 1xDragonflayer Ironhelm
 node 897 109.8 75.1 66.2
-pack 909 113.3 49.0 65.8 radius=12.3 side=0 elite=3 spawns=125875,125876,125995,126028,126035,126044 # 2xFrenzied Geist, 1xSavage Worg, 1xDragonflayer Strategist, 1xDragonflayer Runecaster, 1xDragonflayer Ironhelm
+pack 909 113.3 49.0 65.8 radius=12.3 side=0 elite=3 spawns=125875,125876,125995,126028,126035,126044 cc=0 # 2xFrenzied Geist, 1xSavage Worg, 1xDragonflayer Strategist, 1xDragonflayer Runecaster, 1xDragonflayer Ironhelm
 node 917 101.0 69.7 67.8
 node 937 98.0 85.5 78.9
 pack 952 88.3 96.9 86.8 radius=1.9 side=0 elite=1 spawns=125998,126033 pull=25 from=99.9,109.6,87.3 # 1xSavage Worg, 1xDragonflayer Strategist
@@ -153,7 +153,7 @@ node 1713 212.2 -161.5 191.1
 pack 1729 209.1 -187.9 200.0 radius=0.0 side=0 elite=1 spawns=1971380 # 1xEnslaved Proto-Drake
 node 1729 197.5 -167.8 189.9
 node 1746 182.8 -174.0 184.5
-pack 1758 157.2 -177.2 180.6 radius=7.3 side=0 elite=2 spawns=125886,125993,125994,126051 # 1xDragonflayer Bonecrusher, 2xSavage Worg, 1xDragonflayer Spiritualist
+pack 1758 157.2 -177.2 180.6 radius=7.3 side=0 elite=2 spawns=125886,125993,125994,126051 cc=0 # 1xDragonflayer Bonecrusher, 2xSavage Worg, 1xDragonflayer Spiritualist
 node 1766 169.5 -185.5 181.0
 pack 1770 103.3 -203.6 174.5 radius=0.0 side=1 elite=1 spawns=125978 # 1xDragonflayer Worker
 pack 1770 91.9 -190.1 174.2 radius=0.0 side=1 elite=1 spawns=125979 # 1xDragonflayer Worker
