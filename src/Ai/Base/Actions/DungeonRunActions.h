@@ -82,7 +82,8 @@ private:
     static constexpr float GOSSIP_POST = 5.0f;            // a repeat=1 gossip's creature this close to its point is back
     static constexpr float START_NODE_RANGE = 25.0f;      // a leader this close to a route node joins the route there
     static constexpr float START_AT_ENTRANCE = 30.0f;     // ... unless that node is this close to the entrance
-    static constexpr uint32 SPOT_GAP_MS = 10000;          // not run this long (the leader fought): a pull spot is waited at anew
+    static constexpr uint32 SPOT_GAP_MS = 10000;          // not run this long and far off the spot: it is waited at anew
+    static constexpr float SPOT_RESTART_DISTANCE = 40.0f; // farther than a fight at the spot drags the leader
     static constexpr uint32 SPOT_WAIT_MS = 120000;        // at a pull spot, wait this long for a pack out of reach
     static constexpr float SPOT_HEIGHT_TOLERANCE = 8.0f;  // over a pull spot within this height counts as at it
     static constexpr uint32 STOP_LEVEL_TRIES = 6;        // a stop short of a pack whose path ends below it moves...

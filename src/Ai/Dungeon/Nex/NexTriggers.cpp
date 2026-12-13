@@ -123,6 +123,12 @@ bool ChaoticRiftTrigger::IsActive()
     // boss 掉到 51% 以下挂盾后血量就此不动（attempt1 从 55 秒起 31 秒零伤害），
     // 直到全队在 76–86 秒崩盘，boss 停在 33–45%。
     // 所以裂隙必须一出现就转火，而不是等护盾。
+    // Only in Anomalus' fight. On the way the trash Chaotic Rift of pack 1190 stood out of combat 32 yd from the
+    // damage dealers at the pull spot: this switched their target to it every other tick and "dps assist" switched it
+    // back to the Mana-Surges on the tank, so none of them cast for eight minutes and the run stalled at 1181 yd
+    // (reg_a realm 1). A trash rift is killed with its pack like any other member.
+    if (!FindThreatTarget(bot, "anomalus"))
+        return false;
     return FindNearestChaoticRift(botAI, bot, context) != nullptr;
 }
 

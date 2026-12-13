@@ -42,6 +42,8 @@ bool DungeonRunAdvanceAction::isUseful()
 {
     if ((!bot->IsAlive() || bot->IsInCombat()) && (_backtracking || _backtrackWaitSinceMs))
         ReleaseGroup();
+    if (!bot->IsAlive())
+        _spotItem = UINT32_MAX;  // run back after a death (body beside the spot too): its wait starts anew
     // Let the existing recovery approach combat holders excluded by the target selector's LOS check.
     // Not while charmed: the packs read as friends, so every summoned pack left was taken as cleared - the Argent
     // Priestess mind-controlled the leader mid-fight and the east soldiers were never pulled (toc-1208c realm 4).
@@ -56,16 +58,22 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (!route)
         return false;
 
-    // Not run for a while means the leader fought (this action does not run while it has attackers): a pull spot's
-    // wait starts anew. The Nexus leader's own fights while waiting there were 1-4 s, a pull of the pack far longer.
-    // Not reset by the group's own waits, which run here: a member fighting on kept the Nexus leader's wait at the
-    // Crystalline Protector's spot restarting for 8 minutes (reg_b realm 1) when it was reset by the spot's code.
+    // Back from far off (the run back after a wipe, a teleport) a pull spot's wait starts anew; fights at the spot
+    // count as waiting there. Restarted after every fight, the Nexus leader's wait at the Crystalline Protector's
+    // spot never ran out: the garden's Crystalline Frayers cannot die before Ormorok (they turn into seed pods and
+    // get up again) and kept coming about once a minute, and the run stood there until the harness stopped it
+    // (nx_rift realms 1 and 4). Only ticks this action runs count (not while the leader has attackers).
     uint32 const tickMs = getMSTime();
-    if (_spotItem != UINT32_MAX && getMSTimeDiff(_spotLastMs, tickMs) > SPOT_GAP_MS)
+    if (_spotItem < route->items.size() && getMSTimeDiff(_spotLastMs, tickMs) > SPOT_GAP_MS)
     {
-        LOG_DEBUG("playerbots", "dungeon-run bot={} pull spot wait of item={} restarted after {} ms away",
-                  bot->GetName(), _spotItem, getMSTimeDiff(_spotLastMs, tickMs));
-        _spotItem = UINT32_MAX;
+        DungeonRouteItem const& spot = route->items[_spotItem];
+        float const away = bot->GetExactDist2d(spot.fromX, spot.fromY);
+        if (away > SPOT_RESTART_DISTANCE)
+        {
+            LOG_DEBUG("playerbots", "dungeon-run bot={} pull spot wait of item={} restarted: back from {:.0f} yd off",
+                      bot->GetName(), _spotItem, away);
+            _spotItem = UINT32_MAX;
+        }
     }
     _spotLastMs = tickMs;
 
