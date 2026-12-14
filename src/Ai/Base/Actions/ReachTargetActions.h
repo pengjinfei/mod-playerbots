@@ -77,6 +77,9 @@ public:
     bool ChasesEnemy() const override { return false; }
     bool isUseful() override;
     bool Execute(Event event) override;
+
+private:
+    bool StepIntoSight(Unit* target);
 };
 
 class ReachPartyMemberToResurrectAction : public ReachTargetAction

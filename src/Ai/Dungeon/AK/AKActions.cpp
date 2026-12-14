@@ -9,6 +9,8 @@
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
+#include <cmath>
+
 bool AttackNadoxGuardianAction::Execute(Event /*event*/)
 {
     Unit* target = FindThreatTarget(bot, "ahn'kahar guardian");
@@ -80,32 +82,51 @@ bool AvoidFlameSphereAction::Execute(Event /*event*/)
     return true;
 }
 
+// Straight out of an area cast's reach, or along the wall when a wall is in the way. Moving off the Forgotten One's
+// target instead (its victim, the tank) left the priest 3 yd inside two crashes aimed at her (ak-run-2026-12-13 a1
+// realm4: 8.9k + 10.5k, dead); the rogue stood 3 yd off Jedoga through her Cyclone Strike, 21.7k (a1 realm5, dead).
+bool AkDodgeAreaCastAction::Execute(Event /*event*/)
+{
+    Position centre;
+    float clear;
+    if (!AkAreaCastToDodge(bot, botAI, centre, clear))
+        return false;
+    float const away = bot->GetExactDist2d(centre.GetPositionX(), centre.GetPositionY()) > 0.1f
+                           ? centre.GetAbsoluteAngle(bot->GetPositionX(), bot->GetPositionY())
+                           : bot->GetOrientation();
+    for (float const turn : {0.0f, float(M_PI) / 4, -float(M_PI) / 4, float(M_PI) / 2, -float(M_PI) / 2})
+    {
+        float x = centre.GetPositionX() + std::cos(away + turn) * (clear + 1.0f);
+        float y = centre.GetPositionY() + std::sin(away + turn) * (clear + 1.0f);
+        float z = bot->GetPositionZ();
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                            bot->GetPositionZ(), x, y, z) ||
+            centre.GetExactDist2d(x, y) < clear)
+            continue;
+        LOG_DEBUG("playerbots", "ak-dodge bot={} from=({:.1f},{:.1f}) centre=({:.1f},{:.1f}) to=({:.1f},{:.1f})",
+                  bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), centre.GetPositionX(),
+                  centre.GetPositionY(), x, y);
+        return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED);
+    }
+    return false;
+}
+
+bool TwilightBackToHoldAction::Execute(Event /*event*/)
+{
+    LOG_DEBUG("playerbots", "ak-darkcaster-standoff bot={} from=({:.1f},{:.1f}) back to the hold", bot->GetName(),
+              bot->GetPositionX(), bot->GetPositionY());
+    return MoveTo(bot->GetMapId(), TWILIGHT_HOLD_X, TWILIGHT_HOLD_Y, TWILIGHT_HOLD_Z, false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool AvoidShadowCrashAction::Execute(Event /*event*/)
 {
-    // Could check all enemy units in range as it's possible to pull multiple of these mobs.
-    // They should really be killed 1 by 1, multipulls are messy so we just handle singles for now
-    Unit* unit = FindThreatTarget(bot, "forgotten one");
-    if (!unit) { return false; }
+    // Dodging the crashes themselves is "ak dodge area cast". Ranged members passively spread, to avoid AoE overlap.
+    if (!FindThreatTarget(bot, "forgotten one")) { return false; }
 
-    Unit* victim = nullptr;
     float radius = 10.0f;
     float targetDist = radius + 2.0f;
 
-    // Actively move if targeted by a shadow crash.
-    // Spell check not needed, they don't have any other non-instant casts
-    if (unit->HasUnitState(UNIT_STATE_CASTING))
-    {
-        // This doesn't seem to avoid casts very well, perhaps because this isn't checked while allies are casting.
-        victim = botAI->GetUnit(unit->GetTarget());
-        float distance = bot->GetExactDist2d(victim->GetPosition());
-
-        if (victim && distance < radius)
-        {
-            return MoveAway(victim, targetDist - distance);
-        }
-    }
-
-    // Otherwise ranged members passively spread, to avoid AoE overlap
     if (PlayerbotAI::IsMelee(bot)) { return false; }
 
     GuidVector members = AI_VALUE(GuidVector, "group members");

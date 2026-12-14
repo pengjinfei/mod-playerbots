@@ -76,10 +76,14 @@ public:
     CastKickAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "kick") {}
 };
 
-class CastFeintAction : public CastBuffSpellAction
+// Feint's threat drop needs an enemy in melee range (its first effect targets one); cast as a self buff it never went
+// off, and with it went its 50% cut of area damage (ak-run-2026-12-13 b14: 0 casts in 16 runs).
+class CastFeintAction : public CastMeleeSpellAction
 {
 public:
-    CastFeintAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "feint") {}
+    CastFeintAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "feint") {}
+    // It breaks stealth, and with it a Vanish taken while it was cooling down.
+    bool isUseful() override { return !bot->HasStealthAura() && CastMeleeSpellAction::isUseful(); }
 };
 
 class CastColdBloodAction : public CastBuffSpellAction

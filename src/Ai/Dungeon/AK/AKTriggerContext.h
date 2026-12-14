@@ -19,7 +19,10 @@ public:
         creators["jedoga volunteer"] = &WotlkDungeonOKTriggerContext::jedoga_volunteer;
         creators["jedoga worshipper"] = &WotlkDungeonOKTriggerContext::jedoga_worshipper;
         creators["taldaram embrace"] = &WotlkDungeonOKTriggerContext::taldaram_embrace;
+        creators["eye of taldaram dying"] = &WotlkDungeonOKTriggerContext::eye_of_taldaram_dying;
         creators["shadow crash"] = &WotlkDungeonOKTriggerContext::shadow_crash;
+        creators["ak area cast"] = &WotlkDungeonOKTriggerContext::ak_area_cast;
+        creators["twilight darkcaster standoff"] = &WotlkDungeonOKTriggerContext::twilight_darkcaster_standoff;
         creators["taldaram flame sphere"] = &WotlkDungeonOKTriggerContext::taldaram_flame_sphere;
     }
 private:
@@ -27,7 +30,10 @@ private:
     static Trigger* jedoga_volunteer(PlayerbotAI* botAI) { return new JedogaVolunteerTrigger(botAI); }
     static Trigger* jedoga_worshipper(PlayerbotAI* botAI) { return new JedogaWorshipperTrigger(botAI); }
     static Trigger* taldaram_embrace(PlayerbotAI* botAI) { return new TaldaramEmbraceTrigger(botAI); }
+    static Trigger* eye_of_taldaram_dying(PlayerbotAI* botAI) { return new EyeOfTaldaramDyingTrigger(botAI); }
     static Trigger* shadow_crash(PlayerbotAI* botAI) { return new ShadowCrashTrigger(botAI); }
+    static Trigger* ak_area_cast(PlayerbotAI* botAI) { return new AkDodgeAreaCastTrigger(botAI); }
+    static Trigger* twilight_darkcaster_standoff(PlayerbotAI* botAI) { return new TwilightDarkcasterStandoffTrigger(botAI); }
     static Trigger* taldaram_flame_sphere(PlayerbotAI* botAI) { return new TaldaramFlameSphereTrigger(botAI); }
 };
 

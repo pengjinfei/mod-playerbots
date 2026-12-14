@@ -45,6 +45,20 @@ public:
     bool Execute(Event event) override;
 };
 
+class AkDodgeAreaCastAction : public MovementAction
+{
+public:
+    AkDodgeAreaCastAction(PlayerbotAI* botAI) : MovementAction(botAI, "ak dodge area cast") {}
+    bool Execute(Event event) override;
+};
+
+class TwilightBackToHoldAction : public MovementAction
+{
+public:
+    TwilightBackToHoldAction(PlayerbotAI* botAI) : MovementAction(botAI, "twilight back to hold") {}
+    bool Execute(Event event) override;
+};
+
 class AvoidShadowCrashAction : public MovementAction
 {
 public:

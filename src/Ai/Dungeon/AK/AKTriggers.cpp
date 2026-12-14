@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include <mutex>
+#include <unordered_map>
 #include <cmath>
 #include <limits>
 #include "ThreatHelpers.h"
@@ -120,10 +122,31 @@ static bool FlameSphereStillAway(Player* bot, float& x, float& y)
     return true;
 }
 
+// While he casts Conjure Flame Sphere (3 s): they will spawn on him, and the first walks to where his victim stood as
+// the cast began. Players move on the cast bar; waiting for the spheres left 3 s to cross up to 22 yd, and a priest
+// and a mage still inside 18 yd (Sear Beam's radius) when the burn began died in 2 s (regress-gd-2026-12-12 r2 realm4,
+// regress-2026-12-11 r6 realm6).
+static bool FlameSphereCastLayout(Player* bot, float& startX, float& startY, float& way)
+{
+    Creature* taldaram = bot->FindNearestCreature(NPC_TALDARAM_OK, TALDARAM_SPHERE_SIGHT);
+    if (!taldaram)
+        return false;
+    Spell* const spell = taldaram->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (!spell || spell->m_spellInfo->Id != SPELL_CONJURE_FLAME_SPHERE_OK ||
+        lastSphereCast.instanceId != taldaram->GetInstanceId() || lastSphereCast.taldaram != taldaram->GetGUID() ||
+        getMSTimeDiff(lastSphereCast.atMs, getMSTime()) > TALDARAM_SPHERE_CAST_SAME_MS)
+        return false;
+    startX = taldaram->GetPositionX();
+    startY = taldaram->GetPositionY();
+    way = taldaram->GetAngle(lastSphereCast.x, lastSphereCast.y);
+    return true;
+}
+
 bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
 {
     float startX, startY, way;
-    if (!FlameSphereLayout(bot, startX, startY, way) && !FlameSphereStillLayout(bot, startX, startY, way))
+    if (!FlameSphereLayout(bot, startX, startY, way) && !FlameSphereStillLayout(bot, startX, startY, way) &&
+        !FlameSphereCastLayout(bot, startX, startY, way))
     {
         if (!FlameSphereStillAway(bot, x, y))
             return false;
@@ -142,6 +165,31 @@ bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
     static constexpr std::array<Spot, 3> spots = {{{float(M_PI), TALDARAM_SPHERE_SAFE_DISTANCE},
                                                    {float(M_PI) / 4.0f, TALDARAM_SPHERE_DIAGONAL_DISTANCE},
                                                    {-float(M_PI) / 4.0f, TALDARAM_SPHERE_DIAGONAL_DISTANCE}}};
+    // The side Taldaram's target goes to, not each one's nearest: he follows the tank, and the one who took another side
+    // was 40 yd from the others when his Embrace of the Vampyr came; nobody reached him, the shaman and the mage were
+    // drained to death (ak-run-2026-12-13 b9 realms 8 and 3: four went one way, the fifth the other).
+    Unit* toward = bot;
+    if (Creature* taldaram = bot->FindNearestCreature(NPC_TALDARAM_OK, TALDARAM_SPHERE_SIGHT))
+        if (Player* victim = taldaram->GetVictim() ? taldaram->GetVictim()->ToPlayer() : nullptr)
+            if (victim != bot && victim->IsAlive() && bot->IsInSameRaidWith(victim))
+                toward = victim;
+    // Kept once picked: with the tank on the move the nearest side to it changed tick by tick, the others turned back
+    // and forth 9 yd from the spawn point and three were burnt together (ak-run-2026-12-13 b12 realm 4).
+    struct Picked
+    {
+        float x, y;
+        uint32 ms;
+    };
+    static std::mutex pickedLock;
+    static std::unordered_map<ObjectGuid::LowType, Picked> picked;
+    uint32 const now = getMSTime();
+    Picked previous{0.0f, 0.0f, 0};
+    {
+        std::lock_guard<std::mutex> lock(pickedLock);
+        auto const it = picked.find(bot->GetGUID().GetCounter());
+        if (it != picked.end() && getMSTimeDiff(it->second.ms, now) < TALDARAM_SPHERE_KEEP_MS)
+            previous = it->second;
+    }
     float best = std::numeric_limits<float>::max();
     float bestZ = bot->GetPositionZ();
     for (Spot const& spot : spots)
@@ -161,8 +209,10 @@ bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
                                  : 0.0f;
         t = std::clamp(t, 0.0f, 1.0f);
         float const pass = std::hypot(bot->GetPositionX() + t * dx - startX, bot->GetPositionY() + t * dy - startY);
-        float const cost = std::sqrt(length2) + (pass < TALDARAM_SPHERE_SPAWN_CLEARANCE ? 1000.0f : 0.0f) +
-                           (onFloor ? 0.0f : 2000.0f);
+        float cost = toward->GetExactDist2d(sx, sy) + (pass < TALDARAM_SPHERE_SPAWN_CLEARANCE ? 1000.0f : 0.0f) +
+                     (onFloor ? 0.0f : 2000.0f);
+        if (previous.ms && std::hypot(sx - previous.x, sy - previous.y) < TALDARAM_SPHERE_KEEP_DISTANCE)
+            cost -= 500.0f;
         if (cost < best)
         {
             best = cost;
@@ -172,6 +222,10 @@ bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
         }
     }
     z = bestZ;
+    {
+        std::lock_guard<std::mutex> lock(pickedLock);
+        picked[bot->GetGUID().GetCounter()] = Picked{x, y, now};
+    }
     return true;
 }
 
@@ -217,7 +271,10 @@ bool TaldaramFlameSphereTrigger::IsActive()
 // the group were drained to death (run 2066). As players do: everyone on him at once.
 Unit* TaldaramEmbracing(Player* bot)
 {
-    Creature* taldaram = bot->FindNearestCreature(NPC_TALDARAM_OK, TALDARAM_SPHERE_SIGHT);
+    // As far as he can go for it: he shadowsteps to a random target within 100 yd (boss_prince_taldaram SelectTarget).
+    // At 40 yd the tank and the rogue, 45 yd off after dodging a sphere, never saw it; the shaman was drained the full
+    // 20 s and died (ak-run-2026-12-13 a1 realm3).
+    Creature* taldaram = bot->FindNearestCreature(NPC_TALDARAM_OK, TALDARAM_EMBRACE_SIGHT);
     if (!taldaram || !taldaram->IsAlive())
         return nullptr;
     Spell* const channel = taldaram->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
@@ -227,6 +284,21 @@ Unit* TaldaramEmbracing(Player* bot)
                       spell->m_spellInfo->Id == SPELL_EMBRACE_OF_THE_VAMPYR_H_OK))
             return bot->IsValidAttackTarget(taldaram) ? taldaram : nullptr;
     return nullptr;
+}
+
+bool EyeOfTaldaramDyingTrigger::IsActive()
+{
+    if (bot->getClass() != CLASS_ROGUE)
+        return false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        // Shadowfury reaches 10 yd round the eye; 25% leaves a tick or two before it dies to the group's damage.
+        if (unit && unit->GetEntry() == NPC_EYE_OF_TALDARAM && unit->IsAlive() && unit->GetHealthPct() < 25.0f &&
+            bot->GetExactDist(unit) < 12.0f)
+            return true;
+    }
+    return false;
 }
 
 bool TaldaramEmbraceTrigger::IsActive()
@@ -294,6 +366,83 @@ bool JedogaVolunteerTrigger::IsActive()
         }
     }
     return false;
+}
+
+bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float& clear)
+{
+    if (botAI->IsTank(bot))
+        return false;
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        Spell* const spell = unit ? unit->GetCurrentSpell(CURRENT_GENERIC_SPELL) : nullptr;
+        if (!spell)
+            continue;
+        uint32 const id = spell->m_spellInfo->Id;
+        if (unit->GetEntry() == NPC_FORGOTTEN_ONE && (id == SPELL_SHADOW_CRASH_N || id == SPELL_SHADOW_CRASH_H))
+        {
+            // Aimed at a player's place when launched; before that, stepping away is followed by the aim.
+            if (!spell->m_targets.HasDst())
+                continue;
+            centre = spell->m_targets.GetDstPos()->GetPosition();
+            clear = SHADOW_CRASH_CLEAR;
+        }
+        else if (unit->GetEntry() == NPC_JEDOGA && (id == SPELL_CYCLONE_STRIKE_N || id == SPELL_CYCLONE_STRIKE_H))
+        {
+            centre = unit->GetPosition();
+            clear = CYCLONE_STRIKE_CLEAR;
+        }
+        // A Twilight Worshipper's Flamestrike lands where its random target stood at the cast (about 2 s): two on the
+        // priest 0.3 s apart and the fire under her did 13k, dead (ak-run-2026-12-13 b12 realm 1, pack 1721).
+        else if (unit->GetEntry() == NPC_TWILIGHT_WORSHIPPER_OK &&
+                 (id == SPELL_FLAMESTRIKE_N || id == SPELL_FLAMESTRIKE_H))
+        {
+            if (spell->m_targets.HasDst())
+                centre = spell->m_targets.GetDstPos()->GetPosition();
+            else if (Unit* aimed = spell->m_targets.GetUnitTarget())
+                centre = aimed->GetPosition();
+            else
+                continue;
+            clear = FLAMESTRIKE_CLEAR;
+        }
+        else
+            continue;
+        if (bot->GetExactDist2d(centre.GetPositionX(), centre.GetPositionY()) < clear)
+            return true;
+    }
+    return false;
+}
+
+bool AkDodgeAreaCastTrigger::IsActive()
+{
+    Position centre;
+    float clear;
+    return AkAreaCastToDodge(bot, botAI, centre, clear);
+}
+
+// A Darkcaster pulled from the Twilight hall's ledge casts from where it stands as long as it sees the tank. The tank
+// stepped out from the hold point to meet the melee of the pack, back into its sight, and once they were dead it stood
+// 37 yd from the Darkcaster: too far from the healer at the hold to chase it, and the ranged on the ledge do not go
+// down to it, so it cast at the tank for 300 s (ak-run-2026-12-13 b16 realms 1 and 5; 9 of 39 runs it stayed put, in
+// 7 a mage happened to be in range). As players do with a caster that will not come: back out of its sight.
+bool TwilightDarkcasterStandoffTrigger::IsActive()
+{
+    if (!botAI->IsTank(bot) || !bot->IsInCombat() ||
+        bot->GetExactDist2d(TWILIGHT_HOLD_X, TWILIGHT_HOLD_Y) > TWILIGHT_HOLD_NEAR ||
+        bot->GetExactDist2d(TWILIGHT_HOLD_X, TWILIGHT_HOLD_Y) < 2.0f)
+        return false;
+    bool darkcaster = false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive())
+            continue;
+        if (unit->GetEntry() != NPC_TWILIGHT_DARKCASTER || unit->isMoving() ||
+            bot->GetExactDist2d(unit) < DARKCASTER_STANDOFF)
+            return false;
+        darkcaster = true;
+    }
+    return darkcaster;
 }
 
 bool ShadowCrashTrigger::IsActive()

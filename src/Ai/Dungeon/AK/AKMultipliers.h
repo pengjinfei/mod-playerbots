@@ -41,6 +41,13 @@ class TwilightLedgeMultiplier : public Multiplier
         float GetValue(Action* action) override;
 };
 
+class EyeCounterspellMultiplier : public Multiplier
+{
+public:
+    EyeCounterspellMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "eye counterspell") {}
+    float GetValue(Action* action) override;
+};
+
 class ForgottenOneMultiplier : public Multiplier
 {
 public:

@@ -85,6 +85,10 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode(
             "low health",
             {
+                // Whatever hits it: "low health attacked" opens the Cloak first already, and with nothing on it the damage
+                // is spells or splash. Opening Evasion there, the rogue died a second later to the second Shadowfury of
+                // two Eyes of Taldaram (Ahn'kahet, ak-run-2026-12-13 b4 realm 8 and b5 realm 6).
+                NextAction("cloak of shadows", ACTION_HIGH + 10),
                 NextAction("evasion", ACTION_HIGH + 9),
                 NextAction("feint", ACTION_HIGH + 8)
             }

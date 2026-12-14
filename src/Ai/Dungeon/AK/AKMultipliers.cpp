@@ -69,6 +69,34 @@ float TwilightLedgeMultiplier::GetValue(Action* action)
     return 0.0f;
 }
 
+// An Eye of Taldaram counterspells the one it is attacking as soon as that one casts (smart_scripts 30285 event 13:
+// victim casting, Dark Counterspell 59111 - interrupt and 8 s school lockout). Healing threat turned an Eye on the
+// priest, the next cast was cut, and the tank died under the four elites before the lockout ended (ak-run-2026-12-13
+// b1 realms 1 and 7; 7 of 9 deaths at these packs came in the 35 of 141 fights with a counterspell). As players do:
+// with an Eye on you, instants only (shield, renew, mending) until the tank has it back.
+float EyeCounterspellMultiplier::GetValue(Action* action)
+{
+    CastSpellAction* cast = dynamic_cast<CastSpellAction*>(action);
+    if (!cast)
+        return 1.0f;
+    bool watched = false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->GetEntry() == NPC_EYE_OF_TALDARAM && unit->IsAlive() && unit->GetVictim() == bot)
+        {
+            watched = true;
+            break;
+        }
+    }
+    if (!watched)
+        return 1.0f;
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", cast->getSpell()));
+    if (!spellInfo || (spellInfo->CalcCastTime(bot) == 0 && !spellInfo->IsChanneled()))
+        return 1.0f;
+    return 0.0f;
+}
+
 float JedogaShadowseekerMultiplier::GetValue(Action* action)
 {
     if (!FindThreatTarget(bot, "jedoga shadowseeker")) { return 1.0f; }

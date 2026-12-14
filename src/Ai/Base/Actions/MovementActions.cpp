@@ -16,6 +16,7 @@
 #include "LootObjectStack.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "MoveSpline.h"
 #include "MoveSplineInitArgs.h"
 #include "MovementGenerator.h"
 #include "ObjectDefines.h"
@@ -336,6 +337,31 @@ void MovementAction::SnapFloatingDestination(float x, float y, float& z)
         LOG_DEBUG("playerbots", "floor-guard bot={} action={} snapped dest=({:.1f},{:.1f}) z {:.1f}->{:.1f} (navmesh)",
                   bot->GetName(), getName(), x, y, z, closest[1]);
     z = closest[1];
+}
+
+// The core searches its own path for the point move, and where the navmesh has no polygon near the requested point it
+// ends that path on the nearest one below: beside and under Ahn'kahet's ramp up to the Eyes of Taldaram, a follow to a
+// spot 5-11 yd away on the ramp or the ledge at z -8..3 went off to the floor at z -32, the bot walked off the ledge
+// and could not get back up (ak-run-2026-12-13 b15 realm 4, two followers; b5 realm 8). Our own path search had ended
+// at the requested point. A short path ending far below both the requested point and the bot is a drop, not a way
+// there: stop and leave the move undone; the next tick asks again for a spot further on.
+bool MovementAction::SplineIntoPit(float z)
+{
+    // On a transport the spline is in the transport's coordinates.
+    if (bot->movespline->Finalized() || bot->GetTransport())
+        return false;
+    G3D::Vector3 const end = bot->movespline->FinalDestination();
+    if (end.z >= z - SPLINE_PIT_DEPTH || end.z >= bot->GetPositionZ() - SPLINE_PIT_DEPTH ||
+        bot->GetExactDist2d(end.x, end.y) >= 30.0f)
+        return false;
+    if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
+        LOG_DEBUG("playerbots", "floor-guard bot={} action={} spline into pit refused dest z {:.1f} spline end "
+                  "({:.1f},{:.1f},{:.1f}) from z {:.1f}", bot->GetName(), getName(), z, end.x, end.y, end.z,
+                  bot->GetPositionZ());
+    // The point generator stays behind a bare stop and relaunches its path on the next speed change.
+    bot->GetMotionMaster()->Clear();
+    bot->StopMoving();
+    return true;
 }
 
 // A destination z borrowed from a unit that stands inside the floor (Maexxna sits 3 yd under her web) sends the
@@ -663,6 +689,8 @@ bool MovementAction::MoveTo(uint32 mapId, float x, float y, float z, bool /*idle
             // bot->CastStop();
 
             DoMovePoint(bot, x, y, modifiedZ, generatePath, backwards);
+            if (SplineIntoPit(modifiedZ))
+                return reject("spline_into_pit");
             float delay = IN_MILLISECONDS * MoveDelay(distance, backwards);
             if (lessDelay)
             {

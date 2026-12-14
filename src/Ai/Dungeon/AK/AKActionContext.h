@@ -20,7 +20,9 @@ public:
         creators["attack jedoga worshipper"] = &WotlkDungeonOKActionContext::attack_jedoga_worshipper;
         creators["attack taldaram embracing"] = &WotlkDungeonOKActionContext::attack_taldaram_embracing;
         creators["avoid shadow crash"] = &WotlkDungeonOKActionContext::avoid_shadow_crash;
+        creators["ak dodge area cast"] = &WotlkDungeonOKActionContext::ak_dodge_area_cast;
         creators["avoid flame sphere"] = &WotlkDungeonOKActionContext::avoid_flame_sphere;
+        creators["twilight back to hold"] = &WotlkDungeonOKActionContext::twilight_back_to_hold;
     }
 private:
     static Action* attack_nadox_guardian(PlayerbotAI* botAI) { return new AttackNadoxGuardianAction(botAI); }
@@ -28,7 +30,9 @@ private:
     static Action* attack_jedoga_worshipper(PlayerbotAI* botAI) { return new AttackJedogaWorshipperAction(botAI); }
     static Action* attack_taldaram_embracing(PlayerbotAI* botAI) { return new AttackTaldaramEmbracingAction(botAI); }
     static Action* avoid_shadow_crash(PlayerbotAI* botAI) { return new AvoidShadowCrashAction(botAI); }
+    static Action* ak_dodge_area_cast(PlayerbotAI* botAI) { return new AkDodgeAreaCastAction(botAI); }
     static Action* avoid_flame_sphere(PlayerbotAI* botAI) { return new AvoidFlameSphereAction(botAI); }
+    static Action* twilight_back_to_hold(PlayerbotAI* botAI) { return new TwilightBackToHoldAction(botAI); }
 };
 
 #endif
