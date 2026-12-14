@@ -8,6 +8,18 @@
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
+// Players step away from the corpse Trollgore has just set off, not from every corpse. The check had only the first of
+// the three invader entries: a rogue stood 4.85 yd from a 27754 corpse for 24 s until it blew up (dtk-run b5 realm 8).
+bool IsExplodingInvaderCorpse(Unit* unit)
+{
+    if (!unit || unit->IsAlive())
+        return false;
+    uint32 const entry = unit->GetEntry();
+    if (entry != NPC_DRAKKARI_INVADER && entry != NPC_DRAKKARI_INVADER_2 && entry != NPC_DRAKKARI_INVADER_3)
+        return false;
+    return unit->HasAura(SPELL_CORPSE_EXPLODE) || unit->HasAura(SPELL_CORPSE_EXPLODE_H);
+}
+
 bool CorpseExplodeTrigger::IsActive()
 {
     if (!FindThreatTarget(bot, "trollgore")) { return false; }
@@ -17,7 +29,7 @@ bool CorpseExplodeTrigger::IsActive()
     for (auto i = corpses.begin(); i != corpses.end(); ++i)
     {
         Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_DRAKKARI_INVADER)
+        if (IsExplodingInvaderCorpse(unit))
         {
             if (bot->GetExactDist2d(unit) < distance)
             {
@@ -56,6 +68,18 @@ bool ArcaneFieldTrigger::IsActive()
 {
     Unit* boss = FindThreatTarget(bot, "novos the summoner");
     return boss && boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_ARCANE_FIELD);
+}
+
+Creature* FindDredWithRoarsLeft(Player* bot)
+{
+    Creature* dred = bot->FindNearestCreature(NPC_KING_DRED, 80.0f, true);
+    return dred && dred->IsInCombat() && dred->GetHealthPct() > 30.0f ? dred : nullptr;
+}
+
+bool DredTremorTotemTrigger::IsActive()
+{
+    return bot->getClass() == CLASS_SHAMAN && bot->HasSpell(SPELL_DTK_TREMOR_TOTEM) && FindDredWithRoarsLeft(bot) &&
+           !AI_VALUE2(bool, "has totem", "tremor totem");
 }
 
 bool GiftOfTharonjaTrigger::IsActive()

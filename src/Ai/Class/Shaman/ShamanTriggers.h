@@ -136,6 +136,7 @@ class FireElementalTotemTrigger : public BoostTrigger
 {
 public:
     FireElementalTotemTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "fire elemental totem") {}
+    bool IsActive() override;
 };
 
     // CC, Interrupt, and Dispel Triggers

@@ -11,6 +11,7 @@
 #include "DTKTriggers.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "ShamanActions.h"
 #include "ThreatHelpers.h"
 
 float NovosMultiplier::GetValue(Action* action)
@@ -27,6 +28,18 @@ float NovosMultiplier::GetValue(Action* action)
         }
     }
     return 1.0f;
+}
+
+float DredTremorTotemMultiplier::GetValue(Action* action)
+{
+    if (bot->getClass() != CLASS_SHAMAN || !bot->HasSpell(SPELL_DTK_TREMOR_TOTEM))
+        return 1.0f;
+
+    bool const competing = dynamic_cast<CastStrengthOfEarthTotemAction*>(action) ||
+                           dynamic_cast<CastStoneskinTotemAction*>(action) ||
+                           dynamic_cast<CastEarthbindTotemAction*>(action) ||
+                           dynamic_cast<CastCallOfTheElementsAction*>(action);
+    return competing && FindDredWithRoarsLeft(bot) ? 0.0f : 1.0f;
 }
 
 float TharonjaMultiplier::GetValue(Action* action)

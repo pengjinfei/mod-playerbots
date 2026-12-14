@@ -20,6 +20,7 @@ public:
         creators["arcane field"] = &WotlkDungeonDTKTriggerContext::arcane_field;
         creators["gift of tharon'ja"] = &WotlkDungeonDTKTriggerContext::gift_of_tharonja;
         creators["grievous bite"] = &WotlkDungeonDTKTriggerContext::grievous_bite;
+        creators["dred tremor totem"] = &WotlkDungeonDTKTriggerContext::dred_tremor_totem;
         creators["tharon'ja out of melee"] = &WotlkDungeonDTKTriggerContext::tharonja_out_of_melee;
     }
 private:
@@ -27,6 +28,7 @@ private:
     static Trigger* arcane_field(PlayerbotAI* botAI) { return new ArcaneFieldTrigger(botAI); }
     static Trigger* gift_of_tharonja(PlayerbotAI* botAI) { return new GiftOfTharonjaTrigger(botAI); }
     static Trigger* grievous_bite(PlayerbotAI* botAI) { return new GrievousBiteTrigger(botAI); }
+    static Trigger* dred_tremor_totem(PlayerbotAI* botAI) { return new DredTremorTotemTrigger(botAI); }
     static Trigger* tharonja_out_of_melee(PlayerbotAI* botAI) { return new TwoTriggers(botAI, "gift of tharon'ja", "enemy out of melee"); }
 };
 
