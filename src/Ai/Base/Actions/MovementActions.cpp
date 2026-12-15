@@ -2456,6 +2456,13 @@ bool AvoidAoeAction::AvoidAuraWithDynamicObj()
     name << spellInfo->SpellName[LOCALE_enUS];  // << "] (aura)";
     if (FleePosition(dynOwner->GetPosition(), radius))
     {
+        // A channel holds the bot where it stands: the move out is accepted and waits for the channel's end. A mage
+        // evocating in Novos' Blizzard took all three ticks there and died (Drak'Tharon Keep b17 realm 7). A player
+        // breaks the channel and steps out; the accepted move starts once it is gone. Only the bot's own spells, and
+        // not while it drives a vehicle (the vehicle moves, not the bot).
+        if (Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+            if (!bot->GetVehicle() && bot->IsMovementPreventedByCasting() && bot->HasSpell(channel->m_spellInfo->Id))
+                bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         if (sPlayerbotAIConfig.TellWhenAvoidAoe && lastTellTimer < time(NULL) - 10)
         {
             lastTellTimer = time(NULL);

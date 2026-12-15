@@ -24,6 +24,7 @@ public:
         creators["disperse position"] = &WotlkDungeonHoLActionContext::disperse_position;
         creators["loken stack"] = &WotlkDungeonHoLActionContext::loken_stack;
         creators["avoid lightning nova"] = &WotlkDungeonHoLActionContext::avoid_lightning_nova;
+        creators["siegebreaker tremor totem"] = &WotlkDungeonHoLActionContext::siegebreaker_tremor_totem;
     }
 private:
     static Action* bjarngrim_target(PlayerbotAI* botAI) { return new BjarngrimTargetAction(botAI); }
@@ -35,6 +36,7 @@ private:
     static Action* disperse_position(PlayerbotAI* botAI) { return new DispersePositionAction(botAI); }
     static Action* loken_stack(PlayerbotAI* botAI) { return new LokenStackAction(botAI); }
     static Action* avoid_lightning_nova(PlayerbotAI* botAI) { return new AvoidLightningNovaAction(botAI); }
+    static Action* siegebreaker_tremor_totem(PlayerbotAI* botAI) { return new SiegebreakerTremorTotemAction(botAI); }
 };
 
 #endif

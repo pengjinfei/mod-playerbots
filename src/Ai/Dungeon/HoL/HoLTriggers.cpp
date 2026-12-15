@@ -92,3 +92,23 @@ bool LokenLightningNovaTrigger::IsActive()
 
     return boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_LIGHTNING_NOVA);
 }
+
+Creature* FindAwakeSiegebreaker(Player* bot)
+{
+    std::list<Creature*> siegebreakers;
+    bot->GetCreatureListWithEntryInGrid(siegebreakers, NPC_HOL_TITANIUM_SIEGEBREAKER, 40.0f);
+    for (Creature* siegebreaker : siegebreakers)
+        if (siegebreaker->IsAlive() && siegebreaker->IsInCombat())
+            return siegebreaker;
+    return nullptr;
+}
+
+// A feared member runs some 15 yd, and in the Hall of the Watchers onto an areatrigger not yet crossed: it wakes
+// two to four more guards that go for that member alone, 5 s later (at_hol_hall_of_watchers). The shaman was feared
+// with the first shout of a fight, ran into the next trigger and was killed there by the guards it woke
+// (hol-run-2026-12-14 b3 realm 7); no shaman cast Tremor Totem in 24 runs, 122 fears on non-tanks.
+bool SiegebreakerTremorTotemTrigger::IsActive()
+{
+    return bot->getClass() == CLASS_SHAMAN && bot->HasSpell(SPELL_HOL_TREMOR_TOTEM) && FindAwakeSiegebreaker(bot) &&
+           !AI_VALUE2(bool, "has totem", "tremor totem");
+}

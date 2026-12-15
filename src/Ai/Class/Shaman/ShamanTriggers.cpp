@@ -183,11 +183,27 @@ bool CallOfTheElementsTrigger::IsActive()
     return emptyCount >= 2;
 }
 
+// In an instance the Fire Elemental Totem is kept for bosses, as players keep it there: the Greater Fire Elemental
+// aggroes whatever comes within its reach, and summoned on Drak'Tharon's first hall it ran into the next corner's pack
+// mid-fight, which killed the shaman (dtk-run-2026-12-13 b5 realm 4). Outside instances the boost rule stands.
+bool FireElementalTotemTrigger::IsActive()
+{
+    Map* map = bot->GetMap();
+    if (map && map->IsDungeon())
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        Creature* creature = target ? target->ToCreature() : nullptr;
+        if (!creature || !(creature->IsDungeonBoss() || creature->isWorldBoss()))
+            return false;
+    }
+    return BoostTrigger::IsActive();
+}
+
 // Totemic Recall - Prevents the trigger firing under the following circumstances:
 // 1. The bot does not have Totemic Recall (level 30).
 // 2. The bot is in an instance and any boss encounter is in progress.
 // 3. Any group member or their pet is in combat.
-// 4. If Mana Tide Totem or Fire Elemental Totem is active and within 30 yards of the bot.
+// 4. If Mana Tide Totem or (outside instances) Fire Elemental Totem is active and within 30 yards of the bot.
 // 5. Finally, if any totem summon slot is not empty, the trigger will fire.
 bool TotemicRecallTrigger::IsActive()
 {
@@ -259,8 +275,12 @@ bool TotemicRecallTrigger::IsActive()
         }
     }
 
+    // Kept between fights in the open world. In an instance it is called back once the fight is over, as players do
+    // there: the elemental is a guardian with an aggressive AI of its own, and left standing after King Dred it opened
+    // the raptors ahead alone, two deaths (dtk-run-2026-12-13 b1 realm 8); packs opened by it with the group out of
+    // combat in 22 of 156 December regression runs across nine dungeons.
     guid = bot->m_SummonSlot[SUMMON_SLOT_TOTEM_FIRE];
-    if (!guid.IsEmpty())
+    if (!guid.IsEmpty() && !(map && map->IsDungeon()))
     {
         Creature* totem = bot->GetMap()->GetCreature(guid);
         uint32 currentSpell = 0;

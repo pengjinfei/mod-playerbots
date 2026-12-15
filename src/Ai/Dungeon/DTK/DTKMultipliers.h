@@ -16,6 +16,14 @@ public:
     float GetValue(Action* action) override;
 };
 
+// The shaman's other earth totems and Call of the Elements would put Strength of Earth back over the Tremor Totem.
+class DredTremorTotemMultiplier : public Multiplier
+{
+public:
+    DredTremorTotemMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "dred tremor totem") {}
+    float GetValue(Action* action) override;
+};
+
 class TharonjaMultiplier : public Multiplier
 {
 public:

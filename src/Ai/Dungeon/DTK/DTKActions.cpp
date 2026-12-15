@@ -19,12 +19,26 @@ bool CorpseExplodeSpreadAction::Execute(Event /*event*/)
     for (auto i = corpses.begin(); i != corpses.end(); ++i)
     {
         Unit* unit = botAI->GetUnit(*i);
-        if (unit && unit->GetEntry() == NPC_DRAKKARI_INVADER)
+        if (!IsExplodingInvaderCorpse(unit))
+            continue;
+        float const currentDistance = bot->GetExactDist2d(unit);
+        if (currentDistance >= distance + distanceExtra)
+            continue;
+        // Straight out from the corpse, turning up to 90 degrees off a wall, at MOVEMENT_FORCED: the blast is 2 s after
+        // the aura lands and a combat move would wait for the last chase step to run out (pos_toxic, Icy Blast).
+        float const away = unit->GetAngle(bot);
+        for (float delta : {0.0f, float(M_PI) / 4, -float(M_PI) / 4, float(M_PI) / 2, -float(M_PI) / 2})
         {
-            float currentDistance = bot->GetExactDist2d(unit);
-            if (currentDistance < distance + distanceExtra)
-                return MoveAway(unit, distance + distanceExtra - currentDistance);
+            float x = unit->GetPositionX() + std::cos(away + delta) * (distance + distanceExtra);
+            float y = unit->GetPositionY() + std::sin(away + delta) * (distance + distanceExtra);
+            float z = bot->GetPositionZ();
+            bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                          bot->GetPositionZ(), x, y, z);
+            if (unit->GetExactDist2d(x, y) <= distance)
+                continue;  // stopped by a wall inside the blast
+            return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED);
         }
+        return false;
     }
     return false;
 }
@@ -201,4 +215,9 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
         }
     }
     return false;
+}
+
+bool DredTremorTotemAction::Execute(Event /*event*/)
+{
+    return botAI->CanCastSpell("tremor totem", bot) && botAI->CastSpell("tremor totem", bot);
 }

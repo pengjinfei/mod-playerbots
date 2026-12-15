@@ -26,6 +26,7 @@ public:
         creators["touch of life"] = &WotlkDungeonDTKActionContext::touch_of_life;
         creators["grievous bite heal"] = &WotlkDungeonDTKActionContext::grievous_bite_heal;
         creators["grievous bite reach"] = &WotlkDungeonDTKActionContext::grievous_bite_reach;
+        creators["dred tremor totem"] = &WotlkDungeonDTKActionContext::dred_tremor_totem;
     }
 private:
     static Action* corpse_explode_spread(PlayerbotAI* botAI) { return new CorpseExplodeSpreadAction(botAI); }
@@ -38,6 +39,7 @@ private:
     static Action* touch_of_life(PlayerbotAI* botAI) { return new CastTouchOfLifeAction(botAI); }
     static Action* grievous_bite_heal(PlayerbotAI* botAI) { return new GrievousBiteHealAction(botAI); }
     static Action* grievous_bite_reach(PlayerbotAI* botAI) { return new GrievousBiteReachAction(botAI); }
+    static Action* dred_tremor_totem(PlayerbotAI* botAI) { return new DredTremorTotemAction(botAI); }
 };
 
 #endif

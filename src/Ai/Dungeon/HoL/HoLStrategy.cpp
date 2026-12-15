@@ -29,6 +29,10 @@ void WotlkDungeonHoLStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("ball lightning",
         { NextAction("ball lightning spread", ACTION_MOVE + 2) }));
 
+    // Hall of the Watchers
+    triggers.push_back(new TriggerNode("siegebreaker tremor totem",
+        { NextAction("siegebreaker tremor totem", ACTION_HIGH + 5) }));
+
     // Loken
     triggers.push_back(new TriggerNode("lightning nova",
         { NextAction("avoid lightning nova", ACTION_MOVE + 5) }));
@@ -42,4 +46,5 @@ void WotlkDungeonHoLStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new VolkhanMultiplier(botAI));
     multipliers.push_back(new IonarMultiplier(botAI));
     multipliers.push_back(new LokenMultiplier(botAI));
+    multipliers.push_back(new SiegebreakerTremorTotemMultiplier(botAI));
 }

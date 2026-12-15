@@ -27,6 +27,10 @@ enum HallsOfLightningIDs
     // Loken
     SPELL_LIGHTNING_NOVA_N          = 52960,
     SPELL_LIGHTNING_NOVA_H          = 59835,
+
+    // Hall of the Watchers
+    NPC_HOL_TITANIUM_SIEGEBREAKER   = 28961,
+    SPELL_HOL_TREMOR_TOTEM          = 8143,
 };
 
 #define SPELL_STATIC_OVERLOAD       DUNGEON_MODE(bot, SPELL_STATIC_OVERLOAD_N, SPELL_STATIC_OVERLOAD_H)
@@ -86,6 +90,17 @@ class LokenRangedTrigger : public Trigger
 {
 public:
     LokenRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "loken ranged") {}
+    bool IsActive() override;
+};
+
+// An awake Titanium Siegebreaker (the frozen ones are out of combat) near the bot: its Frightening Shout fears
+// everyone around it for 6 s.
+Creature* FindAwakeSiegebreaker(Player* bot);
+
+class SiegebreakerTremorTotemTrigger : public Trigger
+{
+public:
+    SiegebreakerTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "siegebreaker tremor totem") {}
     bool IsActive() override;
 };
 

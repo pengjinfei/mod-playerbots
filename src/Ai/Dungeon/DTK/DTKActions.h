@@ -57,6 +57,12 @@ class CastTauntAction : public CastSpellAction
 {
 public:
     CastTauntAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "taunt") {}
+    // Only while he is off the tank: first in the skeleton phase, it would otherwise take every global cooldown.
+    bool isUseful() override
+    {
+        Unit* target = GetTarget();
+        return target && target->GetVictim() != bot && CastSpellAction::isUseful();
+    }
 };
 
 class CastBoneArmorAction : public CastSpellAction
@@ -79,6 +85,13 @@ public:
     GrievousBiteReachAction(PlayerbotAI* ai) : MovementAction(ai, "grievous bite reach") {}
     bool Execute(Event event) override;
     bool isUseful() override;
+};
+
+class DredTremorTotemAction : public Action
+{
+public:
+    DredTremorTotemAction(PlayerbotAI* botAI) : Action(botAI, "dred tremor totem") {}
+    bool Execute(Event event) override;
 };
 
 class GrievousBiteHealAction : public CastSpellAction

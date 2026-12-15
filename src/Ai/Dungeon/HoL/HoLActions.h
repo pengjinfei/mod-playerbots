@@ -73,6 +73,13 @@ public:
     bool isUseful() override;
 };
 
+class SiegebreakerTremorTotemAction : public Action
+{
+public:
+    SiegebreakerTremorTotemAction(PlayerbotAI* botAI) : Action(botAI, "siegebreaker tremor totem") {}
+    bool Execute(Event event) override;
+};
+
 class AvoidLightningNovaAction : public MovementAction
 {
 public:

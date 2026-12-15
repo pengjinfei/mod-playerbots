@@ -3932,7 +3932,9 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
     // bool interruptOnMove = spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_MOVEMENT;
     // A positioning move (formation, reach, follow) is interrupted by CastSpell() for such a spell, so it
     // must not make the spell impossible here; only tactical / survival movement does.
-    if ((CastingTime || spellInfo->IsAutoRepeatRangedSpell()) && bot->isMoving() && !CanYieldMovementForCast())
+    // A wand or auto shot is filler that waits for the bot to stand: it never stops a move (TryYieldMovementForCast).
+    if ((CastingTime || spellInfo->IsAutoRepeatRangedSpell()) && bot->isMoving() &&
+        (spellInfo->IsAutoRepeatRangedSpell() || !CanYieldMovementForCast()))
     {
         if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
             LOG_DEBUG("playerbots", "Casting time and bot is moving - target name: {}, spellid: {}, bot name: {}",
@@ -4959,7 +4961,10 @@ bool PlayerbotAI::TryYieldMovementForCast(SpellInfo const* spellInfo)
     LastMovement& lastMove = aiObjectContext->GetValue<LastMovement&>("last movement")->Get();
     MovementYieldVerdict const verdict = JudgeMovementForCast(bot, lastMove);
     bool yielded = false;
-    if (verdict.canYield)
+    // Not for a wand or auto shot: filler stopping the move cut a priest's walk round King Dred's statues to see the
+    // dying tank to a yard a tick, 26 yd off at full mana, and the tank died (Drak'Tharon Keep b12 realm 7; Shoot
+    // stopped 1015 heal walks in 96 runs). A player shoots once standing; the shot resumes when the move ends.
+    if (verdict.canYield && !(spellInfo && spellInfo->IsAutoRepeatRangedSpell()))
     {
         bot->GetMotionMaster()->Clear();
         bot->StopMoving();
