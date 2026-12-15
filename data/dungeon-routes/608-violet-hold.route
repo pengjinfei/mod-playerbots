@@ -18,7 +18,7 @@ gossip 25 1830.9 799.5 44.4 entry=30658 menu=9998 option=0 repeat=1 # Lieutenant
 # nearest-first from the middle they were always last - 47 yd off - and lived 23-73 s there; realm 6 broke during
 # Cyanigosa after 242 s of them, realm 1 and the pull-near realm 7 the same way (vh-wave-2026-12-07).
 summoned 89 1845.6 800.7 44.1 radius=20 repeat=1 entry=30661,30961,30662,30962,30663,30918,30664,30963,30666,30667,30668,32191 # at the seal
-summoned 90 1892.3 805.7 38.4 radius=70 repeat=1 entry=30660,30695,30893 # Portal Guardian / Keepers
+summoned 90 1892.3 805.7 38.4 radius=70 repeat=1 pull=5 entry=30660,30695,30893 # Portal Guardian / Keepers
 # The rest of each wave - the invaders walking to the seal, the elite portals' two or three elites, the released cell
 # boss (and Erekem's guards), Cyanigosa - fought as it comes; none there, the group waits in the middle of the room.
 # With none of a wave in the room, the group waits by the open portal (await=), not in the middle: a portal opens 10 s

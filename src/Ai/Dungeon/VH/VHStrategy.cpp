@@ -5,6 +5,7 @@
  */
 
 #include "VHStrategy.h"
+#include "Playerbots.h"
 #include "VHMultipliers.h"
 
 void WotlkDungeonVHStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
@@ -12,8 +13,8 @@ void WotlkDungeonVHStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Portals: the keeper first
     triggers.push_back(new TriggerNode("portal keeper",
         { NextAction("attack portal keeper", ACTION_RAID + 1) }));
-    triggers.push_back(new TriggerNode("portal spawn",
-        { NextAction("move from portal", ACTION_MOVE + 5) }));
+    float const movePriority = PlayerbotAI::IsHeal(botAI->GetBot()) ? ACTION_MEDIUM_HEAL - 1 : ACTION_MOVE + 5;
+    triggers.push_back(new TriggerNode("portal spawn", {NextAction("move from portal", movePriority)}));
     // Just above "follow" (1.0) so it keeps them off the portal the tank waits at, below eating and drinking (4.x).
     triggers.push_back(new TriggerNode("portal await",
         { NextAction("await off portal", 2.0f) }));
@@ -48,6 +49,7 @@ void WotlkDungeonVHStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void WotlkDungeonVHStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
+    multipliers.push_back(new PortalKeeperMultiplier(botAI));
     multipliers.push_back(new ErekemMultiplier(botAI));
     multipliers.push_back(new IchoronMultiplier(botAI));
     multipliers.push_back(new ZuramatMultiplier(botAI));

@@ -7,9 +7,30 @@
 #include "VHMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
 #include "VHActions.h"
 #include "VHTriggers.h"
+
+float PortalKeeperMultiplier::GetValue(Action* action)
+{
+    // A top-up can wait for the wave. Still cast in place and move immediately for a wounded party member.
+    if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+    {
+        Unit* target = AI_VALUE(Unit*, "party member to heal no los");
+        if (target && target->GetHealthPct() > sPlayerbotAIConfig.MediumHealth)
+            if (Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT))
+                if (VioletHoldAddsDue(portal))
+                    return 0.0f;
+        return 1.0f;
+    }
+
+    // Finish the keeper without switching to an add or pulling its reinforcements with area damage.
+    if (!dynamic_cast<DpsAssistAction*>(action) && action->getThreatType() != Action::ActionThreatType::Aoe)
+        return 1.0f;
+
+    return PlayerbotAI::IsDps(bot) && IsTankedVioletHoldKeeper(AI_VALUE(Unit*, "current target")) ? 0.0f : 1.0f;
+}
 
 float ErekemMultiplier::GetValue(Action* action)
 {

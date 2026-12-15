@@ -18,7 +18,7 @@ public:
     bool isPossible() override;
 
 protected:
-    bool MoveOff(Creature* portal);
+    bool MoveOff(Creature* portal, float radius);
 };
 
 class AwaitOffPortalAction : public MoveFromPortalAction
