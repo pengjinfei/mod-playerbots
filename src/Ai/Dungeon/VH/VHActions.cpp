@@ -5,6 +5,7 @@
  */
 
 #include "VHActions.h"
+#include "MoveSpline.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 #include "VHTriggers.h"
@@ -99,31 +100,65 @@ bool AttackVoidSentryAction::Execute(Event /*event*/)
 
 bool MoveFromPortalAction::Execute(Event /*event*/)
 {
-    // Melee step off a hidden elite portal too: its elites stand on it until the tank has them.
-    bool const visibleOnly = !PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot);
-    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR, visibleOnly);
-    return portal && MoveOff(portal);
+    if (PlayerbotAI::IsTank(bot))
+        return false;
+
+    // Once the adds have picked us, running off the portal would take them away from the tank.
+    if (PlayerbotAI::IsDps(bot) && VioletHoldAddsOnPlayer(bot))
+    {
+        Player* tank = VioletHoldTank(bot);
+        if (!tank || bot->IsWithinMeleeRange(tank))
+            return false;
+
+        return MoveTo(tank->GetMapId(), tank->GetPositionX(), tank->GetPositionY(), tank->GetPositionZ(), false, false,
+                      false, false, MovementPriority::MOVEMENT_FORCED);
+    }
+
+    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
+    if (portal && VioletHoldAddsDue(portal))
+    {
+        // Keep melee from immediately chasing back into the next wave.
+        if (bot->GetExactDist(portal) >= VH_ADD_CLEAR)
+            return true;
+
+        return MoveOff(portal, VH_ADD_STAND);
+    }
+
+    return portal && bot->IsWithinDist(portal, VH_PORTAL_CLEAR, false) && MoveOff(portal, VH_PORTAL_STAND);
 }
 
 bool AwaitOffPortalAction::Execute(Event /*event*/)
 {
     Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
     Player* tank = VioletHoldTank(bot);
-    if (!portal || !tank || tank->GetExactDist(portal) > VH_PORTAL_DRAG)
+    if (!portal || !tank || tank->IsInCombat() || tank->GetExactDist(portal) > VH_TANK_APPROACH ||
+        tank->GetDistance(bot) > VH_GROUP_RANGE)
         return false;
-    // Already off it: stay, rather than follow the tank onto the spot the wave steps out on.
+    // Elites can aggro from 21 yd and spawn up to 2 yd off center. Stay within the leader's 35 yd regroup range.
+    constexpr float maxWait = 27.0f;
     float const dist = bot->GetExactDist(portal);
-    if (dist >= VH_PORTAL_CLEAR + 2.0f && dist <= VH_PORTAL_STAND + 3.0f)
+    if (dist >= VH_ADD_CLEAR && dist <= maxWait)
+    {
+        // A follow already in progress can carry the bot through the waiting spot and onto the portal.
+        if (bot->movespline && !bot->movespline->Finalized() &&
+            bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
+        {
+            G3D::Vector3 const to = bot->movespline->FinalDestination();
+            if (portal->GetExactDist(to.x, to.y, to.z) < VH_ADD_CLEAR)
+                bot->StopMoving();
+        }
         return true;
-    return MoveOff(portal);
+    }
+
+    return MoveOff(portal, VH_ADD_STAND);
 }
 
-bool MoveFromPortalAction::MoveOff(Creature* portal)
+bool MoveFromPortalAction::MoveOff(Creature* portal, float radius)
 {
     // A point round the portal on its own ledge (the ledges drop 5-10 yd to the ramps and the floor) that still sees
     // it, nearest the tank: everyone off it on the tank's side. Each to its own nearest, the priest and mage stood
     // behind the portal on the ledge and the tank below it, the invaders between them (vh_tankfirst realm 8).
-    Player* tank = PlayerbotAI::IsTank(bot) ? nullptr : VioletHoldTank(bot);
+    Player* tank = VioletHoldTank(bot);
     // A tank on the portal is no side: every point is as near it, the first (due east) won and sent the mage up the
     // stairs and across the portal as the wave stepped out (vh_pullend2b realm 3). Then the nearest to oneself.
     bool const tankOnPortal = tank && tank->GetExactDist(portal) < VH_PORTAL_CLEAR;
@@ -132,17 +167,30 @@ bool MoveFromPortalAction::MoveOff(Creature* portal)
     // and the east one won from the stairs as well (vh_awaitside realm 7). The floor below a ledge is still out (10+ yd).
     float const below = 10.0f;
     float const px = portal->GetPositionX(), py = portal->GetPositionY(), pz = portal->GetPositionZ();
+    // Seeing the portal above a ramp does not guarantee sight of the tank standing next to it.
+    bool const keepSide = bot->GetExactDist2d(portal) > 5.0f;
+    bool const checkTank = tank && radius == VH_ADD_STAND && PlayerbotAI::IsHeal(bot);
     float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = -1.0f;
     for (int i = 0; i < 16; ++i)
     {
         float const angle = i * float(M_PI) / 8.0f;
-        float const x = px + VH_PORTAL_STAND * std::cos(angle);
-        float const y = py + VH_PORTAL_STAND * std::sin(angle);
+        float const x = px + radius * std::cos(angle);
+        float const y = py + radius * std::sin(angle);
+        // On a narrow ledge the closest valid point can be across the portal. Stay on our half of the ring.
+        if (keepSide && (bot->GetPositionX() - px) * (x - px) + (bot->GetPositionY() - py) * (y - py) < 0.0f)
+            continue;
         float const z = bot->GetMapHeight(x, y, pz + 3.0f, true, 3.0f + below);
         if (z <= INVALID_HEIGHT || z > pz + 3.0f || z < pz - below)
             continue;
-        if (!bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f, bot->GetPhaseMask(),
-                                            LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
+        if (!bot->IsInCombat() && tank && tank->GetExactDist(x, y, z) > VH_GROUP_RANGE)
+            continue;
+        if (checkTank)
+        {
+            if (!tank->IsWithinLOS(x, y, z))
+                continue;
+        }
+        else if (!bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f, bot->GetPhaseMask(),
+                                                 LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
             continue;
         float const dist = side->GetExactDist(x, y, z);
         if (bestDist < 0.0f || dist < bestDist)

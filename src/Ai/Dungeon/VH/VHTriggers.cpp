@@ -5,7 +5,10 @@
  */
 
 #include "VHTriggers.h"
+#include "GameTime.h"
 #include "Playerbots.h"
+#include "Spell.h"
+#include "SpellAuras.h"
 #include "ThreatHelpers.h"
 
 bool ErekemTargetTrigger::IsActive()
@@ -39,23 +42,39 @@ bool CyanigosaPositioningTrigger::IsActive()
     return !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRangedDps(bot);
 }
 
+static bool IsVioletHoldKeeper(Unit* unit)
+{
+    return unit && (unit->GetEntry() == NPC_PORTAL_GUARDIAN || unit->GetEntry() == NPC_PORTAL_KEEPER_1 ||
+                    unit->GetEntry() == NPC_PORTAL_KEEPER_2);
+}
+
+bool IsTankedVioletHoldKeeper(Unit* target)
+{
+    if (!IsVioletHoldKeeper(target) || !target->IsAlive())
+        return false;
+
+    Unit* victim = target->GetVictim();
+    return victim && victim->IsPlayer() && PlayerbotAI::IsTank(victim->ToPlayer());
+}
+
 Creature* VioletHoldPortalKeeper(Player* bot)
 {
     Creature* best = nullptr;
     for (uint32 entry : {NPC_PORTAL_GUARDIAN, NPC_PORTAL_KEEPER_1, NPC_PORTAL_KEEPER_2})
         if (Creature* keeper = bot->FindNearestCreature(entry, 80.0f))
-            if (bot->IsValidAttackTarget(keeper) && (!best || bot->GetDistance(keeper) < bot->GetDistance(best)))
+            if (IsTankedVioletHoldKeeper(keeper) && bot->IsValidAttackTarget(keeper) &&
+                (!best || bot->GetDistance(keeper) < bot->GetDistance(best)))
                 best = keeper;
     return best;
 }
 
-Creature* VioletHoldOpenPortal(Player* bot, float range, bool visibleOnly)
+Creature* VioletHoldOpenPortal(Player* bot, float range)
 {
     std::list<Creature*> portals;
     bot->GetCreatureListWithEntryInGrid(portals, NPC_TELEPORTATION_PORTAL, range);
     Creature* nearest = nullptr;
     for (Creature* portal : portals)
-        if (portal->IsAlive() && (!visibleOnly || portal->IsVisible()) &&
+        if (portal->IsAlive() && portal->IsVisible() &&
             (!nearest || bot->GetExactDist(portal) < bot->GetExactDist(nearest)))
             nearest = portal;
     return nearest;
@@ -73,39 +92,74 @@ Player* VioletHoldTank(Player* bot)
     return nullptr;
 }
 
-static bool IsVioletHoldKeeper(Unit* unit)
+bool VioletHoldAddsDue(Creature* portal)
 {
-    return unit && (unit->GetEntry() == NPC_PORTAL_GUARDIAN || unit->GetEntry() == NPC_PORTAL_KEEPER_1 ||
-                    unit->GetEntry() == NPC_PORTAL_KEEPER_2);
+    // The visible channel starts when the keeper appears, even if it engages much later.
+    constexpr uint32 portalChannel = 58012;
+    constexpr int64 interval = 20;
+    constexpr int64 lead = 5;
+    Spell const* channel = portal->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    Unit* keeper = channel ? channel->m_targets.GetUnitTarget() : nullptr;
+    Aura const* aura = keeper ? keeper->GetAura(portalChannel, portal->GetGUID()) : nullptr;
+    if (!aura)
+        return false;
+
+    int64 const age = GameTime::GetGameTime().count() - aura->GetApplyTime();
+    return age >= interval - lead && (age % interval >= interval - lead || age % interval <= 1);
+}
+
+bool VioletHoldAddsOnPlayer(Player* bot)
+{
+    for (Unit* attacker : bot->getAttackers())
+    {
+        // Azure invaders, spellbreakers, binders and mage slayers, including the later waves.
+        switch (attacker->GetEntry())
+        {
+            case 30661:
+            case 30961:
+            case 30662:
+            case 30962:
+            case 30663:
+            case 30918:
+            case 30664:
+            case 30963:
+            // Elite squads take the same routes to the seal.
+            case 30666:
+            case 30667:
+            case 30668:
+            case 32191:
+                return true;
+        }
+    }
+    return false;
 }
 
 bool PortalSpawnTrigger::IsActive()
 {
-    if (!bot->IsInCombat())
+    if (!bot->IsInCombat() || PlayerbotAI::IsTank(bot))
         return false;
-    Unit* target = AI_VALUE(Unit*, "current target");
-    if (PlayerbotAI::IsTank(bot))
+    if (PlayerbotAI::IsDps(bot) && VioletHoldAddsOnPlayer(bot))
     {
-        if (!IsVioletHoldKeeper(target) || target->GetVictim() != bot || target->GetGUID() == unfollowedKeeper)
-            return false;
-        // Wide enough to still find the keeper's portal from the point off it (one portal is open at a time).
-        Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR + VH_PORTAL_STAND);
-        if (!portal || target->GetExactDist(portal) >= VH_PORTAL_DRAG)
-            return false;
-        // Stepped off and it did not come: a caster stays on its portal and casts at the tank, the melee stood at it
-        // on the portal alone and the next invaders killed the rogue (vh_stairs2 realms 3 and 4). Back to it, so that
-        // what steps out finds the tank there too.
-        if (bot->GetExactDist(portal) >= VH_PORTAL_CLEAR + 2.0f && !target->isMoving())
-        {
-            unfollowedKeeper = target->GetGUID();
-            return false;
-        }
-        return bot->GetExactDist(portal) < VH_PORTAL_CLEAR;
+        Player* tank = VioletHoldTank(bot);
+        return tank && !bot->IsWithinMeleeRange(tank);
     }
-    if (PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsRangedDps(bot))
-        return VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR);
-    if (!VioletHoldOpenPortal(bot, VH_PORTAL_CLEAR, false))
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    bool const ranged = PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsRangedDps(bot);
+    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
+    if (!portal)
         return false;
+
+    float const dist = bot->GetExactDist(portal);
+    if (VioletHoldAddsDue(portal))
+        return dist < VH_ADD_CLEAR || (!ranged && IsVioletHoldKeeper(target));
+
+    if (!bot->IsWithinDist(portal, VH_PORTAL_CLEAR, false))
+        return false;
+
+    if (ranged)
+        return true;
+
     Unit* victim = target ? target->GetVictim() : nullptr;
     return !(victim && victim->IsPlayer() && PlayerbotAI::IsTank(victim->ToPlayer()));
 }
@@ -116,10 +170,13 @@ bool PortalAwaitTrigger::IsActive()
         return false;
     Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
     Player* tank = VioletHoldTank(bot);
-    return portal && tank && tank->GetExactDist(portal) <= VH_PORTAL_DRAG;
+    // A healer below the ramp may never enter combat while waiting out of sight of a fighting tank.
+    return portal && tank && !tank->IsInCombat() && tank->GetExactDist(portal) <= VH_TANK_APPROACH &&
+           tank->GetDistance(bot) <= VH_GROUP_RANGE;
 }
 
 bool PortalKeeperTrigger::IsActive()
 {
-    return bot->IsInCombat() && botAI->IsDps(bot) && VioletHoldPortalKeeper(bot);
+    return bot->IsInCombat() && botAI->IsDps(bot) && !IsTankedVioletHoldKeeper(AI_VALUE(Unit*, "current target")) &&
+           VioletHoldPortalKeeper(bot);
 }
