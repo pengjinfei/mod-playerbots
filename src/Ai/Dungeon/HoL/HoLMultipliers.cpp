@@ -12,6 +12,7 @@
 #include "HoLTriggers.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ShamanActions.h"
 #include "ThreatHelpers.h"
 #include "WarriorActions.h"
 
@@ -125,4 +126,16 @@ float LokenMultiplier::GetValue(Action* action)
     }
 
     return 1.0f;
+}
+
+float SiegebreakerTremorTotemMultiplier::GetValue(Action* action)
+{
+    if (bot->getClass() != CLASS_SHAMAN || !bot->HasSpell(SPELL_HOL_TREMOR_TOTEM))
+        return 1.0f;
+
+    bool const competing = dynamic_cast<CastStrengthOfEarthTotemAction*>(action) ||
+                           dynamic_cast<CastStoneskinTotemAction*>(action) ||
+                           dynamic_cast<CastEarthbindTotemAction*>(action) ||
+                           dynamic_cast<CastCallOfTheElementsAction*>(action);
+    return competing && FindAwakeSiegebreaker(bot) ? 0.0f : 1.0f;
 }

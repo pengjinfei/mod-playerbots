@@ -24,6 +24,7 @@ public:
         creators["ionar disperse"] = &WotlkDungeonHoLTriggerContext::ionar_disperse;
         creators["loken ranged"] = &WotlkDungeonHoLTriggerContext::loken_ranged;
         creators["lightning nova"] = &WotlkDungeonHoLTriggerContext::lightning_nova;
+        creators["siegebreaker tremor totem"] = &WotlkDungeonHoLTriggerContext::siegebreaker_tremor_totem;
     }
 private:
     static Trigger* stormforged_lieutenant(PlayerbotAI* botAI) { return new StormforgedLieutenantTrigger(botAI); }
@@ -35,6 +36,7 @@ private:
     static Trigger* ionar_disperse(PlayerbotAI* botAI) { return new IonarDisperseTrigger(botAI); }
     static Trigger* loken_ranged(PlayerbotAI* botAI) { return new LokenRangedTrigger(botAI); }
     static Trigger* lightning_nova(PlayerbotAI* botAI) { return new LokenLightningNovaTrigger(botAI); }
+    static Trigger* siegebreaker_tremor_totem(PlayerbotAI* botAI) { return new SiegebreakerTremorTotemTrigger(botAI); }
 };
 
 #endif
