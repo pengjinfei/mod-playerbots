@@ -23,6 +23,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+class MaidenMultiplier : public Multiplier
+{
+public:
+    MaidenMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "maiden of grief") {}
+    float GetValue(Action* action) override;
+};
+
 class SjonnirMultiplier : public Multiplier
 {
 public:

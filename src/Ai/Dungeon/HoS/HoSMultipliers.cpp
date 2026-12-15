@@ -10,6 +10,7 @@
 #include <string>
 
 #include "Action.h"
+#include "AttackAction.h"
 #include "ChooseTargetActions.h"
 #include "GenericSpellActions.h"
 #include "HoSActions.h"
@@ -70,7 +71,15 @@ float TribunalMultiplier::GetValue(Action* action)
     // it went on a golem or a stormcaller, and the next wave of three protectors reached the priest (run 2473) or the
     // mage (run 2510) with both taunts on cooldown. "righteous defense on party" is a different action and stays.
     constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
-    if (action->getName() != "righteous defense")
+    // A healer does not walk up to wand: the priest went 30 yd from the room to where the waves come down for a
+    // Shoot and three of them killed it in half a second (h12 realm 1); 18-37 such walks a batch (h8-h12).
+    bool const healerWalksToWand = action->getName() == "reach spell" && PlayerbotAI::IsHeal(bot);
+    bool const upTheStairs = (action->getName() == "reach melee" || action->getName() == "reach spell") &&
+                             HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"),
+                                                              PlayerbotAI::IsTank(bot)
+                                                                  ? HoSTribunal::StairsFootForTank(bot)
+                                                                  : HoSTribunal::STAIRS_FOOT);
+    if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs)
         return 1.0f;
     InstanceScript const* instance = bot->GetInstanceScript();
     return bot->GetMapId() == MAP_HALLS_OF_STONE && instance &&
@@ -79,10 +88,31 @@ float TribunalMultiplier::GetValue(Action* action)
                : 1.0f;
 }
 
+float MaidenMultiplier::GetValue(Action* action)
+{
+    // She has no frontal attack: any side of her does for a melee. "set behind" walked the rogue into the storm under
+    // her; "reach melee" pulls it back in while every spot in reach is in a storm.
+    std::string const& name = action->getName();
+    if (name != "set behind" && name != "reach melee")
+        return 1.0f;
+    Unit* maiden = HoSMaiden::MeleeMaiden(botAI, bot);
+    if (!maiden)
+        return 1.0f;
+    if (name == "set behind")
+        return 0.0f;
+    float x, y, z;
+    return HoSMaiden::MeleeSpotOutOfStorm(bot, maiden, HoSMaiden::Storms(bot), x, y, z) ? 1.0f : 0.0f;
+}
+
 float SjonnirMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");
     if (!boss) { return 1.0f; }
+
+    if (SjonnirShieldedMelee(botAI) && (dynamic_cast<AttackAction*>(action) ||
+                                        dynamic_cast<DpsAssistAction*>(action) ||
+                                        action->getThreatType() != Action::ActionThreatType::None))
+        return 0.0f;
 
     if (boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_LIGHTNING_RING))
     {

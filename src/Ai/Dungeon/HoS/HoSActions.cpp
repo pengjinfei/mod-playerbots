@@ -719,6 +719,25 @@ LOG_INFO("playerbots",
 return moved;
     }
 
+namespace
+{
+// The Shatter does nothing past its 30 yd radius (spell_krystallus_shatter_effect: damage x (r - d) / r): close in on
+// the one to heal or be healed only that far, where in sight of it. Walked to 20 yd of the priest, a mage at 41% was
+// 12.5 yd from it at the next Shatter and died (h31 realm 3).
+bool ShatterSafeSight(Player* bot, Unit* target, float& x, float& y, float& z)
+{
+    constexpr float SHATTER_RADIUS = 30.0f;
+    float const dist = bot->GetExactDist2d(target);
+    if (dist <= SHATTER_RADIUS + 1.0f)
+        return false;
+    float const k = SHATTER_RADIUS / dist;
+    x = target->GetPositionX() + (bot->GetPositionX() - target->GetPositionX()) * k;
+    y = target->GetPositionY() + (bot->GetPositionY() - target->GetPositionY()) * k;
+    z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, target->GetPositionZ() + 3.0f, true, 8.0f);
+    return z > INVALID_HEIGHT && std::fabs(z - target->GetPositionZ()) <= 4.0f && target->IsWithinLOS(x, y, z + 2.0f);
+}
+}  // namespace
+
 bool KrystallusHealerReachTankAction::Execute(Event /*event*/)
 {
     Unit* tank = AI_VALUE(Unit*, "main tank");
@@ -727,13 +746,62 @@ bool KrystallusHealerReachTankAction::Execute(Event /*event*/)
 
 // Far off, close to 20 yd (outside the spread radius ring of the tank); if still blind that near, hug him.
 float const closeTo = bot->GetExactDist2d(tank) > 25.0f ? 20.0f : 8.0f;
-bool const moved = ReachCombatTo(tank, closeTo);
+float x, y, z;
+bool const safe = ShatterSafeSight(bot, tank, x, y, z);
+bool const moved = safe ? MoveTo(bot->GetMapId(), x, y, z) : ReachCombatTo(tank, closeTo);
 LOG_INFO("playerbots",
          "krystallus-healer-reach app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) tank_dist={:.2f} los={} close_to={:.1f} "
-         "moved={}",
+         "shatter_safe={} moved={}",
          getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-         bot->GetExactDist(tank), bot->IsWithinLOSInMap(tank), closeTo, moved);
+         bot->GetExactDist(tank), bot->IsWithinLOSInMap(tank), closeTo, safe, moved);
 return moved;
+}
+
+Unit* KrystallusReachHealerAction::FindHealer(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+    Unit* best = nullptr;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && bot->IsInMap(member) && PlayerbotAI::IsHeal(member) &&
+            (!best || bot->GetExactDist(member) < bot->GetExactDist(best)))
+            best = member;
+    }
+    return best;
+}
+
+bool KrystallusReachHealerAction::Execute(Event /*event*/)
+{
+    Unit* healer = FindHealer(botAI);
+    if (!healer)
+        return false;
+    float x, y, z;
+    bool const safe = ShatterSafeSight(bot, healer, x, y, z);
+    bool const moved = safe ? MoveTo(bot->GetMapId(), x, y, z) : ReachCombatTo(healer, 20.0f);
+    LOG_INFO("playerbots",
+             "krystallus-reach-healer app_ms={} bot={} hp={:.0f} healer_dist={:.1f} los={} shatter_safe={} moved={}",
+             getMSTime(), bot->GetName(), bot->GetHealthPct(), bot->GetExactDist(healer),
+             bot->IsWithinLOSInMap(healer), safe, moved);
+    return moved;
+}
+
+bool TribunalInterruptStormcallerAction::Execute(Event /*event*/)
+{
+    std::string spell;
+    Unit* stormcaller = HoSTribunal::StormcallerToInterrupt(botAI, bot, spell);
+    if (!stormcaller)
+        return false;
+    // A player stops its own cast to kick; Spell::prepare refuses a new cast over one in progress.
+    if (bot->IsNonMeleeSpellCast(false))
+        bot->InterruptNonMeleeSpells(false);
+    bool const cast = botAI->CastSpell(spell, stormcaller);
+    LOG_INFO("playerbots", "tribunal-interrupt-stormcaller app_ms={} bot={} spell={} dist={:.1f} cast={}", getMSTime(),
+             bot->GetName(), spell, bot->GetExactDist(stormcaller), cast);
+    return cast;
 }
 
 bool AvoidLightningRingAction::Execute(Event /*event*/)
@@ -906,12 +974,343 @@ bool TribunalRangedLosRegainAction::Execute(Event /*event*/)
     }
 
     float const tankDistance = bot->GetExactDist(tank);
+    // A tank off the room (up the stairs, after a stormcaller or a dark matter) is not followed: it took a shaman to
+    // the spawn side and came back through it with four adds (h19 realm 6). The ranged anchor keeps the bot nearby.
+    if (tank->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) > HoSTribunal::TANK_LEASH)
+    {
+        LOG_INFO("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} tank_off_room={:.1f} moved=false",
+                 getMSTime(), bot->GetName(), target->GetEntry(),
+                 tank->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y));
+        return false;
+    }
     bool const moved = MoveNear(tank, 8.0f);
     LOG_INFO("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} target_dist={:.1f} "
                            "tank_dist={:.1f} bot_pos={:.1f},{:.1f},{:.1f} moved={}",
              getMSTime(), bot->GetName(), target->GetEntry(), bot->GetExactDist(target), tankDistance,
              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), moved);
     return moved;
+}
+
+bool SjonnirStopAttackAction::Execute(Event /*event*/)
+{
+    bot->AttackStop();
+    LOG_INFO("playerbots", "sjonnir-shield-stop app_ms={} bot={} hp={:.0f}", getMSTime(), bot->GetName(),
+             bot->GetHealthPct());
+    return true;
+}
+
+bool TribunalReturnToHoldAction::Execute(Event /*event*/)
+{
+    // The tank at the stair's foot, the others in the room out of its Cleaves' chain (HoSTribunal::TribunalSpot): all
+    // on one spot, a mage 8 yd off the tank died to two Cleaves and a Ground Smash on the tank (h8 realm 5).
+    float x, y;
+    HoSTribunal::TribunalSpot(bot, x, y);
+    float const dist = bot->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y);
+    if (!MoveTo(bot->GetMapId(), x, y, HoSTribunal::ROOM_HOLD_Z, false, false, false, false,
+                MovementPriority::MOVEMENT_NORMAL))
+        return false;
+    LOG_INFO("playerbots", "tribunal-anchor app_ms={} bot={} dist={:.1f} spot_dist={:.1f}", getMSTime(),
+             bot->GetName(), dist, bot->GetExactDist2d(x, y));
+    return true;
+}
+
+bool TribunalStepOutOfCleaveAction::Execute(Event /*event*/)
+{
+    // The nearest spot out of every protector's Cleave chain and 10 yd clear of the custodians, in the room, in reach
+    // of the tank.
+    std::vector<Creature*> const adds = HoSTribunal::CleavingAdds(bot, 30.0f, false);
+    float spotX, spotY;
+    HoSTribunal::TribunalSpot(bot, spotX, spotY);
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    Map* map = bot->GetMap();
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestMove = -1.0f;
+    for (float step : { 6.0f, 10.0f, 14.0f })
+        for (int k = 0; k < 12; ++k)
+        {
+            float const angle = float(k) * float(M_PI) / 6.0f;
+            float const x = bot->GetPositionX() + step * std::cos(angle);
+            float const y = bot->GetPositionY() + step * std::sin(angle);
+            // Within its spot's leash, or the ranged anchor walks it back in at once.
+            if (std::hypot(x - spotX, y - spotY) > HoSTribunal::RANGED_SPOT_LEASH ||
+                (tank && tank != bot && tank->GetExactDist2d(x, y) > 30.0f))
+                continue;
+            bool clear = true;
+            for (Creature* add : adds)
+            {
+                float const toAdd = add->GetExactDist2d(x, y);
+                bool const exposed =
+                    add->GetEntry() == 27983
+                        ? add->GetVictim() != bot &&
+                              (toAdd < 6.0f || HoSTribunal::InCleaveChain(add, x, y, HoSTribunal::CLEAVE_JUMP_CLEAR))
+                        : toAdd < HoSTribunal::CLEAVE_CLEAR;
+                if (exposed)
+                    clear = false;
+            }
+            if (!clear)
+                continue;
+            float const z = map->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
+            if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 4.0f)
+                continue;
+            if (bestMove < 0.0f || step < bestMove)
+            {
+                bestX = x;
+                bestY = y;
+                bestZ = z;
+                bestMove = step;
+            }
+        }
+    if (bestMove < 0.0f)
+        return false;
+    // As for the dark matter: the move is accepted while casting and the bot stays put; a mage that began a
+    // Fireball as it stepped out stood 2 s more among three protectors and died to their Cleaves (h20 realm 5).
+    bool const interrupted = bot->IsNonMeleeSpellCast(false);
+    if (interrupted)
+        bot->InterruptNonMeleeSpells(false);
+    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
+        return false;
+    LOG_INFO("playerbots", "tribunal-step-out app_ms={} bot={} adds={} move={:.0f} interrupted={}", getMSTime(),
+             bot->GetName(), adds.size(), bestMove, interrupted);
+    return true;
+}
+
+bool TheurgistConeStepAsideAction::Execute(Event /*event*/)
+{
+    // Sideways out of every theurgist's cone (clear: 90 degrees or 34 yd), within 30 yd of the tank to heal or be
+    // healed, nearest first.
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, best = -1.0f;
+    for (float step : {4.0f, 7.0f, 10.0f})
+    {
+        for (int k = 0; k < 12; ++k)
+        {
+            float const angle = float(k) * float(M_PI) / 6.0f;
+            float const x = bot->GetPositionX() + step * std::cos(angle);
+            float const y = bot->GetPositionY() + step * std::sin(angle);
+            if (HoSTheurgist::InCone(bot, x, y, 90.0f, 34.0f))
+                continue;
+            if (tank && tank != bot && tank->GetExactDist2d(x, y) > 30.0f)
+                continue;
+            float const z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
+            if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 3.0f ||
+                !bot->IsWithinLOS(x, y, z + 1.5f))
+                continue;
+            if (best < 0.0f || step < best)
+            {
+                best = step;
+                bestX = x;
+                bestY = y;
+                bestZ = z;
+            }
+        }
+        if (best >= 0.0f)
+            break;
+    }
+    if (best < 0.0f)
+        return false;
+    bool const interrupted = bot->IsNonMeleeSpellCast(false);
+    if (interrupted)
+        bot->InterruptNonMeleeSpells(false);
+    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
+        return false;
+    LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} move={:.1f} interrupted={}", getMSTime(),
+             bot->GetName(), best, interrupted);
+    return true;
+}
+
+bool ConstructShortCircuitStepAction::Execute(Event /*event*/)
+{
+    // Out of every casting construct's 10 yd (clear 12.5), within 30 yd of the tank, nearest first.
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, best = -1.0f;
+    for (float step : {4.0f, 7.0f, 10.0f, 13.0f})
+    {
+        for (int k = 0; k < 12; ++k)
+        {
+            float const angle = float(k) * float(M_PI) / 6.0f;
+            float const x = bot->GetPositionX() + step * std::cos(angle);
+            float const y = bot->GetPositionY() + step * std::sin(angle);
+            if (HoSConstruct::InShortCircuit(botAI, x, y, 12.5f))
+                continue;
+            if (tank && tank != bot && tank->GetExactDist2d(x, y) > 30.0f)
+                continue;
+            float const z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
+            if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 3.0f ||
+                !bot->IsWithinLOS(x, y, z + 1.5f))
+                continue;
+            best = step;
+            bestX = x;
+            bestY = y;
+            bestZ = z;
+            break;
+        }
+        if (best >= 0.0f)
+            break;
+    }
+    if (best < 0.0f)
+        return false;
+    bool const interrupted = bot->IsNonMeleeSpellCast(false);
+    if (interrupted)
+        bot->InterruptNonMeleeSpells(false);
+    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
+        return false;
+    LOG_INFO("playerbots", "construct-short-circuit-step app_ms={} bot={} move={:.1f} interrupted={}", getMSTime(),
+             bot->GetName(), best, interrupted);
+    return true;
+}
+
+bool MaidenMeleeOutOfStormAction::Execute(Event /*event*/)
+{
+    Unit* maiden = HoSMaiden::MeleeMaiden(botAI, bot);
+    if (!maiden)
+        return false;
+    std::vector<HoSMaiden::Storm> const storms = HoSMaiden::Storms(bot);
+    float x = 0.0f, y = 0.0f, z = bot->GetPositionZ();
+    bool const inReach = HoSMaiden::MeleeSpotOutOfStorm(bot, maiden, storms, x, y, z);
+    if (!inReach)
+    {
+        // She stands deep in it: out of the storm the bot is in, straight away from its centre; the multiplier holds
+        // "reach melee" until a spot by her is clear.
+        for (HoSMaiden::Storm const& storm : storms)
+        {
+            float const d = std::hypot(bot->GetPositionX() - storm.x, bot->GetPositionY() - storm.y);
+            if (d >= storm.r + 0.5f)
+                continue;
+            float const angle = d > 0.1f ? std::atan2(bot->GetPositionY() - storm.y, bot->GetPositionX() - storm.x)
+                                         : maiden->GetAngle(bot);
+            x = storm.x + (storm.r + 2.0f) * std::cos(angle);
+            y = storm.y + (storm.r + 2.0f) * std::sin(angle);
+            break;
+        }
+    }
+    if (bot->GetExactDist2d(x, y) < 1.0f)
+        return false;
+    if (!MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
+        return false;
+    LOG_INFO("playerbots", "maiden-melee-out-of-storm app_ms={} bot={} storms={} in_reach={} move={:.1f}",
+             getMSTime(), bot->GetName(), storms.size(), inReach, bot->GetExactDist2d(x, y));
+    return true;
+}
+
+bool TribunalMeleeOutOfCleaveAction::Execute(Event /*event*/)
+{
+    // A spot in melee reach of its target, behind it and out of every other protector's Cleave chain, nearest first.
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive())
+        return false;
+    std::vector<Creature*> const adds = HoSTribunal::CleavingAdds(bot, 25.0f, true);
+    float const reach = target->GetCombatReach() + 1.0f;
+    Map* map = bot->GetMap();
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestMove = -1.0f;
+    for (int k = 0; k < 16; ++k)
+    {
+        float const angle = float(k) * float(M_PI) / 8.0f;
+        float const x = target->GetPositionX() + reach * std::cos(angle);
+        float const y = target->GetPositionY() + reach * std::sin(angle);
+        Position const at(x, y, target->GetPositionZ());
+        if (target->HasInArc(float(M_PI), &at))
+            continue;
+        bool clear = true;
+        for (Creature* add : adds)
+            if (add != target && HoSTribunal::InCleaveChain(add, x, y, HoSTribunal::CLEAVE_JUMP_EXPOSED))
+                clear = false;
+        if (!clear)
+            continue;
+        float const z = map->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
+        if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 4.0f)
+            continue;
+        float const move = bot->GetExactDist2d(x, y);
+        if (bestMove < 0.0f || move < bestMove)
+        {
+            bestX = x;
+            bestY = y;
+            bestZ = z;
+            bestMove = move;
+        }
+    }
+    // No such spot (protectors on all sides of the tank): the rear, as before.
+    if (bestMove < 0.0f)
+    {
+        float const behind = target->GetOrientation() + float(M_PI);
+        bestX = target->GetPositionX() + reach * std::cos(behind);
+        bestY = target->GetPositionY() + reach * std::sin(behind);
+        bestZ = target->GetPositionZ();
+    }
+    // Already there: nothing better to do, leave the tick to the attacks (a move in place each tick starved them).
+    if (bot->GetExactDist2d(bestX, bestY) < 1.0f)
+        return false;
+    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
+        return false;
+    LOG_INFO("playerbots", "tribunal-melee-out-of-cleave app_ms={} bot={} adds={} move={:.1f} clear={}", getMSTime(),
+             bot->GetName(), adds.size(), bot->GetExactDist2d(bestX, bestY), bestMove >= 0.0f);
+    return true;
+}
+
+bool TribunalFleeDarkMatterAction::Execute(Event /*event*/)
+{
+    G3D::Vector3 landing;
+    if (!HoSTribunal::DarkMatterLanding(bot, landing))
+        return false;
+    // Out of its reach on this floor, at the spot nearest the room's: fled straight away from it, a shaman it was
+    // falling on went up to where the protectors come down and two of them killed it (h8 realm 3).
+    Map* map = bot->GetMap();
+    // Not across it: off its landing point, only on the bot's own side.
+    bool const under = bot->GetExactDist2d(landing.x, landing.y) < 3.0f;
+    float const away = std::atan2(bot->GetPositionY() - landing.y, bot->GetPositionX() - landing.x);
+    bool const tank = PlayerbotAI::IsTank(bot);
+    float const clear = tank ? HoSTribunal::DARK_MATTER_TANK_CLEAR : HoSTribunal::DARK_MATTER_CLEAR;
+    // Each towards its own spot: the tank on the side the waves come from, the others on the far side. Towards the
+    // room's hold a mage fled onto the tank's spot under three protectors and died to two Cleaves (h27 realm 6).
+    float refX = HoSTribunal::ROOM_HOLD_X, refY = HoSTribunal::ROOM_HOLD_Y;
+    HoSTribunal::TribunalSpot(bot, refX, refY);
+    // Nor into a Cleave chain: a protector's front half within its jump of the point, or a custodian's reach.
+    std::vector<Creature*> const adds =
+        tank ? std::vector<Creature*>() : HoSTribunal::CleavingAdds(bot, 45.0f, false);
+    auto const exposed = [&](float x, float y)
+    {
+        for (Creature* add : adds)
+        {
+            if (add->GetVictim() == bot)
+                continue;
+            bool const custodian = add->GetEntry() == HoSTribunal::NPC_CUSTODIAN;
+            if (custodian ? add->GetExactDist2d(x, y) < HoSTribunal::CLEAVE_CLEAR
+                          : HoSTribunal::InCleaveChain(add, x, y, HoSTribunal::CLEAVE_JUMP_CLEAR))
+                return true;
+        }
+        return false;
+    };
+    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = -1.0f;
+    for (int step = 0; step < 12; ++step)
+    {
+        float const angle = float(step) * float(M_PI) / 6.0f;
+        if (!under && std::cos(angle - away) < 0.0f)
+            continue;
+        float const x = landing.x + clear * std::cos(angle);
+        float const y = landing.y + clear * std::sin(angle);
+        float const z = map->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
+        if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 4.0f || exposed(x, y))
+            continue;
+        float const toRoom = std::hypot(x - refX, y - refY);
+        if (bestDist < 0.0f || toRoom < bestDist)
+        {
+            bestX = x;
+            bestY = y;
+            bestZ = z;
+            bestDist = toRoom;
+        }
+    }
+    if (bestDist < 0.0f)
+        return false;
+    // A channel holds the bot in place though the move is accepted: a mage kept channelling Blizzard under it for
+    // three seconds and died (h9 realm 8); half the hits left on the ranged came mid-cast (h5-h9).
+    bool const interrupted = bot->IsNonMeleeSpellCast(false);
+    if (interrupted)
+        bot->InterruptNonMeleeSpells(false);
+    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
+        return false;
+    LOG_INFO("playerbots", "tribunal-dark-matter app_ms={} bot={} landing=({:.1f},{:.1f}) dist={:.1f} "
+             "dest=({:.1f},{:.1f},{:.1f}) to_room={:.1f} interrupted={}", getMSTime(), bot->GetName(), landing.x,
+             landing.y, bot->GetExactDist2d(landing.x, landing.y), bestX, bestY, bestZ, bestDist, interrupted);
+    return true;
 }
 
 bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)

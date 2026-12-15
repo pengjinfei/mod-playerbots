@@ -7,18 +7,27 @@
 #include "HoSTriggers.h"
 
 #include <algorithm>
+#include <cmath>
 #include <list>
 
 #include "AiObjectContext.h"
 #include "AreaDefines.h"
+#include "Cell.h"
+#include "CellImpl.h"
 #include "Creature.h"
+#include "DynamicObject.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
 #include "Group.h"
 #include "InstanceScript.h"
 #include "Log.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "HoSActions.h"
+#include "MoveSpline.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "SpellMgr.h"
 #include "ThreatManager.h"
 #include "Timer.h"
 #include "ThreatHelpers.h"
@@ -163,6 +172,20 @@ std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
     return {NextAction("shatter spread", ACTION_NORMAL + 1)};
 }
 
+bool KrystallusReachHealerTrigger::IsActive()
+{
+    // Stoned, the spread is what counts: the Shatter is due.
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || PlayerbotAI::IsHeal(bot) ||
+        PlayerbotAI::IsTank(bot) || bot->GetHealthPct() >= 60.0f || bot->HasAura(SPELL_GROUND_SLAM) ||
+        bot->HasAura(DEBUFF_GROUND_SLAM))
+        return false;
+    Unit* boss = FindThreatTarget(bot, "krystallus");
+    if (!boss || !boss->IsInCombat())
+        return false;
+    Unit* healer = KrystallusReachHealerAction::FindHealer(botAI);
+    return healer && (!bot->IsWithinCombatRange(healer, botAI->GetRange("heal")) || !bot->IsWithinLOSInMap(healer));
+}
+
 bool KrystallusHealerReachTankTrigger::IsActive()
 {
     if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsHeal(bot) ||
@@ -175,6 +198,145 @@ bool KrystallusHealerReachTankTrigger::IsActive()
         return false;
 
     return !bot->IsWithinCombatRange(tank, botAI->GetRange("heal")) || !bot->IsWithinLOSInMap(tank);
+}
+
+std::vector<HoSMaiden::Storm> HoSMaiden::Storms(Player* bot)
+{
+    constexpr uint32 SPELL_STORM_OF_GRIEF = 50752;
+    constexpr uint32 SPELL_STORM_OF_GRIEF_H = 59772;
+    constexpr float SCAN = 30.0f;
+    std::list<WorldObject*> objects;
+    Acore::AllWorldObjectsInRange check(bot, SCAN);
+    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(bot, objects, check,
+                                                                          GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(bot, searcher, SCAN);
+    std::vector<Storm> storms;
+    for (WorldObject* object : objects)
+        if (DynamicObject* storm = object->ToDynObject())
+            if (storm->GetSpellId() == SPELL_STORM_OF_GRIEF || storm->GetSpellId() == SPELL_STORM_OF_GRIEF_H)
+                storms.push_back({storm->GetPositionX(), storm->GetPositionY(), storm->GetRadius()});
+    return storms;
+}
+
+bool HoSMaiden::InStorm(std::vector<Storm> const& storms, float x, float y, float margin)
+{
+    for (Storm const& storm : storms)
+        if (std::hypot(x - storm.x, y - storm.y) < storm.r + margin)
+            return true;
+    return false;
+}
+
+Unit* HoSMaiden::MeleeMaiden(PlayerbotAI* botAI, Player* bot)
+{
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot))
+        return nullptr;
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsAlive() ||
+        (target->GetEntry() != NPC_MAIDEN_OF_GRIEF && target->GetEntry() != NPC_MAIDEN_OF_GRIEF_H))
+        return nullptr;
+    return target;
+}
+
+bool HoSMaiden::MeleeSpotOutOfStorm(Player* bot, Unit* maiden, std::vector<Storm> const& storms, float& x, float& y,
+                                    float& z)
+{
+    constexpr float STORM_MARGIN = 1.5f;
+    float const reach = maiden->GetCombatReach() + 1.0f;
+    float best = -1.0f;
+    for (int k = 0; k < 16; ++k)
+    {
+        float const angle = float(k) * float(M_PI) / 8.0f;
+        float const px = maiden->GetPositionX() + reach * std::cos(angle);
+        float const py = maiden->GetPositionY() + reach * std::sin(angle);
+        if (InStorm(storms, px, py, STORM_MARGIN))
+            continue;
+        float const pz = bot->GetMap()->GetHeight(bot->GetPhaseMask(), px, py, bot->GetPositionZ() + 3.0f, true, 6.0f);
+        if (pz <= INVALID_HEIGHT || std::fabs(pz - bot->GetPositionZ()) > 4.0f)
+            continue;
+        float const move = bot->GetExactDist2d(px, py);
+        if (best < 0.0f || move < best)
+        {
+            best = move;
+            x = px;
+            y = py;
+            z = pz;
+        }
+    }
+    return best >= 0.0f;
+}
+
+bool HoSTheurgist::InCone(Player* bot, float x, float y, float arcDeg, float reach)
+{
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    if (!botAI)
+        return false;
+    Position const at(x, y, bot->GetPositionZ());
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || unit->GetEntry() != NPC_DARK_RUNE_THEURGIST)
+            continue;
+        Unit* victim = unit->GetVictim();
+        if (!victim || victim == bot)
+            continue;
+        if (unit->GetExactDist2d(x, y) <= reach && unit->HasInArc(arcDeg * float(M_PI) / 180.0f, &at))
+            return true;
+    }
+    return false;
+}
+
+bool TheurgistConeTrigger::IsActive()
+{
+    // Not the tank (the cone is aimed at it) nor melee (behind their own target, and "reach melee" would pull back).
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsMelee(bot))
+        return false;
+    return HoSTheurgist::InCone(bot, bot->GetPositionX(), bot->GetPositionY(), 70.0f, 32.0f);
+}
+
+bool MaidenMeleeInStormTrigger::IsActive()
+{
+    if (!HoSMaiden::MeleeMaiden(botAI, bot))
+        return false;
+    return HoSMaiden::InStorm(HoSMaiden::Storms(bot), bot->GetPositionX(), bot->GetPositionY(), 0.5f);
+}
+
+bool MaidenSelfHealTrigger::IsActive()
+{
+    // Shock of Sorrow stuns the whole group for 10 s and breaks on damage; Pillar of Woe frees whoever it lands on,
+    // and she turns on that one. A shaman she was on kept casting Lightning Bolts from 60% to dead while the
+    // priest stood stunned (h11 realm 8): a player heals himself when his healer cannot.
+    // A rogue opens Evasion as soon as she turns on him: one swing and a Storm of Grief tick took it from 58% to 8%
+    // and the Evasion came too late (h15 realm 7).
+    bool const rogue = bot->getClass() == CLASS_ROGUE;
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || (bot->getClass() != CLASS_SHAMAN && !rogue) || !bot->IsAlive() ||
+        PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsTank(bot) || (!rogue && bot->GetHealthPct() >= 50.0f))
+        return false;
+    bool hit = false;
+    for (Unit* attacker : bot->getAttackers())
+        if (attacker->GetVictim() == bot &&
+            (attacker->GetEntry() == NPC_MAIDEN_OF_GRIEF || attacker->GetEntry() == NPC_MAIDEN_OF_GRIEF_H))
+            hit = true;
+    if (!hit)
+        return false;
+    Unit* healer = KrystallusReachHealerAction::FindHealer(botAI);
+    return !healer || healer->HasAura(SPELL_SHOCK_OF_SORROW_N) || healer->HasAura(SPELL_SHOCK_OF_SORROW_H);
+}
+
+bool SjonnirShieldedMelee(PlayerbotAI* botAI)
+{
+    // Players stop hitting him until it is purged; the rogue kept swinging and died to it three times in 24 runs
+    // (h7, h10 realm 8, h12 realm 6: 19-26k of it in two seconds).
+    Player* bot = botAI->GetBot();
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || PlayerbotAI::IsTank(bot) ||
+        !PlayerbotAI::IsMelee(bot))
+        return false;
+    Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");
+    return boss && (boss->HasAura(SPELL_LIGHTNING_SHIELD_N) || boss->HasAura(SPELL_LIGHTNING_SHIELD_H));
+}
+
+bool SjonnirLightningShieldTrigger::IsActive()
+{
+    return SjonnirShieldedMelee(botAI) && bot->GetVictim();
 }
 
 bool SjonnirLightningRingTrigger::IsActive()
@@ -264,7 +426,18 @@ Unit* FindTribunalRangedLosRegainTarget(PlayerbotAI* botAI)
     return result;
 }
 
-bool TribunalRangedLosRegainTrigger::IsActive() { return FindTribunalRangedLosRegainTarget(botAI) != nullptr; }
+bool TribunalRangedLosRegainTrigger::IsActive()
+{
+    // Walking to 8 yd of the tank (priority 64) beat stepping out of the Cleaves (26): a mage went back in between
+    // two step-outs and died to one (h17 realm 4).
+    // At its spot the room is in sight (an add out of sight in 21% of probes there, 44% elsewhere, h18-h22): what is
+    // not is up the stairs, where nobody goes.
+    float x, y;
+    HoSTribunal::TribunalSpot(bot, x, y);
+    return bot->GetExactDist2d(x, y) > HoSTribunal::RANGED_SPOT_LEASH &&
+           FindTribunalRangedLosRegainTarget(botAI) != nullptr &&
+           HoSTribunal::CleavingAdds(bot, HoSTribunal::CLEAVE_EXPOSURE + 4.0f, true).empty();
+}
 
 bool TribunalLosReacquireTrigger::IsActive() { return FindTribunalLosReacquireTarget(botAI) != nullptr; }
 
@@ -347,6 +520,238 @@ bool TribunalRangedIdleProbeTrigger::IsActive()
         uint32(bot->GetMotionMaster()->GetCurrentMovementGeneratorType()),
         bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
     return false;
+}
+
+bool HoSTribunal::InTribunalFight(Player* bot)
+{
+    constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
+    InstanceScript const* instance = bot->GetInstanceScript();
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && bot->IsAlive() && bot->IsInCombat() && instance &&
+           instance->GetBossState(TRIBUNAL_BOSS_INDEX) == IN_PROGRESS;
+}
+
+void HoSTribunal::TribunalSpot(Player* bot, float& x, float& y)
+{
+    float const dx = WAVE_SPAWN_X - ROOM_HOLD_X;
+    float const dy = WAVE_SPAWN_Y - ROOM_HOLD_Y;
+    float const length = std::hypot(dx, dy);
+    bool const tank = PlayerbotAI::IsTank(bot);
+    float const along = tank ? TANK_SPOT_ALONG : RANGED_SPOT_ALONG;
+    x = ROOM_HOLD_X + along * dx / length;
+    y = ROOM_HOLD_Y + along * dy / length;
+    if (!tank)
+    {
+        float const angle = float(bot->GetGUID().GetCounter() % 5) * 2.0f * float(M_PI) / 5.0f;
+        x += 4.0f * std::cos(angle);
+        y += 4.0f * std::sin(angle);
+    }
+}
+
+bool TribunalTankAnchorTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsTank(bot) || !HoSTribunal::InTribunalFight(bot))
+        return false;
+    // Between waves, nothing on it, the tank waits at the stair's foot for the next.
+    if (bot->getAttackers().empty())
+    {
+        float x, y;
+        HoSTribunal::TribunalSpot(bot, x, y);
+        return bot->GetExactDist2d(x, y) > HoSTribunal::TANK_SPOT_SLACK;
+    }
+    if (bot->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) <= HoSTribunal::TANK_LEASH)
+        return false;
+    // Only what follows: a stormcaller stays at its casting range and would have the tank walk to and fro.
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || target->GetVictim() != bot)
+        return false;
+    uint32 const entry = target->GetEntry();
+    return entry == 27983 || entry == HoSTribunal::NPC_CUSTODIAN;
+}
+
+bool TribunalRangedAnchorTrigger::IsActive()
+{
+    if (PlayerbotAI::IsTank(bot) || !HoSTribunal::InTribunalFight(bot))
+        return false;
+    if (!PlayerbotAI::IsMelee(bot))
+    {
+        float x, y;
+        HoSTribunal::TribunalSpot(bot, x, y);
+        return bot->GetExactDist2d(x, y) > HoSTribunal::RANGED_SPOT_LEASH;
+    }
+    if (bot->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) <= HoSTribunal::RANGED_LEASH)
+        return false;
+    // A melee damage dealer comes back down when what it was on is a stormcaller up the stairs: the rogue stood 15 s
+    // up there on one and a custodian of the next wave killed it, the tank 35 yd off (h18 realm 5).
+    return !PlayerbotAI::IsMelee(bot) || HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"),
+                                                                        HoSTribunal::STAIRS_FOOT);
+}
+
+float HoSTribunal::StairsFootForTank(Player* tank)
+{
+    return tank->GetHealthPct() > 50.0f ? STAIRS_FOOT_TANK : STAIRS_FOOT;
+}
+
+bool HoSTribunal::StormcallerUpStairs(Unit const* target, float foot)
+{
+    return target && target->GetEntry() == 27984 && target->IsAlive() &&
+           target->GetExactDist2d(ROOM_HOLD_X, ROOM_HOLD_Y) > foot;
+}
+
+std::vector<Creature*> HoSTribunal::CleavingAdds(Player* bot, float range, bool onOthers)
+{
+    std::vector<Creature*> adds;
+    for (uint32 entry : { 27983u, NPC_CUSTODIAN })
+    {
+        std::list<Creature*> found;
+        bot->GetCreatureListWithEntryInGrid(found, entry, range);
+        for (Creature* add : found)
+            if (add->IsAlive() && add->IsInCombat() && (!onOthers || (add->GetVictim() && add->GetVictim() != bot)))
+                adds.push_back(add);
+    }
+    return adds;
+}
+
+bool HoSTribunal::InCleaveChain(Creature const* add, float x, float y, float jump)
+{
+    Unit const* victim = add->GetVictim();
+    if (add->GetEntry() != 27983 || !victim || victim->GetExactDist2d(x, y) > jump)
+        return false;
+    Position const at(x, y, add->GetPositionZ());
+    return add->HasInArc(float(M_PI), &at);
+}
+
+bool TribunalRangedCleaveTrigger::IsActive()
+{
+    // Once the tank has taken a protector off them they stood on in its Cleave's front (88-107k a batch on the mage
+    // and the shaman with the protector on the tank, h8-h11; the priest died to it in h13 realm 6).
+    // A hurt healer heals first: stepping out at 36% the priest never cast and was chased down by the tank and the
+    // protectors it held (h17 realm 4, the wipe's first death).
+    if (PlayerbotAI::IsHeal(bot) && bot->GetHealthPct() < 60.0f)
+        return false;
+    if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsMelee(bot) || !HoSTribunal::InTribunalFight(bot))
+        return false;
+    for (Creature* add : HoSTribunal::CleavingAdds(bot, 25.0f, true))
+        if (add->GetEntry() == 27983
+                ? HoSTribunal::InCleaveChain(add, bot->GetPositionX(), bot->GetPositionY(),
+                                             HoSTribunal::CLEAVE_JUMP_EXPOSED)
+                : bot->GetExactDist2d(add) < HoSTribunal::CLEAVE_EXPOSURE)
+            return true;
+    return false;
+}
+
+bool HoSTribunal::DarkMatterLanding(Player* bot, G3D::Vector3& landing)
+{
+    constexpr uint32 TRIBUNAL_BOSS_INDEX = 2;
+    InstanceScript const* instance = bot->GetInstanceScript();
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !instance ||
+        instance->GetBossState(TRIBUNAL_BOSS_INDEX) != IN_PROGRESS)
+        return false;
+    Creature* orb = bot->FindNearestCreature(NPC_DARK_MATTER_TARGET, 80.0f);
+    if (!orb || !orb->HasAura(SPELL_DARK_MATTER_VISUAL))
+        return false;
+    landing = orb->movespline->Finalized()
+                  ? G3D::Vector3(orb->GetPositionX(), orb->GetPositionY(), orb->GetPositionZ())
+                  : orb->movespline->FinalDestination();
+    return true;
+}
+
+bool TribunalDarkMatterTrigger::IsActive()
+{
+    G3D::Vector3 landing;
+    return HoSTribunal::DarkMatterLanding(bot, landing) &&
+           bot->GetExactDist2d(landing.x, landing.y) <
+               (PlayerbotAI::IsTank(bot) ? HoSTribunal::DARK_MATTER_TANK_CLEAR : HoSTribunal::DARK_MATTER_DANGER);
+}
+
+bool TribunalMeleeFrontTrigger::IsActive()
+{
+    // Players stand behind what they hit; the bots stood in front of the protectors (52 of 79 Cleaves on the rogue
+    // within 60 degrees of the protector's facing, 2.8 yd off) and a rogue at full health died to one triple Cleave
+    // (hos-run-2026-12-14 h2 realm 5). Protectors cleave, custodians smash ahead of them; stormcallers cast.
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot))
+        return false;
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive())
+        return false;
+    uint32 const entry = target->GetEntry();
+    bool const cleaves = entry == 27983 || entry == HoSTribunal::NPC_CUSTODIAN;
+    // A stormcaller among the protectors on the tank: the rogue on one stood 2 yd from three of them and died to their
+    // Cleaves (h39b realm 7); its own facing does not matter, the others' chains do.
+    if (!cleaves && entry != 27984)
+        return false;
+    Unit* victim = target->GetVictim();
+    if (!victim || victim == bot || !bot->IsWithinMeleeRange(target))
+        return false;
+    if (cleaves && target->HasInArc(float(M_PI), bot))
+        return true;
+    // Behind its own target the rogue stood in front of another protector on the tank: 56 of 72 Cleave splashes on it
+    // came from a protector it was not hitting (h23-h24).
+    for (Creature* add : HoSTribunal::CleavingAdds(bot, 15.0f, true))
+        if (add != target && HoSTribunal::InCleaveChain(add, bot->GetPositionX(), bot->GetPositionY(),
+                                                        HoSTribunal::CLEAVE_JUMP_EXPOSED))
+            return true;
+    return false;
+}
+
+Unit* HoSTribunal::StormcallerToInterrupt(PlayerbotAI* botAI, Player* bot, std::string& spell)
+{
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot))
+        return nullptr;
+    switch (bot->getClass())
+    {
+        case CLASS_SHAMAN: spell = "wind shear"; break;
+        case CLASS_MAGE: spell = "counterspell"; break;
+        case CLASS_ROGUE: spell = "kick"; break;
+        default: return nullptr;
+    }
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || unit->GetEntry() != 27984 || !unit->IsAlive())
+            continue;
+        Spell const* cast = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (!cast || (cast->GetSpellInfo()->Id != 59863 && cast->GetSpellInfo()->Id != 12167))
+            continue;
+        // Bolts on the tank are what it is there for.
+        Player* victim = cast->m_targets.GetUnitTarget() ? cast->m_targets.GetUnitTarget()->ToPlayer() : nullptr;
+        if (!victim || PlayerbotAI::IsTank(victim))
+            continue;
+        // In its reach only: a rogue on the far side of the room tried to kick 1913 times a batch and failed (h34).
+        SpellInfo const* interrupt = sSpellMgr->GetSpellInfo(
+            botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get());
+        if (!interrupt || !bot->IsWithinCombatRange(unit, interrupt->GetMaxRange(false, bot)))
+            continue;
+        if (bot->IsWithinLOSInMap(unit) && botAI->CanCastSpell(spell, unit))
+            return unit;
+    }
+    return nullptr;
+}
+
+bool TribunalInterruptStormcallerTrigger::IsActive()
+{
+    std::string spell;
+    return HoSTribunal::StormcallerToInterrupt(botAI, bot, spell) != nullptr;
+}
+
+bool HoSConstruct::InShortCircuit(PlayerbotAI* botAI, float x, float y, float clear)
+{
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || unit->GetEntry() != 27971 || !unit->IsAlive())
+            continue;
+        Spell const* cast = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (cast && (cast->GetSpellInfo()->Id == 61513 || cast->GetSpellInfo()->Id == 51832) &&
+            unit->GetExactDist2d(x, y) < clear)
+            return true;
+    }
+    return false;
+}
+
+bool ConstructShortCircuitTrigger::IsActive()
+{
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && bot->IsAlive() && !PlayerbotAI::IsTank(bot) &&
+           HoSConstruct::InShortCircuit(botAI, bot->GetPositionX(), bot->GetPositionY(), 11.0f);
 }
 
 bool TribunalSearingGazeTrigger::IsActive()

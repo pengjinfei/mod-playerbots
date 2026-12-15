@@ -640,6 +640,39 @@ bool CastVehicleSpellAction::Execute(Event /*event*/)
     return botAI->CastVehicleSpell(spellId, GetTarget());
 }
 
+// Creatures pass over a victim that is confused or in a stun damage breaks while another one is free
+// (ThreatReference::ShouldBeSuppressed), and stay on their top threat only when every victim is. Caught in a group-wide
+// crowd control together with the main tank, the one who breaks out becomes the only target: two mobs left the webbed
+// tank for the mage, dead in 2 s (Ahn'kahet Blinding Webs, an_merge realm 7); the Maiden of Grief turned from the tank
+// to the rogue or mage after 15 of her 30 Shocks of Sorrow, each time right after Every Man for Himself, and killed two
+// (hos-run-2026-12-14 h3 realms 3, 4). A player waits it out with the tank.
+// Only what creatures pass over (a root, a fear or an unbreakable stun is no reason to wait), and not against players,
+// who pick their targets without a threat list.
+static bool PassedOverByCreatures(Unit const* unit)
+{
+    return unit->HasAuraType(SPELL_AURA_MOD_CONFUSE) || unit->HasBreakableByDamageAuraType(SPELL_AURA_MOD_STUN);
+}
+
+static bool BreakingOutDrawsTheTanksFoes(PlayerbotAI* botAI, Player* bot)
+{
+    if (!bot->IsInCombat() || PlayerbotAI::IsTank(bot) || bot->InBattleground() || bot->InArena() ||
+        !PassedOverByCreatures(bot))
+        return false;
+    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    return tank && tank != bot && tank->IsAlive() && tank->IsInCombat() && tank->IsInMap(bot) &&
+           PassedOverByCreatures(tank);
+}
+
+bool CastEveryManForHimselfAction::isUseful()
+{
+    return !BreakingOutDrawsTheTanksFoes(botAI, bot) && CastSpellAction::isUseful();
+}
+
+bool CastWillOfTheForsakenAction::isUseful()
+{
+    return !BreakingOutDrawsTheTanksFoes(botAI, bot) && CastSpellAction::isUseful();
+}
+
 bool CastEveryManForHimselfAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);

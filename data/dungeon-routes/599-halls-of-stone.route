@@ -43,7 +43,7 @@ node 370 1053.8 799.8 190.1
 node 386 1054.4 815.8 188.1
 pack 395 1062.1 829.4 184.9 radius=8.5 side=0 elite=0 spawns=126763,126764,126765,126768 # 4xCrystalline Shardling
 node 407 1046.0 832.1 187.0
-pack 427 1026.4 829.6 186.8 radius=6.0 side=0 elite=3 spawns=126699,126718,126722 # 1xDark Rune Worker, 1xDark Rune Scholar, 1xDark Rune Shaper
+pack 427 1026.4 829.6 186.8 radius=6.0 side=0 elite=3 spawns=126699,126718,126722 hold=1060.6,804.7,188.0 stay=1 # 1xDark Rune Worker, 1xDark Rune Scholar, 1xDark Rune Shaper
 node 427 1026.8 836.1 186.6
 node 447 1006.9 838.4 188.0
 node 467 990.7 831.8 188.7
@@ -142,10 +142,12 @@ node 2069 1052.0 670.8 202.8
 node 2089 1070.9 672.1 203.2
 node 2105 1086.0 666.7 202.6
 node 2121 1101.0 661.3 203.5
+pack 2121 1121.6 657.1 196.2 radius=0.0 side=0 elite=1 spawns=126734 hold=1086.0,666.7,202.6 pull=30 from=1112.0,662.0,200.2 spotwait=90 # 1xDark Rune Giant, a patrol (path 1267340, 1121-1191 loop across nodes 2137-2214): pulled at the west end of its loop, the group 37 yd off it. Spot in sight of the loop's west end and the leg after it (raidtest los); from node 2121 on the ramp top the giant walked by 21 yd off unpulled (h6 realm1, wipe)
 node 2137 1116.0 655.6 199.1
 node 2158 1134.5 648.1 197.3
+pack 2158 1138.2 644.6 196.2 radius=0.0 side=0 elite=3 spawns=126695,126703,126713 hold=1101.0,661.3,203.5 pull=30 from=1122.0,654.0,196.2 spotwait=60 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist, a patrol (path 1266950, 1138-1170 on y 640, over nodes 2158-2178): pulled at its west end (from node 2137 it came no nearer than 26 yd, the old pull distance: h6)
 node 2178 1153.8 644.2 197.2
-pack 2198 1168.7 651.6 196.3 radius=29.0 side=0 elite=7 spawns=126695,126696,126703,126704,126713,126714,126734 # 2xDark Rune Warrior, 2xDark Rune Elementalist, 2xDark Rune Theurgist, 1xDark Rune Giant
+pack 2198 1177.8 651.6 196.2 radius=0.0 side=0 elite=3 spawns=126696,126704,126714 hold=1134.5,648.1,197.3 pull=30 from=1164.0,644.0,196.7 spotwait=60 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist, a patrol (path 1266960, x 1180 y 651-683): pulled at its south end; from node 2178 it is out of sight (raidtest los). Walked as one pack of 29 yd, the leader went into the loops and members stood with it at the pull (hos-run-2026-12-14 h4 realm5, h5 realm6)
 node 2198 1173.3 647.2 197.4
 node 2214 1188.2 653.1 197.1
 node 2234 1207.3 658.0 197.1
@@ -160,6 +162,6 @@ boss 549 1008.6 759.9 208.7 radius=0 entry=27977 spawns=126790  # Krystallus
 boss 1072 842.6 666.0 190.1 radius=0 entry=27975 spawns=126789  # Maiden of Grief
 gossip 1645 1077.4 474.2 207.8 entry=28070 menu=0 option=0  # Brann: escort to the Tribunal
 gossip 1660 939.6 375.5 207.4 entry=28070 menu=0 option=0  # Brann: start the Tribunal of Ages
-summoned 1665 897.2 331.8 203.7 radius=50 repeat=1 entry=27983,27984,27985  # Tribunal of Ages waves
+summoned 1665 897.2 331.8 203.7 radius=50 repeat=1 until=2:3 hold=915.0,355.0,204.2 entry=27983,27984,27985  # Tribunal of Ages waves: met in the room, not at the doors they come from (as players do on heroic)
 gossip 1670 897.2 331.8 203.7 entry=28070 menu=0 option=0 wait_boss_active=2  # Brann: leave the Tribunal
 gossip 2230 1202.9 667.0 196.2 entry=28070 menu=0 option=0  # Brann at Sjonnir's door: open it

@@ -6,6 +6,8 @@
 
 #include "HoSStrategy.h"
 #include "HoSMultipliers.h"
+#include "HoSTriggers.h"
+#include "Playerbots.h"
 
 void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -17,7 +19,25 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("krystallus healer reach tank",
         { NextAction("krystallus healer reach tank", ACTION_RAID + 4) }));
 
+    // Over the spread at rest (ACTION_NORMAL + 1); under it when stoned, where the trigger does not fire anyway.
+    triggers.push_back(
+        new TriggerNode("krystallus reach healer", { NextAction("krystallus reach healer", ACTION_HIGH + 4) }));
+
     // Tribunal of Ages
+    // Over Lightning Bolt and Lava Burst; each action exists only for its class (shaman, rogue), and only they fire it.
+    triggers.push_back(
+        new TriggerNode("maiden self heal", { NextAction("lesser healing wave", ACTION_CRITICAL_HEAL + 5) }));
+    triggers.push_back(new TriggerNode("maiden self heal", { NextAction("evasion", ACTION_EMERGENCY + 1) }));
+    // Dark Rune Theurgists: Forked Lightning cone at the tank. Over the healing and damage rotations (a 1 s step).
+    triggers.push_back(
+        new TriggerNode("theurgist cone", { NextAction("theurgist cone step aside", ACTION_HIGH + 5) }));
+    triggers.push_back(new TriggerNode("construct short circuit",
+                                       { NextAction("construct short circuit step", ACTION_RAID + 3) }));
+    triggers.push_back(new TriggerNode("tribunal interrupt stormcaller",
+                                       { NextAction("tribunal interrupt stormcaller", ACTION_INTERRUPT + 5) }));
+    // Over set behind (ACTION_MOVE + 7), which took the rogue into the storm behind her.
+    triggers.push_back(
+        new TriggerNode("maiden melee in storm", { NextAction("maiden melee out of storm", ACTION_MOVE + 9) }));
     triggers.push_back(new TriggerNode("tribunal pickup protector", {NextAction("tribunal pickup protector", 54.0f)}));
 
     triggers.push_back(new TriggerNode("tribunal healer avoid smash", {NextAction("flee", ACTION_MOVE + 9)}));
@@ -40,9 +60,38 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("tribunal searing gaze",
         { NextAction("tribunal flee searing gaze", ACTION_EMERGENCY + 10) }));
 
+    triggers.push_back(
+        new TriggerNode("tribunal melee front", { NextAction("tribunal melee out of cleave", ACTION_MOVE + 5) }));
+    triggers.push_back(
+        new TriggerNode("tribunal tank anchor", { NextAction("tribunal return to hold", ACTION_MOVE + 6) }));
+    // Over damage spells (Flamestrike 23), under a critical heal (30): a healer just past the leash heals first.
+    triggers.push_back(
+        new TriggerNode("tribunal ranged anchor", { NextAction("tribunal return to hold", ACTION_HIGH + 5) }));
+    triggers.push_back(new TriggerNode("tribunal ranged cleave",
+                                       { NextAction("tribunal step out of cleave", ACTION_HIGH + 6) }));
+    triggers.push_back(
+        new TriggerNode("tribunal dark matter", { NextAction("tribunal flee dark matter", ACTION_EMERGENCY + 9) }));
+
     // Sjonnir The Ironshaper
+    triggers.push_back(new TriggerNode("sjonnir lightning shield",
+                                       { NextAction("stop for lightning shield", ACTION_EMERGENCY + 2) }));
     triggers.push_back(new TriggerNode("lightning ring",
         { NextAction("avoid lightning ring", ACTION_RAID + 5) }));
+}
+
+void WotlkDungeonHoSStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
+{
+    // Not a stormcaller up the stairs for the tank: it may not go there (h20), and holding one as its target it stood
+    // 15 s at the foot hitting nothing while three protectors came down on the others (h25 realm 5).
+    Player* bot = botAI->GetBot();
+    if (type != TargetValueExclusionType::TankTarget || bot->GetMapId() != MAP_HALLS_OF_STONE ||
+        !PlayerbotAI::IsTank(bot))
+        return;
+    float const foot = HoSTribunal::StairsFootForTank(bot);
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+        if (Unit* unit = botAI->GetUnit(guid))
+            if (HoSTribunal::StormcallerUpStairs(unit, foot))
+                exclusions.insert(guid);
 }
 
 void WotlkDungeonHoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
@@ -50,4 +99,5 @@ void WotlkDungeonHoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KrystallusMultiplier(botAI));
     multipliers.push_back(new TribunalMultiplier(botAI));
     multipliers.push_back(new SjonnirMultiplier(botAI));
+    multipliers.push_back(new MaidenMultiplier(botAI));
 }

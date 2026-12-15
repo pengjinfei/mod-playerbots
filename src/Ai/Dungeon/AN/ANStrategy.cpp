@@ -79,5 +79,4 @@ void WotlkDungeonANStrategy::InitMultipliers(std::vector<Multiplier*>& multiplie
     multipliers.push_back(new AnubarakMageManaMultiplier(botAI));
     multipliers.push_back(new AnubarakHeroismMultiplier(botAI));
     multipliers.push_back(new HadronoxWalkMultiplier(botAI));
-    multipliers.push_back(new BlindingWebsMultiplier(botAI));
 }

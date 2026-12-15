@@ -59,6 +59,28 @@ public:
     bool Execute(Event event) override;
 };
 
+class KrystallusReachHealerAction : public MovementAction
+{
+public:
+    KrystallusReachHealerAction(PlayerbotAI* botAI) : MovementAction(botAI, "krystallus reach healer") {}
+    bool Execute(Event event) override;
+    static Unit* FindHealer(PlayerbotAI* botAI);
+};
+
+class TribunalInterruptStormcallerAction : public Action
+{
+public:
+    TribunalInterruptStormcallerAction(PlayerbotAI* botAI) : Action(botAI, "tribunal interrupt stormcaller") {}
+    bool Execute(Event event) override;
+};
+
+class ConstructShortCircuitStepAction : public MovementAction
+{
+public:
+    ConstructShortCircuitStepAction(PlayerbotAI* botAI) : MovementAction(botAI, "construct short circuit step") {}
+    bool Execute(Event event) override;
+};
+
 class AvoidLightningRingAction : public MovementAction
 {
 public:
@@ -77,6 +99,55 @@ class TribunalRangedLosRegainAction : public MovementAction
 {
 public:
     TribunalRangedLosRegainAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal ranged los regain") {}
+    bool Execute(Event event) override;
+};
+
+class SjonnirStopAttackAction : public Action
+{
+public:
+    SjonnirStopAttackAction(PlayerbotAI* botAI) : Action(botAI, "stop for lightning shield") {}
+    bool Execute(Event event) override;
+};
+
+class TribunalReturnToHoldAction : public MovementAction
+{
+public:
+    TribunalReturnToHoldAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal return to hold") {}
+    bool Execute(Event event) override;
+};
+
+class TribunalStepOutOfCleaveAction : public MovementAction
+{
+public:
+    TribunalStepOutOfCleaveAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal step out of cleave") {}
+    bool Execute(Event event) override;
+};
+
+class TheurgistConeStepAsideAction : public MovementAction
+{
+public:
+    TheurgistConeStepAsideAction(PlayerbotAI* ai) : MovementAction(ai, "theurgist cone step aside") {}
+    bool Execute(Event event) override;
+};
+
+class MaidenMeleeOutOfStormAction : public MovementAction
+{
+public:
+    MaidenMeleeOutOfStormAction(PlayerbotAI* ai) : MovementAction(ai, "maiden melee out of storm") {}
+    bool Execute(Event event) override;
+};
+
+class TribunalMeleeOutOfCleaveAction : public MovementAction
+{
+public:
+    TribunalMeleeOutOfCleaveAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal melee out of cleave") {}
+    bool Execute(Event event) override;
+};
+
+class TribunalFleeDarkMatterAction : public MovementAction
+{
+public:
+    TribunalFleeDarkMatterAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal flee dark matter") {}
     bool Execute(Event event) override;
 };
 
