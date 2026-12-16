@@ -11,6 +11,7 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
 
 float KrikthirMultiplier::GetValue(Action* action)
@@ -128,15 +129,39 @@ float AnubarakHeroismMultiplier::GetValue(Action* action)
     return AnubarakAfterThirdEmerge(botAI, bot) ? 1.0f : 0.0f;
 }
 
+float AnubarakMovementMultiplier::GetValue(Action* action)
+{
+    if (!action)
+        return 1.0f;
+
+    // Once clear, Dodge Pound yields. Do not chase or follow back into the cone before impact.
+    std::string const& name = action->getName();
+    // Near the entrance, backing away from a scarab can cross the web. Keep the arena-aware moves instead.
+    if (name == "flee" && bot->GetPositionY() >= kArenaCenterY + kArenaGuardRadius)
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        if (target && target->GetPositionY() < bot->GetPositionY() && FindThreatTarget(bot, "anub'arak"))
+            return 0.0f;
+    }
+
+    if (name != "follow" && name != "anub'arak keep range" && !dynamic_cast<ReachTargetAction*>(action))
+        return 1.0f;
+
+    Trigger* pound = botAI->GetAiObjectContext()->GetTrigger("anub'arak pound");
+    return !botAI->IsTank(bot) && pound && pound->IsActive() ? 0.0f : 1.0f;
+}
+
 float HadronoxWalkMultiplier::GetValue(Action* action)
 {
     if (!action)
         return 1.0f;
     std::string const& name = action->getName();
-    if (action->getThreatType() != Action::ActionThreatType::Aoe && name != "consecration" &&
+    // The upper landing pull reaches farther than splash. Let her finish the walk and web the doors first.
+    bool const advance = name == "dungeon run advance";
+    if (!advance && action->getThreatType() != Action::ActionThreatType::Aoe && name != "consecration" &&
         name != "fan of knives" && name != "living bomb" && name != "living bomb on attacker")
         return 1.0f;
     constexpr uint32 kHadronox = 28921;
-    Creature* boss = bot->FindNearestCreature(kHadronox, 30.0f);
+    Creature* boss = bot->FindNearestCreature(kHadronox, advance ? 40.0f : 30.0f);
     return boss && boss->HasReactState(REACT_PASSIVE) ? 0.0f : 1.0f;
 }

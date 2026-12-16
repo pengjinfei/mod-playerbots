@@ -119,6 +119,21 @@ bool AnubarakOffhealTrigger::IsActive()
     return botAI->CanCastSpell("healing wave", target);
 }
 
+bool NarjilBlindingWebsTrigger::IsActive()
+{
+    if (bot->getClass() != CLASS_PALADIN || !bot->IsInCombat() || !botAI->IsTank(bot))
+        return false;
+
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* watcher = botAI->GetUnit(guid);
+        if (watcher && watcher->GetEntry() == NPC_WATCHER_NARJIL &&
+            watcher->FindCurrentSpellBySpellId(DUNGEON_MODE(bot, SPELL_BLINDING_WEBS_N, SPELL_BLINDING_WEBS_H)))
+            return true;
+    }
+    return false;
+}
+
 bool KrikthirWebWrapTrigger::IsActive()
 {
     if (!PlayerbotAI::IsDps(bot)) { return false; }

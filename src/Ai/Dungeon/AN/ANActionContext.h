@@ -15,6 +15,7 @@ class WotlkDungeonANActionContext : public NamedObjectContext<Action>
 public:
     WotlkDungeonANActionContext()
     {
+        creators["narjil divine sacrifice"] = &WotlkDungeonANActionContext::narjil_divine_sacrifice;
         creators["attack web wrap"] = &WotlkDungeonANActionContext::attack_web_wrap;
         creators["krik'thir priority"] = &WotlkDungeonANActionContext::krikthir_priority;
         creators["hadronox tank leave acid"] = &WotlkDungeonANActionContext::hadronox_tank_leave_acid;
@@ -29,6 +30,8 @@ public:
         creators["anub'arak melee behind"] = &WotlkDungeonANActionContext::anubarak_melee_behind;
     }
 private:
+    // Keep the damage split for anyone who resists the web. The usual paladin node cancels it immediately.
+    static Action* narjil_divine_sacrifice(PlayerbotAI* ai) { return new CastBuffSpellAction(ai, "divine sacrifice"); }
     static Action* attack_web_wrap(PlayerbotAI* botAI) { return new AttackWebWrapAction(botAI); }
     static Action* krikthir_priority(PlayerbotAI* botAI) { return new WatchersTargetAction(botAI); }
     static Action* hadronox_tank_leave_acid(PlayerbotAI* botAI) { return new HadronoxTankLeaveAcidAction(botAI); }

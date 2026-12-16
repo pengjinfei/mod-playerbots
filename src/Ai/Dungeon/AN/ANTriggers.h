@@ -40,6 +40,13 @@ enum AzjolNerubIDs
 
 #define SPELL_POUND                 DUNGEON_MODE(bot, SPELL_POUND_N, SPELL_POUND_H)
 
+class NarjilBlindingWebsTrigger : public Trigger
+{
+public:
+    NarjilBlindingWebsTrigger(PlayerbotAI* ai) : Trigger(ai, "narjil blinding webs") {}
+    bool IsActive() override;
+};
+
 class KrikthirWebWrapTrigger : public Trigger
 {
 public:
@@ -71,7 +78,6 @@ public:
 // 2026-09-13 复盘 run457–462：7 人次被 21k–33k 一击秒杀的非坦克全部离坦克 4–18 码、在 ±60° 内、±12° 外——
 // 旧常量 24° 让躲踏动作对他们一律判"不用躲"。
 constexpr float kPoundConeRadius = 15.0f;
-constexpr float kPoundTargetRadius = 10.0f;  // boss_anubarak.cpp EVENT_POUND: SelectTarget(Random, 0, 10.0f)
 constexpr float kPoundConeArc = 120.0f * float(M_PI) / 180.0f;   // HasInArc 收全角（spell_cone 覆盖值）
 
 // 远程保距：站在 15 码锥长之外就永远不会被践踏打到，站在 10 码外就不会成为践踏目标。
