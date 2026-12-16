@@ -475,7 +475,21 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             // Twilight hall's hold point and 28 yd above it, and every move straight there was refused for eight
             // minutes (Ahn'kahet, run 2402). The route's own nodes lead to that hold point, so walk them instead.
             if (!moved)
-                moved = MoveToFloorNodeAhead(*route, AI_VALUE(float, "dungeon run progress")) != nullptr;
+            {
+                // A pending order to return to the group is not a failed path. Stepping ahead can pull the next pack.
+                // Keep the progress timeout: a partial path can keep accepting the same unreachable destination.
+                float const progress = AI_VALUE(float, "dungeon run progress");
+                bool const duplicate = IsDuplicateMove(item->holdX, item->holdY, item->holdZ);
+                bool const waiting = IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL);
+                if ((duplicate || waiting) && (!bot->movespline->Finalized() || !StuckWithoutProgress(index, progress)))
+                {
+                    if (TraceDue())
+                        LOG_DEBUG("playerbots", "dungeon-run bot={} hold pending item={} dup={} wait={} moving={}",
+                                  bot->GetName(), index, duplicate, waiting, !bot->movespline->Finalized());
+                    return false;
+                }
+                moved = MoveToFloorNodeAhead(*route, progress) != nullptr;
+            }
             if (TraceDue())
                 LOG_DEBUG("playerbots", "dungeon-run bot={} leading the group to the hold point of item={} moved={}",
                           bot->GetName(), index, moved);
