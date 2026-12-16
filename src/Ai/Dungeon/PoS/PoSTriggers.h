@@ -22,6 +22,8 @@ enum PitOfSaronIDs
     NPC_TYRANNUS                        = 36658,
     NPC_RIMEFANG                        = 36661,
     NPC_FROSTBITE_STALKER               = 20061,  // Wrathbone Coldwraith's Freezing Circle
+    NPC_FALLEN_WARRIOR                  = 36841,
+    NPC_WRATHBONE_SKELETON              = 36877,
     NPC_WRATHBONE_COLDWRAITH            = 36842,
 
     //GameObjects
@@ -71,6 +73,7 @@ public:
 // Mage and shaman have 16.5-17.2k health, so clearing the stacks is not enough: 3 of 3 Garfrost deaths in
 // pos_garfhide were a full-health caster with 0-4 stacks. The target needs a shield or a cooldown before the burst.
 Unit* DeepFreezeVictim(PlayerbotAI* botAI, Player* bot, Aura*& deepFreeze);
+char const* DeepFreezeHeal(PlayerbotAI* botAI, Unit* frozen, int32 remaining);
 bool HealerCanReach(Player* bot, Unit* target);
 // A group member under Glacial Strike below full health, the lowest first; null when none.
 Unit* GlacialStrikeVictim(PlayerbotAI* botAI);

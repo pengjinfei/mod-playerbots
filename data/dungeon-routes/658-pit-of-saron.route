@@ -25,7 +25,7 @@ node 161 565.1 123.9 511.3
 node 177 577.9 114.4 509.3
 node 193 590.8 104.9 508.9
 pack 194 611.9 117.4 508.0 radius=0.0 side=0 elite=1 spawns=201845,201914,201988,202054,202145,202227,202273 hold=577.9,114.4,509.3 pull=24 from=590.8,104.9,508.9 spotwait=60 # 6xSkeletal Slave, 1xDeathwhisper Necrolyte; the Necrolyte patrols (path 2022730) from (610.9,99.5) past the ghoul pack to (622.8,183.7): pulled first, at the south end, from node 193 (35 yd from the ghouls)
-pack 196 628.5 113.4 510.1 radius=6.2 side=0 elite=4 spawns=201980,202107,202216,202232 hold=577.9,114.4,509.3 pull=24 from=605.0,112.0,508.5 # 1xDeathwhisper Shadowcaster, 2xHungering Ghoul, 1xDeathwhisper Torturer; walking up to it the mage got ahead of the tank, 18 yd from the ghouls, and all four killed it in 1.5 s (pos_drake r7, then a wipe one short at the second ambush): the group waits at node 177
+pack 196 628.5 113.4 510.1 radius=6.2 side=0 elite=4 spawns=201980,202107,202216,202232 hold=577.9,114.4,509.3 pull=24 from=605.0,112.0,508.5 fight=605.0,112.0,508.5 stay=1 cc=0 # 1xDeathwhisper Shadowcaster, 2xHungering Ghoul, 1xDeathwhisper Torturer; walking up to it the mage got ahead of the tank, 18 yd from the ghouls, and all four killed it in 1.5 s (pos_drake r7, then a wipe one short at the second ambush): the group waits at node 177. Sheep pulled all four onto the mage before the tank engaged (pos-ambush a1 r3), so let the tank pull first. Hold the group back and fight at the pull spot: the shaman followed out and took a lethal Shadow Bolt while the tank ran back (i2 r5).
 pack 201 710.5 184.7 511.5 radius=0.0 side=1 elite=1 spawns=201897 # 1xWrathbone Laborer
 node 209 596.4 90.7 512.8
 pack 210 621.3 77.0 512.4 radius=0.0 side=0 elite=1 spawns=202197 hold=598.0,104.0,506.7 pull=26 from=605.0,92.0,507.5 spotwait=90 # 1xIceborn Proto-Drake (+ Ymirjar Skycaller rider), a patrol (path 2021970) between (626.5,0.7) and (621.3,77.0) that walked into the Laborer fight at pack 247 in 24 of 32 runs and took the rogue or the mage there (pos_head2 r7, pos_tland2 r5): pulled alone at the north end of its walk
@@ -92,7 +92,9 @@ node 878 837.7 82.9 511.4
 node 894 843.6 97.8 511.0
 pack 900 826.3 117.0 509.5 radius=0.0 side=0 elite=1 spawns=202236 hold=780.0,100.0,510.0 pull=33 from=795.0,110.0,509.8 # 1xPlagueborn Horror
 node 910 849.0 112.8 510.7
-boss 918 856.7 120.0 510.0 radius=5.2 entry=36476 spawns=202042,202156 # 1xIck, 1xPlagueborn Horror
+# Tag the Horror before Ick draws the tank back to its spot. The mage tanked it 48 yd away (pos-ambush e2b r5).
+pack 917 860.6 116.5 510.0 radius=0.0 side=0 elite=1 spawns=202156 hold=816.85,102.33,509.5 from=839.0,100.0,510.4 pull=33 stay=1 # 1xPlagueborn Horror
+boss 918 852.9 123.5 510.0 radius=0.0 entry=36476 spawns=202042 # 1xIck
 node 925 851.6 120.2 510.6
 node 941 845.8 105.3 510.6
 node 957 847.7 91.5 510.6
@@ -117,21 +119,21 @@ node 1272 962.2 -103.3 596.0
 node 1288 976.6 -110.3 598.4
 node 1307 988.8 -120.6 608.5
 node 1326 1003.8 -125.2 618.7
-pack 1330 998.8 -133.6 616.1 radius=5.9 side=0 elite=2 spawns=201982,202174 hold=962.2,-103.3,596.0 pull=33 from=981.4,-113.4,599.9 # 2xFallen Warrior (hold: the tank walked up to 9 yd and held one; the other took the ranged following it - mage pos_wait r2, shaman pos_lane2 r6 died under the icicles)
+pack 1330 998.8 -133.6 616.1 radius=5.9 side=0 elite=2 spawns=201982,202174 hold=962.2,-103.3,596.0 pull=33 from=981.4,-113.4,599.9 stay=1 # 2xFallen Warrior (hold: the tank walked up to 9 yd and held one; the other took the ranged following it - mage pos_wait r2, shaman pos_lane2 r6 died under the icicles)
 node 1343 1013.9 -125.7 622.8
 pack 1352 1019.1 -121.8 623.8 radius=0.0 side=0 elite=1 spawns=201889 hold=1013.9,-125.7,622.8 from=1013.9,-125.7,622.8 pull=10 stay=1 # 1xWrathbone Skeleton (hold/from at node 1343, 6.5 yd off: pulled from 12 yd the tank walked back down to 987,-140 and the Skeleton never left its spot 15 yd above, in combat on heal threat, 100-130 s in pos_open/icyfw/forge2 and 300 s to an abort in pos_open2 r4; pack 1376 is 27 yd on)
 node 1360 1026.8 -116.7 626.6
-pack 1376 1045.3 -114.1 629.2 radius=10.7 side=0 elite=3 spawns=202015,202085,202257 # 2xFallen Warrior, 1xWrathbone Skeleton
+pack 1376 1045.3 -114.1 629.2 radius=10.7 side=0 elite=3 spawns=202015,202085,202257 hold=1013.9,-125.7,622.8 from=1026.8,-116.7,626.6 fight=1026.8,-116.7,626.6 pull=30 stay=1 cc=0 # 2xFallen Warrior, 1xWrathbone Skeleton. The shaman followed past the tank on the second pull and both Warriors killed it (pos-ambush a1 r2).
 node 1376 1038.8 -106.2 629.7
 node 1393 1050.9 -95.7 633.5
-pack 1397 1053.9 -93.1 632.9 radius=0.0 side=0 elite=1 spawns=201998 # 1xDisturbed Glacial Revenant
+pack 1397 1053.9 -93.1 632.9 radius=0.0 side=0 elite=1 spawns=201998 fight=1032.8,-111.4,627.4 # 1xDisturbed Glacial Revenant. Returning to 1343 left the rogue 20 yd ahead of the tank (pos-ambush b1 r8).
 pack 1409 1059.5 -79.2 633.0 radius=13.4 side=0 elite=2 spawns=201871,202068 # 2xWrathbone Skeleton
 node 1409 1056.0 -81.2 634.5
 node 1425 1058.8 -65.5 634.1
 pack 1441 1062.5 -52.4 633.7 radius=6.9 side=0 elite=2 spawns=202045,202265 hold=1056.0,-81.2,634.5 from=1058.8,-65.5,634.1 pull=20 stay=1 # 2xWrathbone Skeleton (hold/from: fought where they stand, a melee stepping north came within 16 yd of pack 1473's Fallen Warrior 22.6 yd off and pulled it, pos_nova r5, pos_nova2 r2, pos_open r2)
 node 1441 1061.6 -49.7 634.5
 node 1457 1064.4 -34.0 634.6
-pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 hold=1058.8,-65.5,634.1 pull=30 from=1061.6,-49.7,634.5 cc=0 # 2xFallen Warrior, 2xWrathbone Skeleton (hold at node 1425: after a cc=0 pull the tank walked back to 1056,-79 alone and one Warrior went for the shaman, pos_nova r5; cc=0: the priest's opening Shackle Undead on a Warrior from 35 yd sent the other Warrior to the priest at 0 threat, tank picked up one; 3 deaths in 48 runs at 1055,-50 - pos_brand r4, pos_tland2 r5, pos_tankds r8)
+pack 1473 1070.7 -22.1 633.4 radius=11.5 side=0 elite=4 spawns=201876,201926,201939,202158 hold=1053.66,-61.22,633.37 pull=30 from=1061.6,-49.7,634.5 cc=0 # 2xFallen Warrior, 2xWrathbone Skeleton (hold between icicles (node 1425 took a knockback into both Warriors, pos-ambush f1 r3): after a cc=0 pull the tank walked back to 1056,-79 alone and one Warrior went for the shaman, pos_nova r5; cc=0: the priest's opening Shackle Undead on a Warrior from 35 yd sent the other Warrior to the priest at 0 threat, tank picked up one; 3 deaths in 48 runs at 1055,-50 - pos_brand r4, pos_tland2 r5, pos_tankds r8)
 node 1473 1067.2 -18.2 634.4
 node 1489 1069.4 -2.4 635.4
 node 1505 1071.6 13.5 635.7
@@ -148,7 +150,8 @@ node 1646 1033.1 145.9 628.7
 node 1662 1024.1 159.1 628.7
 node 1685 1017.3 169.0 642.9
 summoned 1680 1000.0 170.0 628.5 radius=45 entry=36658  # Scourgelord Tyrannus
-summoned 960 899.0 65.0 540.0 radius=28 entry=36892,36840,36893 sent=1 hold=840.0,64.0,511.6 from=853.0,52.0,514.4 pull=33 cc=0 stay=1  # first ambush (hold on the flat west of the Forge: its gameobject model Sc_Pitcylinder.m2 is a cylinder 10.6 yd round (855.3,68.9) and the old hold 845,70 sat on its wall, the tank out of sight of the group inside it 1.8 yd away - Righteous Defense skipped the shaman 10 s, pos_icyfw r3 dead; the priest out of sight 20 s, pos_hold1441 r5 tank dead; 840,64 is 16 yd from its middle and still inside areatrigger 5578 (859.3,44.4 r=34.5) that starts the ambush - at 834,72, 37 yd out, nobody walked in and the run stood 300 s, pos_forge r6; stay=1: following the tank to the pull spot, the shaman, rogue and mage were left there as it walked back, the nearest to the Ymirjar coming down - pos_drk2 r2, shaman dead; cc=0: the sap mark sent the rogue alone under the ledge to the unreleased Ymirjar, killed when they dropped - pos_painsup r3/r7)
+# 960 covers the five lower Ymirjar. Pulling uphill from here missed the lower Wrathbringer and left 985 too long to finish (pos-ambush d1 r8).
+summoned 960 883.15 54.63 528.5 radius=18 entry=36892,36840,36893 sent=1 hold=840.0,64.0,511.6 from=853.0,52.0,514.4 pull=33 cc=0 stay=1  # first ambush (hold on the flat west of the Forge: its gameobject model Sc_Pitcylinder.m2 is a cylinder 10.6 yd round (855.3,68.9) and the old hold 845,70 sat on its wall, the tank out of sight of the group inside it 1.8 yd away - Righteous Defense skipped the shaman 10 s, pos_icyfw r3 dead; the priest out of sight 20 s, pos_hold1441 r5 tank dead; 840,64 is 16 yd from its middle and still inside areatrigger 5578 (859.3,44.4 r=34.5) that starts the ambush - at 834,72, 37 yd out, nobody walked in and the run stood 300 s, pos_forge r6; stay=1: following the tank to the pull spot, the shaman, rogue and mage were left there as it walked back, the nearest to the Ymirjar coming down - pos_drk2 r2, shaman dead; cc=0: the sap mark sent the rogue alone under the ledge to the unreleased Ymirjar, killed when they dropped - pos_painsup r3/r7)
 summoned 1000 937.8 21.2 574.6 radius=15 entry=36841,36842 sent=1 hold=947.0,44.0,569.3 from=947.0,44.0,569.3 pull=33 cc=0  # second ambush, lower
 wait 1020 947.0 44.0 569.3 ms=120000  # between the halves: the upper six stand at (926,-46) until approached; with the cooldowns spent on the lower half the upper wiped 4 of 8 (pos_noaw)
 summoned 1040 926.1 -46.6 591.2 radius=15 entry=36841,36842 sent=1 hold=930.5,-18.0,585.5 from=930.5,-18.0,585.5 pull=33 cc=0  # second ambush, upper

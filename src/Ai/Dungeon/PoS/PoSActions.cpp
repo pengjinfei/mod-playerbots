@@ -213,6 +213,7 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
         }
 
         // Calculate several potential escape positions
+        bool const isTank = PlayerbotAI::IsTank(bot);
         const int NUM_ANGLES = 16;  // Check 16 different directions
         const float SAFE_DISTANCE = 7.0f;
         const float MAX_BOSS_DISTANCE = 30.0f;  // Maximum allowed distance from boss
@@ -220,7 +221,7 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
 
         Position bestPos;
         bool foundValidPos = false;
-        float bestScore = -1.0f;
+        std::tuple<bool, bool, float> bestRank;
 
         for (int i = 0; i < NUM_ANGLES; i++)
         {
@@ -245,10 +246,18 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
             // 3. Distance from boss (closer is better, but still safe)
             float score = 0.0f;
 
-            // Check distance from all orbs
+            // The shed is 30.6 yd from the tank spot. Leave a step for the return walk, which can cut
+            // through it and stack the next barrage on the tank and healer (pos-ambush a1 r3).
+            bool const nearTankSpot = isTank && ICKANDKRICK_TANK_POSITION.GetExactDist2d(potentialPos) <= 23.0f;
+            // A 7 yd step with both ends 7 yd from the shed stays at least 6 yd from its center
+            // (corners at 4.8 yd). Inside, the shaman bounced between the walls for three blasts (b1 r8).
+            bool const outside = potentialPos.GetExactDist2d(809.49f, 132.04f) >= SAFE_DISTANCE;
+            bool clear = true;
             float minOrbDist = std::numeric_limits<float>::max();
             for (Unit* orb : orbs)
             {
+                if (clear && orb->GetExactDist2d(potentialPos) <= 6.0f)  // Explosive Barrage (70433)
+                    clear = false;
                 float orbDist = orb->GetDistance2d(potentialPos.GetPositionX(), potentialPos.GetPositionY());
                 minOrbDist = std::min(minOrbDist, orbDist);
             }
@@ -274,10 +283,10 @@ bool IckAndKrickAction::ExplosiveBarrage(Unit* boss)
                 }
             }
 
-            // If this is the best position so far, remember it
-            if (score > bestScore)
+            auto const rank = std::make_tuple(clear && outside, clear && nearTankSpot, score);
+            if (!foundValidPos || rank > bestRank)
             {
-                bestScore = score;
+                bestRank = rank;
                 bestPos = potentialPos;
                 foundValidPos = true;
             }
@@ -411,9 +420,16 @@ bool CollapsingIcicleAction::Execute(Event /*event*/)
     std::vector<Position> const icicles = FallingIcicles(bot);
     if (icicles.empty())
         return false;
-    Unit* center = botAI->IsTank(bot) ? nullptr
-                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
-                                        : AI_VALUE(Unit*, "current target");
+    Unit* center = nullptr;
+    if (botAI->IsTank(bot))
+    {
+        // Dodging downhill left the rogue alone with a skeleton that could not descend (pos-ambush a1 r1).
+        if (Creature* skeleton = bot->FindNearestCreature(NPC_WRATHBONE_SKELETON, 20.0f))
+            if (skeleton->IsInCombat() && skeleton->GetPositionZ() > bot->GetPositionZ() + 3.0f)
+                center = skeleton;
+    }
+    else
+        center = botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank") : AI_VALUE(Unit*, "current target");
     if (center && (center == bot || !center->IsAlive()))
         center = nullptr;
     float tx, ty;
@@ -432,9 +448,10 @@ bool RimefangIcyBlastAction::Execute(Event /*event*/)
     std::vector<Position> const patches = IcyBlastPatches(bot);
     if (patches.empty())
         return false;
-    Unit* center = botAI->IsTank(bot) ? nullptr
-                   : botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
-                                        : FindThreatTarget(bot, "scourgelord tyrannus");
+    // At 1.9 yd/s, detouring to stay in spell range can cost a ranged DPS the next blast (pos-ambush a1 r4).
+    Unit* center = botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+                   : botAI->IsTank(bot) || PlayerbotAI::IsRanged(bot) ? nullptr
+                                                                      : FindThreatTarget(bot, "scourgelord tyrannus");
     if (center && (center == bot || !center->IsAlive()))
         center = nullptr;
     float tx, ty;
@@ -722,17 +739,14 @@ bool DeepFreezeAction::Execute(Event /*event*/)
     if (frozen == bot && bot->getClass() == CLASS_ROGUE)
         return deepFreeze->GetDuration() <= 2500 && botAI->CastSpell("cloak of shadows", bot);
 
-    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
+    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 10000)
         return false;
     if (frozen != bot && !HealerCanReach(bot, frozen))
         return MoveTo(frozen->GetMapId(), frozen->GetPositionX(), frozen->GetPositionY(), frozen->GetPositionZ(), false,
                       false, false, false, MovementPriority::MOVEMENT_COMBAT);
-    if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
-        return botAI->CastSpell("power word: shield", frozen);
-    if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
-        botAI->CanCastSpell("pain suppression", frozen))
-        return botAI->CastSpell("pain suppression", frozen);
-    return frozen->GetHealthPct() < 100.0f && botAI->CastSpell("flash heal", frozen);
+    if (char const* heal = DeepFreezeHeal(botAI, frozen, deepFreeze->GetDuration()))
+        return botAI->CastSpell(heal, frozen);
+    return false;
 }
 
 bool FreezingCircleAction::Execute(Event /*event*/)
@@ -744,15 +758,44 @@ bool FreezingCircleAction::Execute(Event /*event*/)
     // Straight out from the stalker; standing on it, out the way the bot faces. Other directions round it when the
     // first is refused (a wall, a ledge).
     float const away = bot->GetExactDist2d(stalker) > 0.5f ? stalker->GetAngle(bot) : bot->GetOrientation();
-    for (float turn : {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f})
+    float const reach = botAI->GetRange("heal") - 2.0f;
+    auto escape = [&](float turn, Unit* cover)
     {
         float const angle = away + turn;
         float const x = stalker->GetPositionX() + FREEZING_CIRCLE_SAFE * std::cos(angle);
         float const y = stalker->GetPositionY() + FREEZING_CIRCLE_SAFE * std::sin(angle);
+        if (cover)
+        {
+            if (cover->GetExactDist2d(x, y) > reach || !bot->IsWithinLOS(x, y, bot->GetPositionZ()))
+                return false;
+            std::list<Creature*> circles;
+            bot->GetCreatureListWithEntryInGrid(circles, NPC_FROSTBITE_STALKER, 2 * FREEZING_CIRCLE_SAFE);
+            for (Creature* other : circles)
+                if (other != stalker && other->IsAlive() && other->GetExactDist2d(x, y) < FREEZING_CIRCLE_SAFE)
+                    return false;
+        }
         // Forced: the mage stood 3.5 yd from one for its whole 5 s and died to the burst (pos_drk2 realm 8).
-        if (MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
-                   MovementPriority::MOVEMENT_FORCED))
+        return MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                      MovementPriority::MOVEMENT_FORCED);
+    };
+
+    // Going straight out left the rogue on the Coldwraith 44 yd from the priest (j1 r5).
+    if (botAI->IsHeal(bot))
+    {
+        float const x = stalker->GetPositionX() + FREEZING_CIRCLE_SAFE * std::cos(away);
+        float const y = stalker->GetPositionY() + FREEZING_CIRCLE_SAFE * std::sin(away);
+        Unit* farthest = nullptr;
+        for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+            if (Unit* unit = botAI->GetUnit(guid))
+                if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsSummon() && unit->IsAlive() &&
+                    unit->GetExactDist2d(x, y) > reach &&
+                    (!farthest || unit->GetExactDist2d(x, y) > farthest->GetExactDist2d(x, y)))
+                    farthest = unit;
+        if (farthest && (escape(float(M_PI / 3), farthest) || escape(float(-M_PI / 3), farthest)))
             return true;
     }
+    for (float turn : {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f})
+        if (escape(turn, nullptr))
+            return true;
     return false;
 }

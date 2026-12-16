@@ -148,20 +148,28 @@ bool DeepFreezeTrigger::IsActive()
     if (frozen == bot && bot->getClass() == CLASS_ROGUE)
         return deepFreeze->GetDuration() <= 2500 && botAI->CanCastSpell("cloak of shadows", bot);
 
-    // Only the burst's last 6 s: a shield put on early was broken by Permafrost ticks 5 s before it, and Weakened Soul
-    // kept a second one off; the rogue took the 17.5k at 14.4k of 18.5k health (pos_noaw realm 8).
-    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 6000)
+    // Start rounding the rock before the shield window. Six seconds left the shaman out of sight (d1 r2).
+    if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 10000)
         return false;
-    // A healer behind its own rock cannot see the target, and every check below failed on sight: the shaman took
-    // the 17.5k with no shield or Pain Suppression offered (pos_merge2 r3). Go where it can.
-    if (frozen != bot && !HealerCanReach(bot, frozen))
-        return true;
-    if (!frozen->HasAura(SPELL_WEAKENED_SOUL_POS) && botAI->CanCastSpell("power word: shield", frozen))
-        return true;
-    if (deepFreeze->GetDuration() <= 4000 && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
+    return (frozen != bot && !HealerCanReach(bot, frozen)) || DeepFreezeHeal(botAI, frozen, deepFreeze->GetDuration());
+}
+
+char const* DeepFreezeHeal(PlayerbotAI* botAI, Unit* frozen, int32 remaining)
+{
+    // An earlier shield broke on Permafrost ticks and Weakened Soul kept a second one off (pos_noaw r8).
+    if (remaining > 6000)
+        return nullptr;
+
+    bool const weakened = frozen->HasAura(SPELL_WEAKENED_SOUL_POS);
+    if (!weakened && botAI->CanCastSpell("power word: shield", frozen))
+        return "power word: shield";
+    // Pain Suppression lasts 8 s. Use the first sight window if the shield is locked out.
+    if ((weakened || remaining <= 4000) && !frozen->HasAura(SPELL_PAIN_SUPPRESSION_POS) &&
         botAI->CanCastSpell("pain suppression", frozen))
-        return true;
-    return frozen->GetHealthPct() < 100.0f && botAI->CanCastSpell("flash heal", frozen);
+        return "pain suppression";
+    if (frozen->GetHealthPct() < 100.0f && botAI->CanCastSpell("flash heal", frozen))
+        return "flash heal";
+    return nullptr;
 }
 
 bool FreezingCircleTrigger::IsActive()

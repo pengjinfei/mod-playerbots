@@ -16,6 +16,7 @@ class WotlkDungeonPoSStrategy : public TrashCcPullStrategy
 public:
     WotlkDungeonPoSStrategy(PlayerbotAI* botAI) : TrashCcPullStrategy(botAI) {}
     std::string const getName() override { return "wotlk-pos"; }
+    void AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type) override;
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
     void InitMultipliers(std::vector<Multiplier*>& multipliers) override;
 };
