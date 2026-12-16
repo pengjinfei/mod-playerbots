@@ -6,6 +6,39 @@
 
 #include "PoSStrategy.h"
 #include "PoSMultipliers.h"
+#include "PoSTriggers.h"
+#include "Playerbots.h"
+
+void WotlkDungeonPoSStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
+{
+    TrashCcPullStrategy::AppendTargetExclusions(exclusions, type);
+    Player* bot = botAI->GetBot();
+    if (type != TargetValueExclusionType::TankTarget || !PlayerbotAI::IsTank(bot))
+        return;
+
+    for (Unit* caster : bot->getAttackers())
+    {
+        if (caster->GetEntry() != NPC_WRATHBONE_COLDWRAITH || caster->GetVictim() != bot)
+            continue;
+
+        // Do not chase a held caster, or turn to hit it in melee with three Warriors behind us (g1 r4).
+        bool const chasing = !bot->IsWithinMeleeRange(caster);
+        Position facing = bot->GetPosition();
+        facing.SetOrientation(bot->GetAngle(caster));
+        uint32 warriors = 0;
+        for (Unit* attacker : bot->getAttackers())
+        {
+            if (attacker->GetEntry() != NPC_FALLEN_WARRIOR || !attacker->IsSummon() ||
+                !bot->IsWithinMeleeRange(attacker) || (!chasing && facing.HasInArc(float(M_PI), attacker)))
+                continue;
+            if (++warriors >= 3)
+            {
+                exclusions.insert(caster->GetGUID());
+                break;
+            }
+        }
+    }
+}
 
 void WotlkDungeonPoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {

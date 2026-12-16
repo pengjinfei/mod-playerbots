@@ -9,12 +9,52 @@
 #include "ChooseTargetActions.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "Playerbots.h"
 #include "PoSActions.h"
 #include "PoSTriggers.h"
+#include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
 
 float ColdwraithMultiplier::GetValue(Action* action)
 {
+    // The priest was still out of combat when rebuffing drew both opening Frostbolts (h2 r6).
+    if (dynamic_cast<GroupBuffSpellAction*>(action))
+    {
+        Unit* tank = AI_VALUE(Unit*, "main tank");
+        if (tank && tank->IsInCombat())
+            for (auto const& [guid, ref] : tank->GetThreatMgr().GetThreatenedByMeList())
+                if (Unit* caster = ref->GetOwner())
+                    if (caster->GetEntry() == NPC_WRATHBONE_COLDWRAITH && caster->IsSummon() && caster->IsAlive())
+                        return 0.0f;
+        return 1.0f;
+    }
+
+    // Fleeing a tanked Warrior can put the Coldwraith beyond the tank's healer leash.
+    if (dynamic_cast<FleeAction*>(action) && PlayerbotAI::IsHeal(bot))
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        Unit* tank = AI_VALUE(Unit*, "main tank");
+        if (!tank || !tank->IsPlayer() || !target || target->GetEntry() != NPC_FALLEN_WARRIOR || !target->IsSummon() ||
+            target->GetVictim() != tank)
+            return 1.0f;
+
+        PlayerbotAI* tankAI = GET_PLAYERBOT_AI(tank->ToPlayer());
+        if (!tankAI)
+            return 1.0f;
+
+        for (Unit* attacker : bot->getAttackers())
+            if (attacker->IsWithinMeleeRange(bot))
+                return 1.0f;
+
+        float const margin = tankAI->GetRange("heal") - sPlayerbotAIConfig.FleeDistance;
+        for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+            if (Unit* unit = botAI->GetUnit(guid))
+                if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive() && bot->GetExactDist(unit) > margin)
+                    return 0.0f;
+
+        return 1.0f;
+    }
+
     if (!PlayerbotAI::IsDps(bot))
         return 1.0f;
     if (!dynamic_cast<DpsAssistAction*>(action) && action->getThreatType() != Action::ActionThreatType::Aoe)
@@ -68,8 +108,17 @@ float IckAndKrickMultiplier::GetValue(Action* action)
     if (bot->GetExactDist2d(boss) < 15.0f && bot->HasAura(SPELL_PURSUIT) && !PlayerbotAI::IsTank(bot))
         return 0.0f;  // Cancel all other actions when we need to handle Pursuit
 
-    if (!PlayerbotAI::IsHeal(bot) && boss->HasUnitState(UNIT_STATE_CASTING) && (boss->FindCurrentSpellBySpellId(SPELL_EXPLOSIVE_BARRAGE_ICK) || boss->FindCurrentSpellBySpellId(SPELL_EXPLOSIVE_BARRAGE_KRICK)))
-        return 0.0f;  // Cancel all other actions when we need to handle Explosive Barrage
+    if (boss->HasUnitState(UNIT_STATE_CASTING) && (boss->FindCurrentSpellBySpellId(SPELL_EXPLOSIVE_BARRAGE_ICK) ||
+                                                  boss->FindCurrentSpellBySpellId(SPELL_EXPLOSIVE_BARRAGE_KRICK)))
+    {
+        if (!PlayerbotAI::IsHeal(bot))
+            return 0.0f;
+        // Chasing a healthy ally after dodging walked the priest into three orbs (pos-ambush e2b r7).
+        if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+            if (Unit* target = AI_VALUE(Unit*, "party member to heal no los"))
+                if (target->GetHealthPct() > sPlayerbotAIConfig.LowHealth)
+                    return 0.0f;
+    }
 
     return 1.0f;
 }
