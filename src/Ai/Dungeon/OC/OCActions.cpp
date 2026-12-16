@@ -423,7 +423,10 @@ bool OccDrakeAttackAction::EmeraldDrakeAction(Unit* target)
             return true;
         }
 
-    if (!vehicleBase->GetSpellHistory()->HasCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
+    // Touch costs 30% of max health. A Barrage can still be in flight after Eregos switches targets.
+    bool const unsafeTouch = target->GetEntry() == NPC_LEY_GUARDIAN_EREGOS &&
+                             (target->GetVictim() == vehicleBase || !vehicleBase->HealthAbovePct(75));
+    if (!unsafeTouch && !vehicleBase->GetSpellHistory()->HasCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
         (!target->HasAura(SPELL_TOUCH_THE_NIGHTMARE) || vehicleBase->HealthAbovePct(90)))
     {
         if (CastDrakeSpellAction(target, SPELL_TOUCH_THE_NIGHTMARE, 10000))
