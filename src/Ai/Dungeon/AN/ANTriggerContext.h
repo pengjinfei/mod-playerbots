@@ -15,6 +15,7 @@ class WotlkDungeonANTriggerContext : public NamedObjectContext<Trigger>
 public:
     WotlkDungeonANTriggerContext()
     {
+        creators["narjil blinding webs"] = &WotlkDungeonANTriggerContext::narjil_blinding_webs;
         creators["krik'thir web wrap"] = &WotlkDungeonANTriggerContext::krikthir_web_wrap;
         creators["krik'thir watchers"] = &WotlkDungeonANTriggerContext::krikthir_watchers;
         creators["hadronox tank acid"] = &WotlkDungeonANTriggerContext::hadronox_tank_acid;
@@ -30,6 +31,7 @@ public:
         creators["anub'arak melee front"] = &WotlkDungeonANTriggerContext::anubarak_melee_front;
     }
 private:
+    static Trigger* narjil_blinding_webs(PlayerbotAI* ai) { return new NarjilBlindingWebsTrigger(ai); }
     static Trigger* krikthir_web_wrap(PlayerbotAI* botAI) { return new KrikthirWebWrapTrigger(botAI); }
     static Trigger* krikthir_watchers(PlayerbotAI* botAI) { return new KrikthirWatchersTrigger(botAI); }
     static Trigger* hadronox_tank_acid(PlayerbotAI* botAI) { return new HadronoxTankAcidTrigger(botAI); }

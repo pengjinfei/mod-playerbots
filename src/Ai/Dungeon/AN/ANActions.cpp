@@ -228,73 +228,66 @@ bool AnubarakDodgePoundAction::isUseful()
     if (!boss)
         return false;
 
-    // 距离按 core 的口径：WorldObjectSpellAreaTargetCheck -> IsWithinDist3d(pos, range) = 三维距离 < range + 目标 GetObjectSize()。
-    // run 467/1 之前用二维精确距离 <= 15，站在 15–17 码的人一律 USELESS，然后被 27k 打死。
-    // **不再看朝向**：践踏目标是 10 码内随机一人，boss 读条时会朝它转（FocusTarget），服务端 GetOrientation 与锥的真实方向
-    // 不一致——run 471/1 盗贼在"背后"被判 8 次 USELESS 后被 30k 秒杀（457/3、459/1、466/1 同）。践踏每 ~75 秒一次、
-    // 读条 3.2 秒，退出 15 码只损失约 3 秒近战输出，代价远小于一次秒杀。
-    // 治疗只在可能成为践踏目标的 10 码内才躲：run 472/2、472/4 牧师在坦克吃 16–20k 践踏的同一刻跑位、0 治疗，坦克倒下。
-    float const reach = botAI->IsHeal(bot) ? kPoundTargetRadius : kPoundConeRadius;
-    if (bot->GetExactDist(boss) > reach + bot->GetObjectSize())
-        return false;
-    // 读条期朝向可信（Spell::prepare → FocusTarget → SetInFront），已经站在 ±(60°+15°) 锥外的人不要动：
-    // run 488/4 萨满在锥外 83° 被躲踏动作挪进锥里打死。（第七轮"不再看朝向"是在锥角还按 24° 算的时候下的结论。）
-    return OffAxisAngle(boss, bot) <= kPoundConeArc / 2.0f + 15.0f * float(M_PI) / 180.0f;
+    // Ten yards limits target selection only. The cone hits healers out to its full radius too.
+    // WorldObjectSpellConeTargetCheck also hits targets inside the boundary, even directly behind the boss.
+    return boss->IsWithinBoundaryRadius(bot) ||
+           (bot->GetExactDist(boss) <= kPoundConeRadius + bot->GetObjectSize() &&
+            OffAxisAngle(boss, bot) <= kPoundConeArc / 2.0f + 15.0f * float(M_PI) / 180.0f);
 }
 
 bool AnubarakDodgePoundAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "anub'arak");
-    if (!boss) { return false; }
+    if (!boss || !botAI->CanMove())
+        return false;
+
+    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+        return true;
 
     float const distance = bot->GetExactDist2d(boss->GetPosition());
-
-    // ±60° 的宽锥下横移出锥要走 d·tan(60°)≈1.7d，径向退出 15 码锥长只要 15-d：d>6 时径向更短，
-    // 而且退到 15 码外以后践踏永远打不到。近战（或贴脸）则绕到 boss 背后——锥只朝前。
-    // 读条期 boss 的服务端朝向就是锥轴：Spell::prepare → Creature::FocusTarget → SetInFront(践踏目标)，DisableRotate 只关客户端转向。
-    // run 483/1、483/5 盗贼站在正面 10.7 / 15 码，"绕到背后 5 码"要穿过整个正面锥（20 码、2.9 秒），践踏落地时还在锥里被 31–32k 秒杀。
-    // 正面且 ≥8 码的近战改为径向退出（15→18 只要 3 码）；贴近或已在侧后方的才绕背后。
-    float const facing = Position::NormalizeOrientation(boss->GetOrientation());
-    float const offAxis = OffAxisAngle(boss, bot);
-    bool const inFront = offAxis <= kPoundConeArc / 2.0f + 15.0f * float(M_PI) / 180.0f;  // 60° 半锥 + 15° 余量
-    bool const goBehind = (botAI->IsMelee(bot) || distance < 6.0f) && (distance < 8.0f || !inFront);
-
+    float const facing = boss->GetOrientation();
+    float const bx = boss->GetPositionX();
+    float const by = boss->GetPositionY();
     float x, y, z;
-    bool behindOk = false;
-    if (goBehind)
+    bool found = false;
+    if (distance < 6.0f || (botAI->IsMelee(bot) && distance < 8.0f))
     {
-        float const back = facing + float(M_PI);
-        x = boss->GetPositionX() + std::cos(back) * kPoundMeleeBehindDistance;
-        y = boss->GetPositionY() + std::sin(back) * kPoundMeleeBehindDistance;
-        // 不再把 x 夹到 kArenaSafeMinX：run 488/3 boss 被拉到 x=533.7，盗贼在准备点 (527,248) 本来就在背后，背后点 (528.7,250) 被夹成 (533,250)
-        // ——正好是 boss 脚下，盗贼跑上去吃了 33.8k。护栏同样用"不比现在更靠西"；不合法就退到径向分支。
-        behindOk = x >= kArenaGuardX || x >= bot->GetPositionX();
-}
-if (!behindOk &&
-    !AnubarakKeepRangeAction::PickPointAwayFromBoss(boss, bot, kPoundConeRadius + 3.0f, x, y, z, /*keepDistance*/ true))
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", boss->GetPositionX(), boss->GetPositionY(), 0.f);
-    return false;
-}
+        x = bx - std::cos(facing) * kPoundMeleeBehindDistance;
+        y = by - std::sin(facing) * kPoundMeleeBehindDistance;
+        found = (x >= kArenaGuardX || x >= bot->GetPositionX()) && ResolveGround(bot, x, y, z);
+    }
 
-if (!botAI->CanMove())
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", x, y, 0.f);
-    return false;
-}
-if (!behindOk || ResolveGround(bot, x, y, z))
-{
-    // 径向分支的点已在 PickPointAwayFromBoss 里校验过地面；背后分支在这里校验
-}
-else
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-    return false;
-}
-float const delay = MoveStraightNoPath(bot, x, y, z);
-RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-return true;
+    char const* result = "ok";
+    if (!found && !AnubarakKeepRangeAction::PickPointAwayFromBoss(boss, bot, kPoundConeRadius + 3.0f, x, y, z, true))
+    {
+        // Back against the rim, step out sideways. Project onto the line perpendicular to the locked facing.
+        float const dx = -std::sin(facing);
+        float const dy = std::cos(facing);
+        float const side = (bot->GetPositionX() - bx) * dx + (bot->GetPositionY() - by) * dy;
+        float const offset = std::copysign(std::max(std::abs(side), kPoundMeleeBehindDistance), side);
+        for (float step : {offset, -offset})
+        {
+            x = bx + step * dx;
+            y = by + step * dy;
+            if ((x >= kArenaGuardX || x >= bot->GetPositionX()) &&
+                std::hypot(x - kArenaCenterX, y - kArenaCenterY) <= kArenaSafeRadius && ResolveGround(bot, x, y, z))
+            {
+                found = true;
+                result = "side";
+                break;
+            }
+        }
+        if (!found)
+        {
+            LogArenaMove(botAI, bot, getName().c_str(), "no_candidate", bx, by, 0.0f);
+            return false;
+        }
+    }
+
+    float const delay = MoveStraightNoPath(bot, x, y, z);
+    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
+    LogArenaMove(botAI, bot, getName().c_str(), result, x, y, z);
+    return true;
 }
 
 bool AnubarakMeleeBehindAction::Execute(Event /*event*/)

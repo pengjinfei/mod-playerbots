@@ -14,6 +14,8 @@ void WotlkDungeonANStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     TrashCcPullStrategy::InitTriggers(triggers);
 
     // Krik'thir the Gatewatcher
+    triggers.push_back(
+        new TriggerNode("narjil blinding webs", {NextAction("narjil divine sacrifice", ACTION_EMERGENCY + 1)}));
     triggers.push_back(new TriggerNode("krik'thir web wrap",
         { NextAction("attack web wrap", ACTION_RAID + 5) }));
     triggers.push_back(new TriggerNode("krik'thir watchers",
@@ -78,5 +80,6 @@ void WotlkDungeonANStrategy::InitMultipliers(std::vector<Multiplier*>& multiplie
     multipliers.push_back(new KrikthirMultiplier(botAI));
     multipliers.push_back(new AnubarakMageManaMultiplier(botAI));
     multipliers.push_back(new AnubarakHeroismMultiplier(botAI));
+    multipliers.push_back(new AnubarakMovementMultiplier(botAI));
     multipliers.push_back(new HadronoxWalkMultiplier(botAI));
 }

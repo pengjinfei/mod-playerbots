@@ -40,6 +40,13 @@ class AnubarakHeroismMultiplier : public Multiplier
         float GetValue(Action* action) override;
 };
 
+class AnubarakMovementMultiplier : public Multiplier
+{
+public:
+    AnubarakMovementMultiplier(PlayerbotAI* ai) : Multiplier(ai, "anub'arak movement") {}
+    float GetValue(Action* action) override;
+};
+
 // Hadronox walks up to the upper platform and webs the tunnel doors shut once there; hit on the way, she turns on the
 // group, never webs them and heals on the adds that keep coming (xd_an realm 1: a Living Bomb, Fan of Knives and
 // Consecration on door adds beside her path). No splash while she walks: the script keeps her passive until then.
