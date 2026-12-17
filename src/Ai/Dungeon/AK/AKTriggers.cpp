@@ -286,6 +286,22 @@ Unit* TaldaramEmbracing(Player* bot)
     return nullptr;
 }
 
+Unit* CastingSpellFlinger(Player* bot)
+{
+    if (!bot->IsInCombat())
+        return nullptr;
+    std::list<Creature*> flingers;
+    bot->GetCreatureListWithEntryInGrid(flingers, NPC_SPELL_FLINGER, 30.0f);
+    for (Creature* flinger : flingers)
+        if (flinger->IsAlive() && flinger->IsInCombat() &&
+            (flinger->FindCurrentSpellBySpellId(SPELL_SHADOW_BLAST_N) ||
+             flinger->FindCurrentSpellBySpellId(SPELL_SHADOW_BLAST_H)))
+            return flinger;
+    return nullptr;
+}
+
+bool FlingerShadowBlastTrigger::IsActive() { return CastingSpellFlinger(bot); }
+
 bool EyeOfTaldaramDyingTrigger::IsActive()
 {
     if (bot->getClass() != CLASS_ROGUE)

@@ -23,6 +23,7 @@ public:
         creators["ak dodge area cast"] = &WotlkDungeonOKActionContext::ak_dodge_area_cast;
         creators["avoid flame sphere"] = &WotlkDungeonOKActionContext::avoid_flame_sphere;
         creators["twilight back to hold"] = &WotlkDungeonOKActionContext::twilight_back_to_hold;
+        creators["ak interrupt flinger blast"] = &WotlkDungeonOKActionContext::ak_interrupt_flinger_blast;
     }
 private:
     static Action* attack_nadox_guardian(PlayerbotAI* botAI) { return new AttackNadoxGuardianAction(botAI); }
@@ -33,6 +34,7 @@ private:
     static Action* ak_dodge_area_cast(PlayerbotAI* botAI) { return new AkDodgeAreaCastAction(botAI); }
     static Action* avoid_flame_sphere(PlayerbotAI* botAI) { return new AvoidFlameSphereAction(botAI); }
     static Action* twilight_back_to_hold(PlayerbotAI* botAI) { return new TwilightBackToHoldAction(botAI); }
+    static Action* ak_interrupt_flinger_blast(PlayerbotAI* botAI) { return new InterruptFlingerBlastAction(botAI); }
 };
 
 #endif

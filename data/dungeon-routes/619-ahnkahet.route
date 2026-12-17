@@ -127,7 +127,7 @@ node 1433 394.0 -890.1 -75.5
 pack 1447 398.8 -957.3 -79.2 radius=0.0 side=0 elite=1 spawns=131945 # 1xSavage Cave Beast
 node 1455 374.9 -897.0 -79.4
 node 1471 358.9 -898.1 -78.3
-pack 1488 338.2 -822.2 -72.0 radius=0.0 side=0 elite=1 spawns=131949 # 1xSavage Cave Beast
+pack 1488 338.2 -822.2 -72.0 radius=0.0 side=1 elite=1 spawns=131949 # 1xSavage Cave Beast (side=1: 56 yd north of Amanitar, behind it from the last node - the leader stood 90 s at node 1488 and skipped it in every run, never engaged; heroic-unified 2026-12-16 4/4 and x1)
 boss 1488 340.2 -878.6 -74.9 radius=0.0 entry=30258 spawns=202410 # 1xAmanitar
 node 1488 342.2 -899.2 -77.5
 pack 1500 355.8 -935.5 -82.5 radius=0.0 side=0 elite=1 spawns=131946 # 1xSavage Cave Beast

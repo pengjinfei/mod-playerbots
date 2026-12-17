@@ -59,6 +59,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class InterruptFlingerBlastAction : public Action
+{
+public:
+    InterruptFlingerBlastAction(PlayerbotAI* botAI) : Action(botAI, "ak interrupt flinger blast") {}
+    bool Execute(Event event) override;
+};
+
 class AvoidShadowCrashAction : public MovementAction
 {
 public:

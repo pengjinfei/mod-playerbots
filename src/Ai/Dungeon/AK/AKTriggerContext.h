@@ -24,6 +24,7 @@ public:
         creators["ak area cast"] = &WotlkDungeonOKTriggerContext::ak_area_cast;
         creators["twilight darkcaster standoff"] = &WotlkDungeonOKTriggerContext::twilight_darkcaster_standoff;
         creators["taldaram flame sphere"] = &WotlkDungeonOKTriggerContext::taldaram_flame_sphere;
+        creators["ak flinger blast"] = &WotlkDungeonOKTriggerContext::ak_flinger_blast;
     }
 private:
     static Trigger* nadox_guardian(PlayerbotAI* botAI) { return new NadoxGuardianTrigger(botAI); }
@@ -35,6 +36,7 @@ private:
     static Trigger* ak_area_cast(PlayerbotAI* botAI) { return new AkDodgeAreaCastTrigger(botAI); }
     static Trigger* twilight_darkcaster_standoff(PlayerbotAI* botAI) { return new TwilightDarkcasterStandoffTrigger(botAI); }
     static Trigger* taldaram_flame_sphere(PlayerbotAI* botAI) { return new TaldaramFlameSphereTrigger(botAI); }
+    static Trigger* ak_flinger_blast(PlayerbotAI* botAI) { return new FlingerShadowBlastTrigger(botAI); }
 };
 
 #endif

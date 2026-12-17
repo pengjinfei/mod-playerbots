@@ -150,6 +150,21 @@ public:
     bool IsActive() override;
 };
 
+// Ahn'kahar Spell Flinger: Shadow Blast the moment it enters combat and every 23-27 s after (smart_scripts 30278),
+// a 6 s cast on its victim.
+constexpr uint32 NPC_SPELL_FLINGER = 30278;
+constexpr uint32 SPELL_SHADOW_BLAST_N = 56698;
+constexpr uint32 SPELL_SHADOW_BLAST_H = 59102;
+
+Unit* CastingSpellFlinger(Player* bot);
+
+class FlingerShadowBlastTrigger : public Trigger
+{
+public:
+    FlingerShadowBlastTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ak flinger blast") {}
+    bool IsActive() override;
+};
+
 class ShadowCrashTrigger : public Trigger
 {
 public:

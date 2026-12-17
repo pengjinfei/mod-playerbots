@@ -6,6 +6,7 @@
 
 #include "AKActions.h"
 #include "AKTriggers.h"
+#include "MgTShared.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
@@ -144,4 +145,13 @@ bool AvoidShadowCrashAction::Execute(Event /*event*/)
         }
     }
     return false;
+}
+
+// Kick, Counterspell, Wind Shear, and stuns too: the tank stands on it with Hammer of Justice long before the 6 s
+// are up.
+bool InterruptFlingerBlastAction::Execute(Event /*event*/)
+{
+    Unit* flinger = CastingSpellFlinger(bot);
+    return flinger &&
+           !MagistersTerrace::CastInterrupt(botAI, flinger, MagistersTerrace::CONTROL_INTERRUPT_URGENCY).empty();
 }

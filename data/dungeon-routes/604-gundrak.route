@@ -106,7 +106,7 @@ boss 988 1772.5 809.5 129.3 radius=0.0 entry=29305 spawns=127043 # 1xMoorabi
 pack 988 1801.4 809.2 108.0 radius=0.0 side=1 elite=0 spawns=127088 # 1xDrakkari Frenzy
 pack 988 1789.2 780.9 107.6 radius=0.0 side=1 elite=0 spawns=127090 # 1xDrakkari Frenzy
 pack 988 1813.6 810.0 107.5 radius=0.0 side=1 elite=0 spawns=127091 # 1xDrakkari Frenzy
-pack 988 1780.5 813.5 108.3 radius=0.0 side=0 elite=0 spawns=127092 # 1xDrakkari Frenzy
+pack 988 1780.5 813.5 108.3 radius=0.0 side=1 elite=0 spawns=127092 # 1xDrakkari Frenzy (side=1 as the other 21: in the pool 21 yd under the platform of node 988, never reached - a 127 s detour or 60 s standing, then skipped; heroic-unified 2026-12-16 3/3)
 pack 988 1812.1 747.8 108.2 radius=0.0 side=1 elite=0 spawns=127093 # 1xDrakkari Frenzy
 pack 988 1740.3 796.2 107.9 radius=0.0 side=1 elite=0 spawns=127101 # 1xDrakkari Frenzy
 pack 988 1827.1 770.2 107.8 radius=0.0 side=1 elite=0 spawns=127103 # 1xDrakkari Frenzy

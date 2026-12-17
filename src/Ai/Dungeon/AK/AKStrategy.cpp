@@ -41,6 +41,12 @@ void WotlkDungeonOKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("ak area cast",
         { NextAction("ak dodge area cast", ACTION_EMERGENCY + 1) }));
 
+    // Ahn'kahar Spell Flinger: its Shadow Blast, 10-15k on the tank, landed whenever the tank's Avenger's Shield
+    // happened to come after the 6 s cast - 8 of 27 runs, the tank left at 1.7k-8.8k of 28.9k in six of them
+    // (pack 245, heroic-unified 2026-12-16 and ak-run b18-b20). As players do: whoever can stops the cast.
+    triggers.push_back(new TriggerNode("ak flinger blast",
+        { NextAction("ak interrupt flinger blast", ACTION_RAID + 7) }));
+
     // Twilight hall: a Darkcaster left casting from its place - the tank backs out of its sight to the hold point.
     triggers.push_back(new TriggerNode("twilight darkcaster standoff",
         { NextAction("twilight back to hold", ACTION_MOVE + 6) }));
