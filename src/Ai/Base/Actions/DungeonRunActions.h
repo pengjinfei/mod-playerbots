@@ -60,6 +60,7 @@ private:
     static constexpr uint32 BOSS_ATTACKABLE_WAIT_MS = 45000;
     static constexpr uint32 MEMBER_HELD_WAIT_MS = 45000;  // "in combat" with a health that does not fall this long: held
     static constexpr uint32 STUCK_WALK_WINDOWS = 3;       // stuck: walk at it so many windows, then give the item up
+    static constexpr float APPROACH_TURN = 5.0f;          // a walk at a pack whose end jumps this far is logged
     static constexpr float PULL_BACK = 20.0f;             // pull position: the node this far behind
     static constexpr float PULL_FROM_SPOT_DISTANCE = 40.0f;  // from a pull spot, the pack is pulled at range
     static constexpr uint32 CC_WAIT_MS = 25000;           // longest wait for the crowd control to land
@@ -138,6 +139,7 @@ private:
     // floor instead. Returns the node walked at, or null when there is none or its move was refused too.
     DungeonRouteNode const* MoveToFloorNodeAhead(DungeonRoute const& route, float progress);
     bool InItem(DungeonRouteItem const& item, Unit* unit) const;  // one of the item's pack
+    bool HoldGroupAt(float x, float y, float z);
     bool HoldGroupAt(DungeonRouteItem const& item);  // the others wait at the item's hold point; true when there
     Unit* NearestLivingMember(DungeonRouteItem const& item) const;  // attackable, nearest to the bot
     // 这包的怪还有活着的吗（不看能不能打）：区分「拉脱了、怪还在，等它回来」与「已经清掉、该往前走」。
@@ -211,6 +213,7 @@ private:
     uint32 _crossLastMs = 0;         // last tick crossing; a gap restarts the clock
     std::unordered_set<ObjectGuid> _held;  // members waiting at the hold point
     bool _returningToHold = false;         // members already sent, leader still on the way back
+    bool _heldForPull = false;             // held by Pull(): until the pull is over, not a gathering
     float _holdX = 0.0f, _holdY = 0.0f, _holdZ = 0.0f;
     bool _started = false;          // the first tick of the run has been seen
     float _startAlong = 0.0f;       // joined the route here; items before it are not walked back to

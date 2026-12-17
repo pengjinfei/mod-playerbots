@@ -639,9 +639,14 @@ bool TrashCcSapAction::Execute(Event /*event*/)
     // Distract a spot past the target so the pack turns its back to us. A creature beyond the spot would turn to face
     // us, so try spots further out until the predicted facings open a hidden way in.
     uint32 const distractId = AI_VALUE2(uint32, "spell id", "distract");
+    // Why no Distract went out, for the trace: the waits below ran 10-18 s with nothing in the log to say which.
+    char const* noDistract = !distractId ? "unknown"
+                             : sinceDistract < kDistractMs || target->HasUnitState(UNIT_STATE_DISTRACTED) ? "running"
+                                                                                                          : "cooldown";
     if (distractId && sinceDistract >= kDistractMs && !target->HasUnitState(UNIT_STATE_DISTRACTED) &&
         !bot->GetSpellHistory()->HasCooldown(distractId))
     {
+        noDistract = "range";
         for (float const past : { 4.0f, 6.0f, 8.0f, 9.0f })
         {
             float const px = target->GetPositionX() + dx / dist * past;
@@ -650,7 +655,10 @@ bool TrashCcSapAction::Execute(Event /*event*/)
             if (bot->GetExactDist2d(px, py) > kDistractRange)
                 break;
             if (!bot->IsWithinLOS(px, py, pz + 1.0f))
+            {
+                noDistract = "sight";
                 continue;
+            }
             std::vector<SapFoe> turned = foes;
             std::string hit;
             for (SapFoe& foe : turned)
@@ -664,13 +672,17 @@ bool TrashCcSapAction::Execute(Event /*event*/)
             }
             if (!SapBackSpot(bot, target, turned, std::atan2(py - target->GetPositionY(), px - target->GetPositionX()),
                              kDistractMs, x, y, z))
+            {
+                noDistract = "no-way-after";
                 continue;
+            }
             if (botAI->CanCastSpell(distractId, px, py, pz) && botAI->CastSpell(distractId, px, py, pz))
             {
                 distractMs = now;
                 trace("distract", foes.size(), " past=" + std::to_string(int(past)) + " turned=" + hit);
                 return true;
             }
+            noDistract = "refused";
             break;
         }
     }
@@ -705,10 +717,10 @@ bool TrashCcSapAction::Execute(Event /*event*/)
 
     if (beforePull && SapSpotHidden(foes, bot->GetPositionX(), bot->GetPositionY(), ownDistract))
     {
-        trace("hold", foes.size());
+        trace("hold", foes.size(), std::string(" distract=") + noDistract);
         return true;
     }
 
-    trace("no-hidden-way", foes.size());
+    trace("no-hidden-way", foes.size(), std::string(" distract=") + noDistract);
     return false;
 }
