@@ -16,6 +16,12 @@ enum HallsOfLightningIDs
     NPC_STORMFORGED_LIEUTENANT      = 29240,
     SPELL_WHIRLWIND_BJARNGRIM       = 52027,
 
+    NPC_HOL_HARDENED_STEEL_BERSERKER = 28579,
+    NPC_HOL_STEAMRAGER = 28583,
+    NPC_HOL_FIRESTORM = 28584,
+    NPC_HOL_MOLTEN_SLAG = 28585,
+    SPELL_HOL_FEINT = 48659,
+
     // Ionar
     SPELL_STATIC_OVERLOAD_N         = 52658,
     SPELL_STATIC_OVERLOAD_H         = 59795,
@@ -30,6 +36,7 @@ enum HallsOfLightningIDs
 
     // Hall of the Watchers
     NPC_HOL_TITANIUM_SIEGEBREAKER   = 28961,
+    NPC_HOL_TITANIUM_THUNDERER      = 28965,
     SPELL_HOL_TREMOR_TOTEM          = 8143,
 };
 
@@ -48,6 +55,32 @@ class BjarngrimWhirlwindTrigger : public Trigger
 {
 public:
     BjarngrimWhirlwindTrigger(PlayerbotAI* botAI) : Trigger(botAI, "bjarngrim whirlwind") {}
+    bool IsActive() override;
+};
+
+bool BehindInSlagPit(Player* bot, Unit* tank);
+
+class SlagPitCatchUpTrigger : public Trigger
+{
+public:
+    SlagPitCatchUpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "slag pit catch up", 1) {}
+    bool IsActive() override;
+};
+
+class SlagBurstTrigger : public Trigger
+{
+public:
+    SlagBurstTrigger(PlayerbotAI* botAI) : Trigger(botAI, "slag burst", 1) {}
+    bool IsActive() override;
+};
+
+bool SteamThreat(Unit const* source, Unit const* tank);
+bool SteamExposed(Unit const* source, Position const* point, bool ranged, Unit const* tank = nullptr);
+
+class SteamFlankTrigger : public Trigger
+{
+public:
+    SteamFlankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "steam flank", 1) {}
     bool IsActive() override;
 };
 
