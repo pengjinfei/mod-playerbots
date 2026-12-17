@@ -447,7 +447,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // A pack the route fights at a hold point: the group waits there and the leader pulls alone, as players stand
     // round the corner while the tank goes for the pull. Following the leader to the pull, the others were caught in
     // the pack (Kolurg, Nexus run 1963; Ahn'kahet's crawlers, run 1972).
-    // The leader walks to the hold point first and the group follows it there; only then are they held. Sent there
+    // On the first approach the group follows the leader to the hold before being told to stay. Sent there
     // ahead, members took their own ways: from Amanitar's cave the next hold point lay 157 yd off and the mage's move
     // found no path (Ahn'kahet, run 2118); from Taldaram's room the mage stood over the ledge 23 yd above it, its way
     // down the ramp the leader's (run 2127). Not while any of the group still fights: the tank out of combat with the
@@ -467,10 +467,39 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     {
         bool const heldHere =
             !_held.empty() && _holdX == item->holdX && _holdY == item->holdY && _holdZ == item->holdZ;
-        if (!heldHere && bot->GetExactDist(item->holdX, item->holdY, item->holdZ) > HOLD_ARRIVED)
+        if (_returningToHold && !heldHere)
+            ReleaseGroup();
+        if ((!heldHere || _returningToHold) && bot->GetExactDist(item->holdX, item->holdY, item->holdZ) > HOLD_ARRIVED)
         {
             bool moved = MoveTo(bot->GetMapId(), item->holdX, item->holdY, item->holdZ, false, false, false, false,
                                 MovementPriority::MOVEMENT_NORMAL);
+            // On a repeat pull past a patrol, return together to the hold the group already used.
+            // Following the turning tank sent the rogue into the patrol behind it (HoL r15, realm 1).
+            if (moved && !heldHere && item->stay && item->awaySpawn && _pullAttempts.count(index) && bot->GetGroup())
+            {
+                bool close = true;
+                for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref; ref = ref->next())
+                    if (Player* member = ref->GetSource();
+                        member && (member->IsInCombat() || member->GetMapId() != bot->GetMapId() ||
+                                   member->GetExactDist(item->holdX, item->holdY, item->holdZ) > GROUP_RANGE))
+                    {
+                        close = false;
+                        break;
+                    }
+                if (close)
+                {
+                    HoldGroupAt(*item);
+                    _returningToHold = true;
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} regroup on return item={}", bot->GetName(), index);
+                }
+            }
+            if (!moved && _returningToHold)
+            {
+                if (!bot->movespline->Finalized() && (IsDuplicateMove(item->holdX, item->holdY, item->holdZ) ||
+                                                      IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL)))
+                    return true;
+                ReleaseGroup();
+            }
             // The hold point out of the leader's reach: left on Taldaram's lowered platform it stands 44 yd from the
             // Twilight hall's hold point and 28 yd above it, and every move straight there was refused for eight
             // minutes (Ahn'kahet, run 2402). The route's own nodes lead to that hold point, so walk them instead.
@@ -481,7 +510,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 float const progress = AI_VALUE(float, "dungeon run progress");
                 bool const duplicate = IsDuplicateMove(item->holdX, item->holdY, item->holdZ);
                 bool const waiting = IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL);
-                if ((duplicate || waiting) && (!bot->movespline->Finalized() || !StuckWithoutProgress(index, progress)))
+                if ((duplicate || waiting) &&
+                    (!bot->movespline->Finalized() || !StuckWithoutProgress(index, progress, *item)))
                 {
                     if (TraceDue())
                         LOG_DEBUG("playerbots", "dungeon-run bot={} hold pending item={} dup={} wait={} moving={}",
@@ -495,6 +525,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                           bot->GetName(), index, moved);
             return moved;
         }
+        _returningToHold = false;
         if (!HoldGroupAt(*item))
         {
             // The group never gathers: stragglers left on the floor above the hold point sit there as long as the
@@ -504,7 +535,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             // return comes first (the boss-untouchable branch's own comment notes the same for its shape). Ask it
             // here too: a hold the group cannot come to is walked away from, not waited out.
             float const heldProgress = AI_VALUE(float, "dungeon run progress");
-            if (StuckWithoutProgress(index, heldProgress))
+            if (StuckWithoutProgress(index, heldProgress, *item))
             {
                 bool const walked = ++_stuckWindows <= STUCK_WALK_WINDOWS &&
                                     MoveToFloorNodeAhead(*route, heldProgress) != nullptr;
@@ -961,7 +992,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // would have gone round the obstacle or given the pack up long before. Walk the nearest node on the leader's own
     // floor; when even that is refused, give up on the item - a boss that stays unhittable never reaches here (the
     // "waiting for boss item to be attackable" branch above returns first, and the encounter's own fix belongs there).
-    if (StuckWithoutProgress(index, progress))
+    if (StuckWithoutProgress(index, progress, *item))
     {
         // Walk at it for STUCK_WALK_WINDOWS windows, then give the item up; when that leaves nothing to walk at, stand
         // still. Walking on moves the tank a few yards every tick, which is progress to the harness' watchdog, so a
@@ -1751,9 +1782,34 @@ bool DungeonRunAdvanceAction::MemberHeldNotFighting(Player* member) const
     return true;
 }
 
-bool DungeonRunAdvanceAction::StuckWithoutProgress(uint32 index, float progress)
+bool DungeonRunAdvanceAction::StuckWithoutProgress(uint32 index, float progress, DungeonRouteItem const& item)
 {
     uint32 const now = getMSTime();
+    // Clearing a held pack one pull at a time does not advance the route (HoL 700). Count only confirmed
+    // deaths, never an unloaded spawn. A respawn cannot earn another window for the same count.
+    uint32 dead = 0;
+    if (item.hold && item.stay && !item.repeat && !item.boss && item.summonEntries.empty() && item.spawnIds.size() > 1)
+        if (Map* map = bot->GetMap())
+            for (uint32 spawnId : item.spawnIds)
+            {
+                auto const bounds = map->GetCreatureBySpawnIdStore().equal_range(spawnId);
+                if (bounds.first != bounds.second && std::all_of(bounds.first, bounds.second, [](auto const& pair)
+                                                                 { return pair.second && !pair.second->IsAlive(); }))
+                    ++dead;
+            }
+
+    if (index != _stuckItem)
+        _stuckDead = dead;
+    else if (dead > _stuckDead)
+    {
+        _stuckDead = dead;
+        if (_stuckSinceMs)
+        {
+            LOG_DEBUG("playerbots", "dungeon-run bot={} item={} dead={} after {}ms, restarting progress timer",
+                      bot->GetName(), index, dead, getMSTimeDiff(_stuckSinceMs, now));
+            _stuckSinceMs = now;
+        }
+    }
     if (!_stuckSinceMs || index != _stuckItem || progress > _stuckProgress + 1.0f)
     {
         if (index != _stuckItem)
@@ -2332,6 +2388,7 @@ bool DungeonRunAdvanceAction::HoldGroupAt(DungeonRouteItem const& item)
 
 void DungeonRunAdvanceAction::ReleaseGroup()
 {
+    _returningToHold = false;
     _backtracking = false;
     _backtrackWaitSinceMs = 0;
     _backtrackItem = UINT32_MAX;

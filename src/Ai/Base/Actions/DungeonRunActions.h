@@ -141,7 +141,7 @@ private:
     // 这包的怪还有活着的吗（不看能不能打）：区分「拉脱了、怪还在，等它回来」与「已经清掉、该往前走」。
     bool AnySpawnAlive(DungeonRouteItem const& item) const;
     bool ApproachTimedOut(uint32 index, float distance);
-    bool StuckWithoutProgress(uint32 index, float progress);
+    bool StuckWithoutProgress(uint32 index, float progress, DungeonRouteItem const& item);
     // A member "in combat" whose health does not fall is held by something that takes no damage, not fighting: the
     // Mindless Servant off Utgarde Pinnacle's walkway kept the priest in combat at full health and the leader waited
     // beside her until the run was stopped (my-mac run 100239); by Amanitar the group stood the same way (Ahn'kahet,
@@ -193,6 +193,7 @@ private:
     uint32 _stuckItem = UINT32_MAX;  // variant G: the three members under test
     float _stuckProgress = 0.0f;
     uint32 _stuckSinceMs = 0;
+    uint32 _stuckDead = 0;
     uint32 _stuckWindows = 0;        // stuck windows spent walking at the item before giving it up
     // The member being watched for "held, not fighting", its health when the watch started, and since when.
     mutable ObjectGuid _heldWatched;
@@ -206,6 +207,7 @@ private:
     uint32 _crossSinceMs = 0;        // ...since
     uint32 _crossLastMs = 0;         // last tick crossing; a gap restarts the clock
     std::unordered_set<ObjectGuid> _held;  // members waiting at the hold point
+    bool _returningToHold = false;         // members already sent, leader still on the way back
     float _holdX = 0.0f, _holdY = 0.0f, _holdZ = 0.0f;
     bool _started = false;          // the first tick of the run has been seen
     float _startAlong = 0.0f;       // joined the route here; items before it are not walked back to

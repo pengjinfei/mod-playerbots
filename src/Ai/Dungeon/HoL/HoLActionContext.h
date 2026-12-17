@@ -17,6 +17,9 @@ public:
     {
         creators["bjarngrim target"] = &WotlkDungeonHoLActionContext::bjarngrim_target;
         creators["avoid whirlwind"] = &WotlkDungeonHoLActionContext::avoid_whirlwind;
+        creators["slag pit catch up"] = &WotlkDungeonHoLActionContext::slag_pit_catch_up;
+        creators["steam flank"] = &WotlkDungeonHoLActionContext::steam_flank;
+        creators["slag retreat"] = &WotlkDungeonHoLActionContext::slag_retreat;
         creators["volkhan target"] = &WotlkDungeonHoLActionContext::volkhan_target;
         creators["static overload spread"] = &WotlkDungeonHoLActionContext::static_overload_spread;
         creators["ball lightning spread"] = &WotlkDungeonHoLActionContext::ball_lightning_spread;
@@ -29,6 +32,9 @@ public:
 private:
     static Action* bjarngrim_target(PlayerbotAI* botAI) { return new BjarngrimTargetAction(botAI); }
     static Action* avoid_whirlwind(PlayerbotAI* botAI) { return new AvoidWhirlwindAction(botAI); }
+    static Action* slag_pit_catch_up(PlayerbotAI* botAI) { return new SlagPitCatchUpAction(botAI); }
+    static Action* steam_flank(PlayerbotAI* botAI) { return new SteamFlankAction(botAI); }
+    static Action* slag_retreat(PlayerbotAI* botAI) { return new SlagRetreatAction(botAI); }
     static Action* volkhan_target(PlayerbotAI* botAI) { return new VolkhanTargetAction(botAI); }
     static Action* static_overload_spread(PlayerbotAI* botAI) { return new StaticOverloadSpreadAction(botAI); }
     static Action* ball_lightning_spread(PlayerbotAI* botAI) { return new BallLightningSpreadAction(botAI); }
