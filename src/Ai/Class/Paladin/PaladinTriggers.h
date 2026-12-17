@@ -208,6 +208,17 @@ public:
     bool IsActive() override;
 };
 
+// Four or more elites on the tank: the wall goes up as they arrive, not after the first volley. Health told nothing in
+// time: the tank stood at 81-90% before the median burst of 12k in 2 s, and 73 of 137 bursts that took it under 40%
+// began above 80% (heroic-unified-2026-12-16, 152 runs). Divine Protection is off the global cooldown.
+class TankSwarmedTrigger : public Trigger
+{
+public:
+    TankSwarmedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "tank swarmed") {}
+
+    bool IsActive() override;
+};
+
 // 队友身上贴着近战小怪（且不是坦克当前目标）——坦克该用正义防御把它们接走
 class PartyMemberMeleeAggroTrigger : public Trigger
 {

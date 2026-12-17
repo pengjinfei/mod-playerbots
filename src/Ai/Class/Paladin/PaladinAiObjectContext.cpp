@@ -150,6 +150,7 @@ public:
         creators["sacred shield on main tank"] = &PaladinTriggerFactoryInternal::sacred_shield_on_main_tank;
         creators["hand of freedom on party"] = &PaladinTriggerFactoryInternal::hand_of_freedom_on_party;
         creators["party member melee aggro"] = &PaladinTriggerFactoryInternal::party_member_melee_aggro;
+        creators["tank swarmed"] = &PaladinTriggerFactoryInternal::tank_swarmed;
         creators["divine plea uptime"] = &PaladinTriggerFactoryInternal::divine_plea_uptime;
 
         creators["avenging wrath"] = &PaladinTriggerFactoryInternal::avenging_wrath;
@@ -213,6 +214,7 @@ private:
     static Trigger* sacred_shield_on_main_tank(PlayerbotAI* botAI) { return new SacredShieldOnMainTankTrigger(botAI); }
     static Trigger* hand_of_freedom_on_party(PlayerbotAI* botAI) { return new HandOfFreedomOnPartyTrigger(botAI); }
     static Trigger* party_member_melee_aggro(PlayerbotAI* botAI) { return new PartyMemberMeleeAggroTrigger(botAI); }
+    static Trigger* tank_swarmed(PlayerbotAI* botAI) { return new TankSwarmedTrigger(botAI); }
     static Trigger* divine_plea_uptime(PlayerbotAI* botAI) { return new DivinePleaUptimeTrigger(botAI); }
 
     static Trigger* avenging_wrath(PlayerbotAI* botAI) { return new AvengingWrathTrigger(botAI); }

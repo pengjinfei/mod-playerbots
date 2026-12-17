@@ -83,6 +83,17 @@ bool DivinePleaUptimeTrigger::IsActive()
     return botAI->CanCastSpell("divine plea", bot);
 }
 
+bool TankSwarmedTrigger::IsActive()
+{
+    // Elites only: four zombies, swarmers or snakes are no reason for two minutes of Forbearance.
+    uint32 onMe = 0;
+    for (Unit* unit : bot->getAttackers())
+        if (Creature* creature = unit->ToCreature())
+            if (creature->IsAlive() && creature->isElite() && ++onMe >= 4)
+                return true;
+    return false;
+}
+
 Unit* PartyMemberMeleeAggroTrigger::GetTarget()
 {
     return ai::paladin::SelectMeleeAggroedPartyMember(botAI);

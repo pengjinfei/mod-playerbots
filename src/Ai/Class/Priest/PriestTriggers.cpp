@@ -50,6 +50,15 @@ bool PainSuppressionOnMainTankTrigger::IsActive()
         tank->GetHealthPct() >= sPlayerbotAIConfig.LowHealth)
         return false;
 
+    // Not on top of the tank's own wall: Pain Suppression, Divine Protection and Ardent Defender all went inside one
+    // second, and the next volley 13 s later met none of them (Pit of Saron second ambush wipe,
+    // heroic-unified-2026-12-16 v5 realm 5; two or more saves in one burst 38 times in 152 runs).
+    // Divine Protection, Shield Wall, Icebound Fortitude.
+    if (tank->GetHealthPct() > sPlayerbotAIConfig.CriticalHealth)
+        for (uint32 const wall : {498u, 871u, 48792u})
+            if (tank->HasAura(wall))
+                return false;
+
     uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
     if (!spellId || bot->GetSpellHistory()->HasCooldown(spellId))
         return false;

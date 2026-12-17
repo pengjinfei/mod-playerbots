@@ -186,6 +186,7 @@ void TankPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+    triggers.push_back(new TriggerNode("tank swarmed", { NextAction("divine protection", ACTION_EMERGENCY + 2) }));
     triggers.push_back(
         new TriggerNode(
             "holy shield",
