@@ -29,6 +29,10 @@ void WotlkDungeonNexStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("faction commander whirlwind",
         { NextAction("move from whirlwind", ACTION_MOVE + 5) }));
 
+    // Frightening Shout can send the tank and melee into separate packs.
+    triggers.push_back(new TriggerNode("nexus commander tremor",
+        { NextAction("approach commander for tremor", ACTION_HIGH + 6), NextAction("tremor totem", ACTION_HIGH + 5) }));
+
     // Grand Magus Telestra
     triggers.push_back(new TriggerNode("telestra firebomb",
         { NextAction("firebomb spread", ACTION_MOVE + 5) }));

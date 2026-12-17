@@ -14,6 +14,13 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 
+class ApproachCommanderForTremorAction : public MovementAction
+{
+public:
+    ApproachCommanderForTremorAction(PlayerbotAI* botAI) : MovementAction(botAI, "approach commander for tremor") {}
+    bool Execute(Event event) override;
+};
+
 class MoveFromWhirlwindAction : public MovementAction
 {
 public:
