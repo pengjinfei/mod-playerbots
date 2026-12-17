@@ -8,6 +8,7 @@
 #include "MoveSplineInit.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
 
@@ -194,7 +195,7 @@ bool PartyMemberToHealOutOfSpellRangeTrigger::IsActive()
 {
     Unit* target = AI_VALUE(Unit*, GetTargetName());
     if (!target)
-        return false;
+        return ReachPartyMemberToHealAction::FightOutOfReach(botAI) != nullptr;
 
     return target && (ServerFacade::instance().GetDistance2d(bot, target) > (distance + sPlayerbotAIConfig.ContactDistance) ||
                       !bot->IsWithinLOSInMap(target));

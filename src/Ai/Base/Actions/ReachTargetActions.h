@@ -74,9 +74,13 @@ public:
     ReachPartyMemberToHealAction(PlayerbotAI* botAI);
 
     std::string const GetTargetName() override;
+    Unit* GetTarget() override;
     bool ChasesEnemy() const override { return false; }
     bool isUseful() override;
     bool Execute(Event event) override;
+
+    // The fighting teammate to walk to when none of them is within the healer's reach and sight; null otherwise.
+    static Unit* FightOutOfReach(PlayerbotAI* botAI);
 
 private:
     bool StepIntoSight(Unit* target);

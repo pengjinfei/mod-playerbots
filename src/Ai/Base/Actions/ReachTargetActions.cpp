@@ -135,6 +135,53 @@ ReachPartyMemberToHealAction::ReachPartyMemberToHealAction(PlayerbotAI* botAI)
 
 std::string const ReachPartyMemberToHealAction::GetTargetName() { return "party member to heal no los"; }
 
+// The combat engine has no follow, and "party member to heal" names nobody beyond twice the heal range or above 70%
+// beyond once: a boss put the whole zone in combat, the priest switched engines at the gathering point and stood there
+// for 50 s at full mana while the tank fought 80-125 yd on and died (the Nexus, heroic-unified-2026-12-16 g1 realm 7;
+// 23 such stretches in 200 runs). A healer goes where the fight is, whatever the health bars say: to the tank, else to
+// the nearest teammate under attack, and stops once one of them is in reach. Five-man dungeon groups only for now.
+Unit* ReachPartyMemberToHealAction::FightOutOfReach(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Group* group = bot->GetGroup();
+    if (!group || group->isRaidGroup() || !bot->GetMap()->IsDungeon() || !bot->IsInCombat() ||
+        !PlayerbotAI::IsHeal(bot) || bot->GetVehicle() ||
+        bot->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED | UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING))
+        return nullptr;
+
+    float const range = botAI->GetRange("heal");
+    Unit* goal = nullptr;
+    float nearest = 0.0f;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        // Under attack, not merely flagged: a boss puts the whole zone in combat, the teammate at the healer's side
+        // too.
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) || !member->IsInCombat() ||
+            member->getAttackers().empty())
+            continue;
+
+        float const distance = bot->GetDistance2d(member);
+        if (distance <= range && bot->IsWithinLOSInMap(member))
+            return nullptr;
+
+        bool const tank = PlayerbotAI::IsTank(member);
+        if (!goal || (tank && !PlayerbotAI::IsTank(goal->ToPlayer())) ||
+            (tank == PlayerbotAI::IsTank(goal->ToPlayer()) && distance < nearest))
+        {
+            goal = member;
+            nearest = distance;
+        }
+    }
+    return goal;
+}
+
+Unit* ReachPartyMemberToHealAction::GetTarget()
+{
+    Unit* target = AI_VALUE(Unit*, GetTargetName());
+    return target ? target : FightOutOfReach(botAI);
+}
+
 bool ReachPartyMemberToHealAction::isUseful()
 {
     if (botAI->HasStrategy("stay", botAI->GetState()))

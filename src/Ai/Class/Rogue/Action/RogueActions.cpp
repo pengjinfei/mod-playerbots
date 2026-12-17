@@ -35,6 +35,26 @@ bool CastStealthAction::isPossible()
            !bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL);
 }
 
+// Not beside a pack that has not seen it: the out-of-combat "often -> unstealth" ran the moment a sap gave up or
+// landed, 8-12 yd from the pack, which then took the rogue first. 23 such unstealths were answered within 3 s in 200
+// heroic runs and one rogue died (the Nexus, heroic-unified-2026-12-16 h2 realm 2).
+bool UnstealthAction::isUseful()
+{
+    if (bot->IsInCombat() || !bot->HasStealthAura())
+        return true;
+
+    constexpr float MARGIN = 8.0f;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        Creature* creature = unit ? unit->ToCreature() : nullptr;
+        if (creature && creature->IsAlive() && !creature->IsInCombat() && creature->IsHostileTo(bot) &&
+            bot->GetDistance(creature) < creature->GetAttackDistance(bot) + MARGIN)
+            return false;
+    }
+    return true;
+}
+
 bool UnstealthAction::Execute(Event /*event*/)
 {
     botAI->RemoveAura("stealth");

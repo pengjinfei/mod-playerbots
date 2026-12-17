@@ -147,6 +147,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     uint32 waveIndex = 0;
     DungeonRouteItem const* wave = nullptr;
     bool ready = GroupReady(waitReason, dead, fighting);
+    // The no-progress window is for a group that stands ready and does not fight. It ran through Forgemaster
+    // Garfrost's fight, itself about 90 s, and the boss item was given up while he was being killed (Pit of Saron,
+    // heroic-unified-2026-12-16 f5 realms 2 and 3).
+    if (fighting && _stuckSinceMs)
+        _stuckSinceMs = getMSTime();
     if (!ready)
         wave = NextItem(*route, waveTarget, waveObject, waveIndex);
     // An escort walking between its offers does not wait for the group, so neither does the leader: only the dead
@@ -1017,7 +1022,14 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // Not where the sapper is seen first: the rogue walking up to Kolurg's escort was hit at 7 yd and the whole
         // group came while the tank stood at the doorway spot, so nothing was pulled back round the bend (run 1929).
         if (!item->noCc && !CcGateOpen(*item, target))
+        {
+            // Waiting for the casters is done standing. A stop still out of reach walks on at the pack itself, and
+            // that walk went on through the wait, into the pack.
+            Creature const* creature = target->ToCreature();
+            if (creature && bot->GetExactDist2d(target) < creature->GetAttackDistance(bot) + PULL_PARTY_SPREAD)
+                stopWalk();
             return true;
+        }
         // Off the mount and pull in the same tick: the outdoor stretch before Ingvar lets the bots ride, and every
         // pull spell failed with "not mounted" until the boss was skipped as unpullable (normal, run 1898); a
         // dismount that yielded the tick was undone by "check mount state" every time (run 1900).
@@ -1153,7 +1165,25 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (toTarget && target && distance > pullDistance && !direct)
     {
         float const angle = target->GetAngle(bot);
-        float const shortOf = pullDistance - PULL_APPROACH_MARGIN;
+        // Outside what the pack comes for, with room for the party: 25 - 5 = 20 yd is the aggro radius of a level 80
+        // mob itself. The leader stood on the line and the members, shuffling up to 5 yd around it, crossed it: 128
+        // first contacts on a non-tank in 200 heroic runs, the Nexus stewards' pack 20 times in 20, a priest dead
+        // (heroic-unified-2026-12-16 g2 realm 6). Never so far that the pull itself is out of reach.
+        float aggro = 0.0f;
+        if (Map* map = bot->GetMap())
+            for (uint32 spawnId : item->spawnIds)
+            {
+                auto const bounds = map->GetCreatureBySpawnIdStore().equal_range(spawnId);
+                for (auto itr = bounds.first; itr != bounds.second; ++itr)
+                    if (itr->second && itr->second->IsAlive() && bot->IsValidAttackTarget(itr->second))
+                        aggro = std::max(aggro, itr->second->GetAttackDistance(bot));
+            }
+        // The pull is judged edge to edge in three dimensions: on stairs the flat distance has to give way.
+        float const dz = bot->GetPositionZ() - target->GetPositionZ();
+        float const reach3d = pullDistance + bot->GetCombatReach() + target->GetCombatReach() - 2.0f;
+        float const reach = std::sqrt(std::max(0.0f, reach3d * reach3d - dz * dz));
+        float const shortOf =
+            std::max(pullDistance - PULL_APPROACH_MARGIN, std::min(aggro + PULL_PARTY_SPREAD, reach));
         float x = target->GetPositionX() + shortOf * std::cos(angle);
         float y = target->GetPositionY() + shortOf * std::sin(angle);
         // Short of every member, not only the one walked at: a spread pack's steward stood 5 yd nearer the leader,
