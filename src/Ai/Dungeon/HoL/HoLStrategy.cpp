@@ -15,6 +15,12 @@ void WotlkDungeonHoLStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("whirlwind",
         { NextAction("avoid whirlwind", ACTION_RAID + 4) }));
 
+    triggers.push_back(new TriggerNode("slag pit catch up", {NextAction("slag pit catch up", ACTION_HIGH + 1)}));
+
+    triggers.push_back(new TriggerNode(
+        "slag burst", {NextAction("feint", ACTION_EMERGENCY + 1), NextAction("slag retreat", ACTION_MOVE + 8)}));
+    triggers.push_back(new TriggerNode("steam flank", {NextAction("steam flank", ACTION_MOVE + 8)}));
+
     // Volkhan
     triggers.push_back(new TriggerNode("volkhan",
         { NextAction("volkhan target", ACTION_RAID + 5) }));
@@ -46,5 +52,7 @@ void WotlkDungeonHoLStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new VolkhanMultiplier(botAI));
     multipliers.push_back(new IonarMultiplier(botAI));
     multipliers.push_back(new LokenMultiplier(botAI));
+    multipliers.push_back(new HoLMeleeApproachMultiplier(botAI));
+    multipliers.push_back(new HoLThreatMultiplier(botAI));
     multipliers.push_back(new SiegebreakerTremorTotemMultiplier(botAI));
 }

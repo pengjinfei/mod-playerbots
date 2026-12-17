@@ -28,6 +28,27 @@ public:
     bool Execute(Event event) override;
 };
 
+class SlagPitCatchUpAction : public MovementAction
+{
+public:
+    SlagPitCatchUpAction(PlayerbotAI* botAI) : MovementAction(botAI, "slag pit catch up") {}
+    bool Execute(Event event) override;
+};
+
+class SteamFlankAction : public MovementAction
+{
+public:
+    SteamFlankAction(PlayerbotAI* botAI) : MovementAction(botAI, "steam flank") {}
+    bool Execute(Event event) override;
+};
+
+class SlagRetreatAction : public MovementAction
+{
+public:
+    SlagRetreatAction(PlayerbotAI* botAI) : MovementAction(botAI, "slag retreat") {}
+    bool Execute(Event event) override;
+};
+
 class VolkhanTargetAction : public AttackAction
 {
 public:

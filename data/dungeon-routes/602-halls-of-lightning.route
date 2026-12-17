@@ -17,13 +17,14 @@ node 138 1323.0 123.9 42.7
 pack 147 1399.8 40.7 50.1 radius=10.0 side=1 elite=5 spawns=126880,126888,126900,126915,126925 # 1xHardened Steel Reaver, 1xHardened Steel Berserker, 1xHardened Steel Skycaller, 2xStormforged Tactician
 pack 147 1436.8 43.4 58.8 radius=2.8 side=1 elite=2 spawns=126881,126901 # 1xHardened Steel Reaver, 1xHardened Steel Skycaller
 pack 147 1359.9 82.5 41.1 radius=0.0 side=1 elite=1 spawns=126926 # 1xStormforged Tactician
-pack 155 1331.2 98.7 40.2 radius=5.8 side=0 elite=3 spawns=126879,126887,126942 # 1xHardened Steel Reaver, 1xHardened Steel Berserker, 1xStormforged Mender
+pack 155 1331.2 98.7 40.2 radius=5.8 side=0 elite=3 spawns=126879,126887,126942 hold=1324,135,46.28 from=1325,123,41.41 pull=30 fight=1324,125,42.22 stay=1 # 1xHardened Steel Reaver, 1xHardened Steel Berserker, 1xStormforged Mender
 pack 155 1354.7 66.1 43.6 radius=0.0 side=1 elite=1 spawns=126916 # 1xStormforged Tactician
 node 155 1316.9 110.2 40.8
 node 171 1301.4 106.7 38.4
 pack 187 1293.5 91.5 36.2 radius=0.0 side=0 elite=1 spawns=126922 # 1xStormforged Tactician
 node 187 1287.4 98.9 35.4
-pack 203 1262.0 107.1 33.6 radius=10.4 side=0 elite=4 spawns=126895,126905,126906,126918 # 1xHardened Steel Berserker, 2xHardened Steel Skycaller, 1xStormforged Tactician
+# Stop 25 yd out. Meet the Berserker here instead of retreating past the group to node 138 (r13, realm 4).
+pack 203 1262.0 107.1 33.6 radius=10.4 side=0 elite=4 spawns=126895,126905,126906,126918 pull=30 cc=0 fight=1296.87,107.06,36.78 # 1xHardened Steel Berserker, 2xHardened Steel Skycaller, 1xStormforged Tactician
 node 203 1273.4 91.1 34.1
 node 220 1262.4 80.7 34.1
 pack 236 1269.9 69.2 33.5 radius=0.0 side=0 elite=1 spawns=126940 # 1xStormforged Mender
@@ -42,11 +43,12 @@ node 333 1285.5 -25.2 35.1
 pack 345 1293.6 -34.5 36.1 radius=0.0 side=0 elite=1 spawns=126923 # 1xStormforged Tactician
 node 349 1300.4 -31.1 38.3
 node 365 1315.2 -37.1 40.7
-pack 369 1324.8 -35.1 40.2 radius=1.1 side=0 elite=2 spawns=126878,126939 # 1xHardened Steel Reaver, 1xStormforged Mender
+pack 369 1324.8 -35.1 40.2 radius=1.1 side=0 elite=2 spawns=126878,126939 hold=1296,-32,36.59 from=1300.4,-31.1,37.58 pull=30 fight=1300.4,-31.1,37.58 stay=1 # 1xHardened Steel Reaver, 1xStormforged Mender
 pack 369 1377.9 8.3 49.0 radius=0.0 side=1 elite=1 spawns=126924 # 1xStormforged Tactician
 pack 369 1365.2 17.1 48.2 radius=0.0 side=1 elite=1 spawns=126933 # 1xStormforged Mender
 pack 373 1437.1 29.8 58.8 radius=2.5 side=1 elite=2 spawns=126882,126889 # 1xHardened Steel Reaver, 1xHardened Steel Berserker
-pack 373 1340.6 -29.2 40.3 radius=4.7 side=0 elite=2 spawns=126886,126899 # 1xHardened Steel Berserker, 1xHardened Steel Skycaller
+# As at 203, intercept the Berserker before it runs through the group on the way back.
+pack 373 1340.6 -29.2 40.3 radius=4.7 side=0 elite=2 spawns=126886,126899 hold=1302,-32,37.94 from=1313,-34,40.18 stay=1 pull=30 fight=1310.09,-34.95,39.79 # 1xHardened Steel Berserker, 1xHardened Steel Skycaller
 node 381 1323.8 -49.6 39.6
 node 398 1326.1 -65.4 34.3
 node 415 1328.4 -81.3 28.6
@@ -62,18 +64,23 @@ pack 549 1300.0 -214.8 23.3 radius=0.0 side=1 elite=1 spawns=126965 # 1xUnbound 
 node 549 1339.0 -212.4 29.5
 node 567 1340.8 -228.4 38.7
 pack 571 1299.8 -238.0 37.9 radius=7.0 side=1 elite=3 spawns=126956,126957,126966 # 2xBlistering Steamrager, 1xUnbound Firestorm
-pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 hold=1339.0,-212.4,29.5 pull=30 from=1332.0,-229.0,37.8 fight=1340.8,-228.4,38.7 stay=1 # 2xBlistering Steamrager, 1xUnbound Firestorm (V7 hol-run-2026-12-14 b18-b19: hold 1340.7 sat 0.1 yd off the east edge of the ramp's navmesh; the regenerated 602 mesh has terrain under the ramp, so a member sent to the exact point was snapped to z 20.1 below it, out of sight, follow failing: b18 2 runs, b19 realm 2 the priest there while the tank died unhealed. Moved 1.7 yd west onto the ramp.) (fight= V1: Steam Blast (59141) is a 15 yd 53-degree cone from each Steamrager at the tank; with stay=1 and no fight= the tank came back to the hold where the group stood: 57-74 Steam Blast hits on non-tanks a batch here, 15-35 before stay=1, and a mage dead (hol-run-2026-12-14 b6 realm 7). Fought at node 567, the top of the first leg, in sight of the hold 18 yd below: the pack comes from the east, its cone and knockback point west, the group north); the group gathers below the ramp and the tank pulls from its top (stay=1: released, the group followed it up and the shaman was left on the top as it walked back down, killed by a Steamrager and the Firestorm - hol-run-2026-12-14 b3 realm 1; members up there in 3 of 24 runs): walked into at node 567 with the healer 14-48 yd behind on the ramp, the tank fell in 9 s and two of five wiped (pullmargin-hol-1118); HAND EDIT from (hol-run-2026-12-12: old spot 12 yd off had no sight, 24/78 skipped the live pack)
+# 126958 wanders 5 yd around a point 39 yd from the spot. Let Pull close to spell range on the visible floor.
+# Keep the 3 yd arrival radius clear of the ramp lip. At y=-226.4 all five sight lines failed (r13).
+pack 579 1363.8 -239.0 37.9 radius=6.2 side=0 elite=3 spawns=126945,126946,126958 hold=1339.0,-212.4,29.5 pull=42 from=1332.0,-232.0,37.8 fight=1340.8,-228.4,38.7 stay=1 # 2xBlistering Steamrager, 1xUnbound Firestorm (V7 hol-run-2026-12-14 b18-b19: hold 1340.7 sat 0.1 yd off the east edge of the ramp's navmesh; the regenerated 602 mesh has terrain under the ramp, so a member sent to the exact point was snapped to z 20.1 below it, out of sight, follow failing: b18 2 runs, b19 realm 2 the priest there while the tank died unhealed. Moved 1.7 yd west onto the ramp.) (fight= V1: Steam Blast (59141) is a 15 yd 53-degree cone from each Steamrager at the tank; with stay=1 and no fight= the tank came back to the hold where the group stood: 57-74 Steam Blast hits on non-tanks a batch here, 15-35 before stay=1, and a mage dead (hol-run-2026-12-14 b6 realm 7). Fought at node 567, the top of the first leg, in sight of the hold 18 yd below: the pack comes from the east, its cone and knockback point west, the group north); the group gathers below the ramp and the tank pulls from its top (stay=1: released, the group followed it up and the shaman was left on the top as it walked back down, killed by a Steamrager and the Firestorm - hol-run-2026-12-14 b3 realm 1; members up there in 3 of 24 runs): walked into at node 567 with the healer 14-48 yd behind on the ramp, the tank fell in 9 s and two of five wiped (pullmargin-hol-1118); HAND EDIT from (hol-run-2026-12-12: old spot 12 yd off had no sight, 24/78 skipped the live pack)
 node 583 1348.6 -226.0 39.6
 node 602 1349.2 -210.0 48.8
 node 619 1349.8 -194.0 52.7
-pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,126964 hold=1348.6,-226.0,39.6 pull=35 from=1346.0,-206.0,50.3 fight=1349.2,-210.0,48.8 stay=1 clear=126955:20 # 1xBlistering Steamrager, 2xUnbound Firestorm; HAND EDIT (hol-run-2026-12-12) (fight= V1: the tank fought wherever the pack met it on the top, partly out of sight of the hold 11 yd lower (.raidtest los hold->node 619 false); the priest walked up onto it and two Steam Blasts killed it, hol-run-2026-12-14 b6 realm 7; 28-73 Steam Blast hits on non-tanks a batch. Fought at 1355,-201 on the top, in sight of the hold 23 yd below, beyond the 15 yd of the cone) V2 (b9 realm 6): fight= moved down to node 602 and hold= to node 583 - on the top the melee stood within 19 yd of pack 655's patrol, which opened on them in 8 of 72 runs and killed a rogue left looting there; at 602 they stand 23 yd off it, and 583 sees 602 from 16 yd, beyond the cone.
+# Wait below until the patrol reaches the north arc. At the lip a wandering Firestorm can aggro during the CC wait.
+# Break sight to Firestorms casting on the lip. A tank running back up for one left melee in the patrol (r23/4).
+pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,126964 hold=1348.6,-232.0,37.8 pull=35 from=1347.0,-206.0,50.3 away=126954:61 fight=1349.2,-216.0,44.6 stay=1 cc=0 # 1xBlistering Steamrager, 2xUnbound Firestorm; HAND EDIT (hol-run-2026-12-12) (fight= V1: the tank fought wherever the pack met it on the top, partly out of sight of the hold 11 yd lower (.raidtest los hold->node 619 false); the priest walked up onto it and two Steam Blasts killed it, hol-run-2026-12-14 b6 realm 7; 28-73 Steam Blast hits on non-tanks a batch. Fought at 1355,-201 on the top, in sight of the hold 23 yd below, beyond the 15 yd of the cone) V2 (b9 realm 6): fight= moved down to node 602 and hold= to node 583 - on the top the melee stood within 19 yd of pack 655's patrol, which opened on them in 8 of 72 runs and killed a rogue left looting there; at 602 they stand 23 yd off it, and 583 sees 602 from 16 yd, beyond the cone.
 node 635 1350.3 -178.0 52.7
-pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1349.2,-210.0,48.8 pull=35 from=1355.0,-201.0,52.0 fight=1349.8,-194.0,52.7 spotwait=90 stay=1 # 2xBlistering Steamrager, one patrolling (waypoint_data 1269540, 126955 follows at 3 yd). V7 fight= (b16-b19): with no fight= the tank brought the patrol back to the hold and fought it in the group, the Steam Blast cone (15 yd) through the tank hit 31-42 times a batch on non-tanks; now fought at node 619, 16 yd north of the group, the same spacing as 627's fight. V4 (hol-run-2026-12-14 b9 realm 6, b10 realm 8): the patrol comes back over the ramp top 26-36 s after 627 is pulled, as that fight (13-49 s) ends; with the leader gone down to the hold it opened on a member left looting up there, 9 of 80 runs, two dead. Now the leader waits for it on the top at 1355,-201, where 627's fight leaves the melee, and the group 10.7 yd below at node 602 (.raidtest los 602->T true; 26 yd off the patrol path; outside the Steam Blast cone of a mob in front of the leader). V4' (b14): held at 602, 10.7 yd off the fight, the group took 54 Steam Blasts from the patrol in 8 runs (9-18 a batch before V4, priest and mage too): the hold is 583, 25.8 yd off (.raidtest los 583->T true), where the group already stands for 627. Reverted (b18, independent read of b14-b18): the fight with 627 ends about 5 yd from 602, so the group is held again at once; held at 583 the leader first walked 22 yd down to it, the members looted or followed up onto the top meanwhile and the returning patrol opened on one of them, 6 runs in b15-b18, a priest dead (0 in b14 with 602). Steam Blast on non-tanks did not drop with 583 either. Pulling it first is not possible: the only way onto the top passes 13.5 yd from 627's Firestorm 126964 (V3, b12: 627 first in 6 of 8).
-node 655 1350.6 -158.1 52.7
-pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1349.2,-210.0,48.0 pull=30 from=1350.6,-158.1,52.7 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
+pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1349.2,-221.0,41.71 pull=35 from=1355.0,-201.0,52.0 fight=1355.0,-201.0,52.04 spotwait=90 stay=1 # 2xBlistering Steamrager. Stay in sight of the ramp and let the patrol reach the tank.
+node 655 1350.6 -158.1 52.1
+pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1349.2,-210.0,48.0 pull=30 from=1350.6,-158.1,52.1 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
 node 671 1345.7 -142.8 52.9
 node 688 1340.7 -127.6 57.5
-pack 700 1299.6 -140.5 53.0 radius=6.7 side=0 elite=3 spawns=126947,126948,126959 hold=1350.6,-158.1,52.7 pull=42 from=1340.7,-127.6,57.5 # 2xBlistering Steamrager, 1xUnbound Firestorm
+# Fight east of the ranged group so turning the cone away from them does not put the tank north towards Volkhan.
+pack 700 1299.6 -140.5 53.0 radius=6.7 side=0 elite=3 spawns=126947,126948,126959 hold=1354.0,-160.0,52.0 pull=42 from=1332.0,-131.0,56.1 fight=1364.0,-142.0,52.3 stay=1 # 2xBlistering Steamrager, 1xUnbound Firestorm
 node 704 1335.8 -112.4 57.4
 boss 715 1332.4 -102.1 56.8 radius=0.0 entry=28587 spawns=126982 # 1xVolkhan
 node 719 1329.7 -105.1 57.5
@@ -109,7 +116,8 @@ pack 1022 1177.6 -320.3 52.4 radius=12.1 side=1 elite=1 spawns=76284,76285,76286
 node 1030 1150.1 -255.3 52.9
 pack 1051 1125.2 -321.7 56.9 radius=12.9 side=1 elite=1 spawns=76287,76288,76289,76290,76291,76292,76298 # 6xCyclone, 1xStormfury Revenant
 node 1051 1130.4 -258.9 57.5
-pack 1071 1113.6 -262.6 57.0 radius=6.4 side=0 elite=3 spawns=126874,126876,126877 # 1xStorming Vortex, 2xStormfury Revenant
+# Gather below the crest before the Vortex comes into sight. A follower overtook a drinking tank (r30/3).
+pack 1071 1113.6 -262.6 57.0 radius=6.4 side=0 elite=3 spawns=126874,126876,126877 hold=1153,-255,52.34 fight=1143,-258,52.34 stay=1 # 1xStorming Vortex, 2xStormfury Revenant
 node 1071 1110.6 -256.5 57.5
 node 1087 1094.7 -254.6 57.5
 boss 1091 1082.0 -261.8 61.3 radius=0.0 entry=28546 spawns=126873 hold=1110.0,-261.8,56.9 pull=30 from=1110.0,-261.8,56.9 # 1xIonar
@@ -119,10 +127,12 @@ node 1135 1066.9 -215.5 61.7
 pack 1143 1065.9 -209.2 61.3 radius=0.0 side=0 elite=1 spawns=126893 hold=1072.0,-245.0,61.2 pull=30 from=1072.0,-232.0,61.2 # 1xStormforged Construct; V5 (hol-run-2026-12-14 b14 realms 5 and 7): fought where it stands, 7-11 yd from the pull spot of 1160, the group then drank there, inside the aggro of the 1160 Vanguard patrol's south end; both Vanguards opened with Poison Tipped Spear on a member, dead in 1 s. Pulled from 1072,-232 back to the 1160 hold (.raidtest los from->both Constructs true, hold->from true), the fight and the rest are 48 yd off the patrol.
 pack 1143 1081.4 -209.6 61.3 radius=0.0 side=0 elite=1 spawns=126894 hold=1072.0,-245.0,61.2 pull=30 from=1072.0,-232.0,61.2 # 1xStormforged Construct; V5 (hol-run-2026-12-14 b14 realms 5 and 7): fought where it stands, 7-11 yd from the pull spot of 1160, the group then drank there, inside the aggro of the 1160 Vanguard patrol's south end; both Vanguards opened with Poison Tipped Spear on a member, dead in 1 s. Pulled from 1072,-232 back to the 1160 hold (.raidtest los from->both Constructs true, hold->from true), the fight and the rest are 48 yd off the patrol.
 node 1151 1065.0 -199.6 62.1
-pack 1160 1092.8 -156.8 59.9 radius=10.2 side=0 elite=2 spawns=126937,126938 hold=1072.0,-245.0,61.2 pull=26 from=1070.0,-216.0,61.2 spotwait=180 # 2xTitanium Vanguard; HAND EDIT pull spot 10 yd nearer the south end of their loop (hol-run-2026-12-12)
+# Keep the party back while the tank starts the pull. Both Vanguards opened on the following shaman (r23/5).
+pack 1160 1092.8 -156.8 59.9 radius=10.2 side=0 elite=2 spawns=126937,126938 hold=1072.0,-245.0,61.2 pull=26 from=1070.0,-216.0,61.2 spotwait=180 stay=1 # 2xTitanium Vanguard; HAND EDIT pull spot 10 yd nearer the south end of their loop (hol-run-2026-12-12)
 pack 1165 1059.2 -171.8 56.7 radius=4.3 side=0 elite=3 spawns=126907,126908,126927 clear=126938:20 # 2xStormforged Runeshaper, 1xStormforged Sentinel
 node 1168 1063.1 -183.7 57.6
-pack 1180 1087.0 -171.9 56.7 radius=4.3 side=0 elite=3 spawns=126911,126928,126929 hold=1063.1,-183.7,56.7 pull=30 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xStormforged Tactician; V6 (hol-run-2026-12-14 b15 realm 6): the leader walked at it to 23 yd and stopped for a drinking mage; the rogue following went on past it into the Sentinel's aggro and died under all three (opened on a non-tank first in 5 of 88 runs, b5-b15). The group now waits at node 1168.
+# Pull around the south corner. Chasing through the east gap stranded the Tactician on a mesh edge (r30/2).
+pack 1180 1087.0 -171.9 56.7 radius=4.3 side=0 elite=3 spawns=126911,126928,126929 hold=1063.1,-183.7,56.7 pull=30 from=1072,-194,57.57 fight=1066,-190,56.66 stay=1 spotwait=10 cc=0 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xStormforged Tactician; V6 (hol-run-2026-12-14 b15 realm 6): the leader walked at it to 23 yd and stopped for a drinking mage; the rogue following went on past it into the Sentinel's aggro and died under all three (opened on a non-tank first in 5 of 88 runs, b5-b15). The group now waits at node 1168.
 node 1188 1062.2 -163.7 57.6
 pack 1205 1040.7 -146.9 61.3 radius=5.1 side=0 elite=2 spawns=126913,126944 hold=1063.1,-183.7,56.7 pull=30 from=1062.0,-168.0,56.6 # 1xStormforged Runeshaper, 1xTitanium Vanguard; V5 (hol-run-2026-12-14 b14 realm 8): fought at the pull spot, the tank then went 27 yd south and the priest left there was charged and fled north into 1221 and the 1230 patrol (1230 joined 3 of 48 runs). Pulled from 1062,-168 to node 1168 (.raidtest los from->Vanguard true, hold->from true).
 node 1205 1062.2 -147.7 61.6
@@ -130,9 +140,11 @@ pack 1213 1102.6 -140.3 61.3 radius=9.8 side=1 elite=3 spawns=126912,126930,1269
 pack 1221 1049.8 -134.0 61.3 radius=0.0 side=0 elite=1 spawns=126932 hold=1063.1,-183.7,56.7 pull=30 from=1058.0,-155.0,60.3 # 1xStormforged Sentinel; V5: pulled from 1058,-155 back to node 1168 like 1205 (.raidtest los from->Sentinel true, hold->from true), away from the 1230 patrol's pull spot.
 node 1221 1062.3 -131.7 61.9
 pack 1230 1048.2 -103.6 60.3 radius=4.5 side=0 elite=2 spawns=126935,126936 hold=1062.2,-147.7,61.6 pull=14 from=1062.3,-131.7,61.9 # 2xTitanium Vanguard patrol; it aggroes whoever stands at the pull spot and both open with Poison Tipped Spear (2x~5k each), killing a non-tank in 1 s, so only the tank waits there (hol655-1120 realm2, hol579-1120 realm2)
-pack 1237 1033.0 -115.8 61.3 radius=8.8 side=0 elite=3 spawns=126902,126920,126934 clear=126935:20 hold=1062.2,-147.7,61.6 pull=30 from=1062.3,-131.7,61.9 stay=1 # 1xStormforged Runeshaper, 1xStormforged Sentinel, 1xTitanium Vanguard (hold/from/stay: fought back at the hold of pack 1230. Fought where it met the group in the corridor, its Vanguard's Charge (58619, a random target every 12-15 s) knocked ranged standing at x 1062-1071 10-16 yd east, into aggro of pack 1213 and pack 1237 side=1: 13 such knockbacks and 5 east pulls in 40 runs, the fire mage killed in hol-run-2026-12-14 b5 realm 3. Coming from the north-west to the hold, it knocks them south-east, away from both)
+pack 1237 1037.1 -114.3 61.3 radius=4.8 side=0 elite=2 spawns=126920,126934 clear=126935:20 hold=1062.2,-147.7,61.6 pull=30 from=1062.3,-131.7,61.9 stay=1 # 1xStormforged Sentinel, 1xTitanium Vanguard (hold/from/stay: fought back at the hold of pack 1230. Fought where it met the group in the corridor, its Vanguard's Charge (58619, a random target every 12-15 s) knocked ranged standing at x 1062-1071 10-16 yd east, into aggro of pack 1213 and pack 1237 side=1: 13 such knockbacks and 5 east pulls in 40 runs, the fire mage killed in hol-run-2026-12-14 b5 realm 3. Coming from the north-west to the hold, it knocks them south-east, away from both)
 pack 1237 1113.8 -116.2 61.3 radius=6.2 side=1 elite=3 spawns=126909,126910,126943 # 2xStormforged Runeshaper, 1xTitanium Vanguard
 node 1237 1062.3 -115.7 61.7
+# Only after the front pair: the stationary Runeshaper is behind the corner and invisible from the first pull spot.
+pack 1238 1024.7 -118.8 61.3 radius=0.0 side=0 elite=1 spawns=126902 hold=1062.2,-147.7,61.6 pull=30 from=1050.0,-120.0,61.3 stay=1 # 1xStormforged Runeshaper
 pack 1249 1073.4 -104.8 56.8 radius=4.9 side=0 elite=3 spawns=126903,126904,126921 clear=126935:20 # 2xStormforged Runeshaper, 1xStormforged Sentinel
 node 1253 1062.4 -99.7 57.6
 node 1269 1062.7 -83.8 57.6
@@ -161,6 +173,7 @@ boss 1532 1186.5 33.8 60.8 radius=0.0 entry=28923 spawns=126985 # 1xLoken
 node 1532 1186.5 33.8 60.8
 pass 420 0 0 0 to=575 entry=28585
 wait 550 1340.6 -207.6 26.4 ms=1000 # ramp foot: from the pit floor 549 counted as reached under the ramp
+wait 780 1286.7 -147.0 52.02 ms=1000 # turn at the west wall before crossing the Steamrager patrol lane
 wait 914 1212.0 -170.7 52.8 ms=10000
 wait 936 1190.0 -178.0 52.9 ms=10000
 wait 967 1182.0 -206.0 53.0 ms=10000

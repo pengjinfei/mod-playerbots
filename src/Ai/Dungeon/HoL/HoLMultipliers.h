@@ -38,6 +38,20 @@ public:
     float GetValue(Action* action) override;
 };
 
+class HoLMeleeApproachMultiplier : public Multiplier
+{
+public:
+    HoLMeleeApproachMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "hol melee approach") {}
+    float GetValue(Action* action) override;
+};
+
+class HoLThreatMultiplier : public Multiplier
+{
+public:
+    HoLThreatMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "hol opening threat") {}
+    float GetValue(Action* action) override;
+};
+
 class LokenMultiplier : public Multiplier
 {
 public:

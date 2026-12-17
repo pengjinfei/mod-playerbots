@@ -66,6 +66,145 @@ bool AvoidWhirlwindAction::Execute(Event /*event*/)
     return false;
 }
 
+bool SlagPitCatchUpAction::Execute(Event /*event*/)
+{
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!BehindInSlagPit(bot, tank))
+        return false;
+    for (Unit* attacker : bot->getAttackers())
+        if (attacker->GetEntry() != NPC_HOL_MOLTEN_SLAG)
+            return false;
+
+    // Stop short of the tank's stack of dying Slags (10 yd blast).
+    return MoveTo(tank, 11.0f, MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool SteamFlankAction::Execute(Event /*event*/)
+{
+    Unit* target = AI_VALUE(Unit*, "current target");
+    bool const ranged = PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsRanged(bot);
+    if (PlayerbotAI::IsTank(bot) || (ranged && bot->IsNonMeleeSpellCast(false, false, true)))
+        return false;
+
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    std::vector<Unit*> sources;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!SteamThreat(unit, tank))
+            continue;
+        if (unit->GetVictim() == bot)
+            return false;
+        sources.push_back(unit);
+    }
+    auto exposed = [&](Position const* point)
+    {
+        return std::any_of(sources.begin(), sources.end(),
+                           [&](Unit* unit) { return SteamExposed(unit, point, ranged, tank); });
+    };
+    if (!exposed(bot))
+        return false;
+
+    // Leave melee temporarily if an incoming patrol will sweep through the current target.
+    bool const incoming = std::any_of(sources.begin(), sources.end(), [&](Unit* unit)
+                                      { return !unit->GetVictim() && SteamExposed(unit, bot, ranged, tank); });
+    if (ranged || incoming)
+    {
+        if (!tank || !tank->IsAlive() || !tank->IsInMap(bot) || tank == bot)
+            return false;
+
+        // Back out along the approach first. On a narrow ramp the sides may be off the mesh.
+        constexpr float stride = 7.0f;
+        constexpr float leash = 28.0f;
+        constexpr float aggro = 25.0f;
+        std::list<Unit*> nearby;
+        Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, stride + aggro);
+        Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, nearby, check);
+        Cell::VisitObjects(bot, searcher, stride + aggro);
+        float const away = tank->GetAngle(bot);
+        for (float offset : {0.0f, float(M_PI_2), -float(M_PI_2), float(M_PI_4), -float(M_PI_4)})
+        {
+            float x = bot->GetPositionX() + stride * std::cos(away + offset);
+            float y = bot->GetPositionY() + stride * std::sin(away + offset);
+            float z = bot->GetPositionZ();
+            if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                bot->GetPositionZ(), x, y, z))
+                continue;
+            Position const spot(x, y, z);
+            if (bot->GetExactDist2d(&spot) < 1.0f || bot->GetExactDist(&spot) > stride * 1.25f ||
+                tank->GetExactDist(&spot) > leash || exposed(&spot) ||
+                !tank->IsWithinLOS(x, y, z + bot->GetCollisionHeight()))
+                continue;
+            if (std::any_of(nearby.begin(), nearby.end(),
+                            [&](Unit* unit)
+                            {
+                                return unit->IsAlive() && !unit->IsInCombat() && unit->GetExactDist(&spot) < aggro &&
+                                       unit->GetExactDist(&spot) < unit->GetExactDist(bot);
+                            }))
+                continue;
+            if (MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
+                return true;
+        }
+        return false;
+    }
+
+    if (!target || target->GetVictim() == bot || !bot->IsWithinMeleeRange(target))
+        return false;
+
+    // The usual set behind only considers the current target. A second Steamrager can face its back.
+    constexpr float reach = 4.0f;
+    constexpr float flank = float(M_PI) / 3.0f;
+    float const back = target->GetOrientation() + float(M_PI);
+    float const side = std::sin(target->GetAngle(bot) - back) > 0.0f ? flank : -flank;
+    for (float delta : {side, 0.0f, -side})
+    {
+        float x = target->GetPositionX() + reach * std::cos(back + delta);
+        float y = target->GetPositionY() + reach * std::sin(back + delta);
+        float z = target->GetPositionZ();
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                            bot->GetPositionZ(), x, y, z))
+            continue;
+        Position const spot(x, y, z);
+        if (target->GetExactDist(&spot) >= bot->GetMeleeRange(target) || target->HasInArc(float(M_PI), &spot) ||
+            exposed(&spot) || bot->GetExactDist(&spot) < 1.0f)
+            continue;
+        if (MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
+            return true;
+    }
+    return false;
+}
+
+bool SlagRetreatAction::Execute(Event /*event*/)
+{
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank || !tank->IsAlive() || !bot->getAttackers().empty() ||
+        !bot->GetSpellHistory()->HasCooldown(SPELL_HOL_FEINT))
+        return false;
+
+    // Run back along the cleared pit floor only when Feint cannot cover the next two seconds.
+    constexpr float floor = 23.3f;
+    constexpr float clearance = 12.0f;
+    constexpr int32 runTime = 2000;
+    Aura const* feint = bot->GetAura(SPELL_HOL_FEINT);
+    if ((feint && feint->GetDuration() > runTime) || std::abs(bot->GetPositionZ() - floor) > 1.0f ||
+        std::abs(tank->GetPositionZ() - floor) > 1.0f)
+        return false;
+
+    float const x = tank->GetPositionX();
+    float const y = tank->GetPositionY() + clearance;
+    float const z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, floor + 3.0f, true, 6.0f);
+    if (std::abs(z - floor) > 1.0f || bot->GetExactDist2d(x, y) < 1.0f)
+        return false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->GetEntry() == NPC_HOL_MOLTEN_SLAG && unit->IsAlive() && unit->GetHealthPct() <= 50.0f &&
+            unit->GetExactDist2d(x, y) <= 10.0f)
+            return false;
+    }
+    return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED);
+}
+
 bool VolkhanTargetAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "volkhan");
@@ -221,7 +360,16 @@ bool DispersePositionAction::Execute(Event /*event*/)
     struct Candidate
     {
         float x, y, z, score, leash;
+        bool isolated;
     };
+    std::vector<Position> party;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (member && member != bot && member->IsAlive() && member->IsInMap(bot))
+                party.push_back(member->GetPosition());
+        }
     std::vector<Candidate> candidates;
     float const here = NearestThreat(threats, bot->GetPositionX(), bot->GetPositionY());
     std::vector<Position> idle;  // hostiles out of the fight a step must not run into
@@ -247,10 +395,12 @@ bool DispersePositionAction::Execute(Event /*event*/)
             continue;
         if (!idle.empty() && NearestThreat(idle, x, y) < SPARK_IDLE_MARGIN)
             continue;
-        candidates.push_back({x, y, z, NearestThreat(threats, x, y), centre ? centre->GetExactDist2d(x, y) : 0.0f});
+        // Arcing Burn chains 10 yd plus player combat reaches. Keep a yard of margin.
+        candidates.push_back({x, y, z, NearestThreat(threats, x, y), centre ? centre->GetExactDist2d(x, y) : 0.0f,
+                              NearestThreat(party, x, y) >= 14.0f});
     }
-    // Inside the leash: the step farthest from the Sparks that stays in it. Outside: the step nearest Ionar that does
-    // not close on a Spark. Boxed in by walls, idle packs or the leash: any step off the Sparks, leash dropped.
+    // Stay inside the leash if possible. Outside, keep gaining clearance while returning
+    // to the centre. Boxed in by walls, idle packs or the leash: any step off the Sparks, leash dropped.
     std::vector<Candidate> leashed, free;
     for (Candidate const& c : candidates)
     {
@@ -260,20 +410,27 @@ bool DispersePositionAction::Execute(Event /*event*/)
                     : (c.score > here && c.leash <= radius))
             leashed.push_back(c);
     }
-    // Steps 14 yd or more off every Spark are equally safe; of those the one nearest the centre. Taking the farthest
-    // step every time ran the kiter to the hall's edge (the north wall, or the margin of the idle packs south), 43-55 yd
-    // from the healer, where it could only dodge sideways and the Sparks closed in: two deaths with no heal landing
+    // Among safe steps inside the leash, avoid chaining to a teammate, then stay near the centre. Taking the farthest
+    // step every time ran the kiter to the hall's edge (the north wall, or the margin of the idle packs south), 43-55
+    // yd from the healer, where it could only dodge sideways and the Sparks closed in: two deaths with no heal landing
     // (hol-run-2026-12-14 b15 realm 4, b17 realm 1). Players circle the healer instead.
     auto const safer = [](Candidate const& a, Candidate const& b)
     {
         float const sa = std::min(a.score, SPARK_KEEP_AWAY), sb = std::min(b.score, SPARK_KEEP_AWAY);
         return sa != sb ? sa > sb : a.leash < b.leash;
     };
+    // Outside the leash every candidate already closes the gap. A Spark can travel 7 yd during our
+    // 10 yd step, so merely preserving the current separation can lead us straight back into its burn.
     if (outside)
-        std::sort(leashed.begin(), leashed.end(),
-                  [](Candidate const& a, Candidate const& b) { return a.leash < b.leash; });
-    else
         std::sort(leashed.begin(), leashed.end(), safer);
+    else
+        std::sort(leashed.begin(), leashed.end(),
+                  [&](Candidate const& a, Candidate const& b)
+                  {
+                      if (a.score >= SPARK_KEEP_AWAY && b.score >= SPARK_KEEP_AWAY && a.isolated != b.isolated)
+                          return a.isolated;
+                      return safer(a, b);
+                  });
     std::sort(free.begin(), free.end(), safer);
     leashed.insert(leashed.end(), free.begin(), free.end());
     for (Candidate const& c : leashed)
