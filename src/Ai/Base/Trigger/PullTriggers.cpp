@@ -14,11 +14,13 @@
  */
 
 #include "PullTriggers.h"
+#include "Group.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
 #include "PullStrategy.h"
+#include "RtiTargetValue.h"
 
 bool PullStartTrigger::IsActive()
 {
@@ -32,6 +34,28 @@ bool PullStartTrigger::IsActive()
 static float PullPositionReach(PlayerbotAI* botAI)
 {
     return std::max(botAI->GetRange("follow"), sPlayerbotAIConfig.FollowDistance);
+}
+
+// A group scan in a trigger, as an exception: group size bounds it, and it runs only while a pull is on.
+static bool MobInMeleeOfTeammate(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) || PlayerbotAI::IsTank(member))
+            continue;
+
+        for (Unit* attacker : member->getAttackers())
+            if (attacker->IsCreature() && attacker->IsAlive() && attacker->IsWithinMeleeRange(member) &&
+                !TrashCcIncapacitated(attacker, bot))
+                return true;
+    }
+
+    return false;
 }
 
 bool PullEndTrigger::IsActive()
@@ -64,6 +88,13 @@ bool PullEndTrigger::IsActive()
     Unit* const victim = target->GetVictim();
     if (target->IsInCombat() && victim != bot && (victim || !strategy->IsJustEngaged()))
         return end(victim ? "other-victim" : "no-victim");
+
+    // Any mob on a teammate, not only the one pulled: the pull multiplier zeroed Righteous Defense for 4.6 s while a
+    // golem of the pulled pack beat on the shaman, who died (Gundrak, heroic-unified-2026-12-16 v8 realm 2; the same
+    // lock in 15 of 72 such episodes). Only once the shot is out, or a pull asked for while someone is being hit would
+    // end on the tick it began, every time.
+    if (target->IsInCombat() && MobInMeleeOfTeammate(bot))
+        return end("teammate-hit");
 
     time_t const secondsSincePullStarted = time(nullptr) - strategy->GetPullStartTime();
     if (secondsSincePullStarted >= PullStrategy::GetMaxPullTime())
