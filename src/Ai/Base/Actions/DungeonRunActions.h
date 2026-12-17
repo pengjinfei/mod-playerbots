@@ -49,6 +49,7 @@ private:
     static constexpr uint32 MAX_PULL_ATTEMPTS = 20;     // pulls issued on one pack before it is skipped
     static constexpr uint32 WAIT_LOG_INTERVAL_MS = 10000;
     static constexpr uint32 APPROACH_TIMEOUT_MS = 45000;
+    static constexpr uint32 STUCK_RUN_GAP_MS = 3000;    // this long without a run of the action: it was not stalling
     static constexpr uint32 STUCK_PROGRESS_MS = 90000;  // no item change and no route progress this long: walk on
     static constexpr float BACKTRACK_RANGE = 300.0f;    // never go farther back than this before the current item
     // 站在 boss 的集合点、boss 却一直不可打时的等待上限。耶戈达（AK item 49）的集合点
@@ -194,6 +195,7 @@ private:
     uint32 _stuckItem = UINT32_MAX;  // variant G: the three members under test
     float _stuckProgress = 0.0f;
     uint32 _stuckSinceMs = 0;
+    uint32 _lastRunMs = 0;                 // the previous Execute: a gap is a fight, not a stall
     uint32 _stuckDead = 0;
     uint32 _stuckWindows = 0;        // stuck windows spent walking at the item before giving it up
     // The member being watched for "held, not fighting", its health when the watch started, and since when.

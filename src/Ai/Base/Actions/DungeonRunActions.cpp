@@ -58,6 +58,19 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (!route)
         return false;
 
+    // The no-progress window counts only the time this action ran. A fighting leader does not run it at all, so the
+    // refresh below never saw Forgemaster Garfrost's fight and the window ran out on the first tick after it (Pit of
+    // Saron, 2 of 4 runs with the refresh alone).
+    uint32 const runMs = getMSTime();
+    if (_stuckSinceMs && _lastRunMs && getMSTimeDiff(_lastRunMs, runMs) > STUCK_RUN_GAP_MS)
+    {
+        // Never past now: a start later than the clock reads as a 49-day wrap and the window is over at once.
+        _stuckSinceMs = std::min(_stuckSinceMs + getMSTimeDiff(_lastRunMs, runMs), runMs);
+        LOG_DEBUG("playerbots", "dungeon-run bot={} no-progress window held over a {}ms gap", bot->GetName(),
+                  getMSTimeDiff(_lastRunMs, runMs));
+    }
+    _lastRunMs = runMs;
+
     // Back from far off (the run back after a wipe, a teleport) a pull spot's wait starts anew; fights at the spot
     // count as waiting there. Restarted after every fight, the Nexus leader's wait at the Crystalline Protector's
     // spot never ran out: the garden's Crystalline Frayers cannot die before Ormorok (they turn into seed pods and
@@ -1182,8 +1195,13 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         float const dz = bot->GetPositionZ() - target->GetPositionZ();
         float const reach3d = pullDistance + bot->GetCombatReach() + target->GetCombatReach() - 2.0f;
         float const reach = std::sqrt(std::max(0.0f, reach3d * reach3d - dz * dz));
-        float const shortOf =
-            std::max(pullDistance - PULL_APPROACH_MARGIN, std::min(aggro + PULL_PARTY_SPREAD, reach));
+        // From another level the stop keeps its old distance: 24 yd back from a pack on top of a spiral ramp lay over
+        // the floor below, the move was snapped down to it, and the leader stood under the pack until it was given up
+        // (Utgarde Pinnacle pack 650, 2 of 7 runs; never in the 9 before).
+        float const shortOf = std::fabs(dz) > STOP_LEVEL_DROP
+                                  ? pullDistance - PULL_APPROACH_MARGIN
+                                  : std::max(pullDistance - PULL_APPROACH_MARGIN,
+                                             std::min(aggro + PULL_PARTY_SPREAD, reach));
         float x = target->GetPositionX() + shortOf * std::cos(angle);
         float y = target->GetPositionY() + shortOf * std::sin(angle);
         // Short of every member, not only the one walked at: a spread pack's steward stood 5 yd nearer the leader,

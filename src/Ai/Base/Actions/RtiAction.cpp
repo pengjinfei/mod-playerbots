@@ -131,6 +131,7 @@ namespace
     constexpr float kCcAssignRange = 30.0f;
     constexpr float kSapStandOff = 11.0f;   // TrashCcSapAction 停步距离
     constexpr float kSapClearance = 12.0f;  // 站位离同组其他怪至少这么远才派闷棍
+    constexpr float kSapAssignRange = 45.0f;  // 盗贼离目标超过这个距离或看不见它就不派闷棍
     // 控制迟迟不落地时，第一个控制图标打上多久后照样标骷髅（要小于编排层的等待上限）。
     constexpr uint32 kSkullDeadlineMs = 12000;
 }
@@ -184,6 +185,13 @@ bool TrashCcMarkAction::AssignPrePull(Group* group)
     //（run405 attempt1/3：闷棍目标在怪堆深处，盗贼走到一半被发现，整组直接进战斗）。
     static uint8 const kIconOrder[] = { TRASH_CC_ICON_CROSS, TRASH_CC_ICON_MOON, TRASH_CC_ICON_TRIANGLE,
                                        TRASH_CC_ICON_SQUARE };
+    // What is marked already counts first: a cross dealt late (the rogue came into reach after the first tick) must not
+    // take the mage's moon target or leave the tank with nothing.
+    for (uint8 icon : kIconOrder)
+        if (Unit* current = TrashCcIconUnit(botAI, icon))
+            if (inPack(current))
+                assigned.insert(current->GetGUID());
+
     for (uint8 icon : kIconOrder)
     {
         TrashCcRole const* role = TrashCcRoleForIcon(icon);
@@ -215,6 +223,11 @@ bool TrashCcMarkAction::AssignPrePull(Group* group)
 
             if (icon == TRASH_CC_ICON_CROSS)
             {
+                // Held at a gathering point round a corner the rogue never sees its target, the sap never starts and
+                // the leader waits out the whole gate: 10 of 40 saps assigned at a median 49 yd, 10 gates timed out at
+                // 25 s (heroic-unified-2026-12-16 q1-x2). The casters have had their 30 yd rule all along.
+                if (caster->GetDistance(creature) > kSapAssignRange || !caster->IsWithinLOSInMap(creature))
+                    continue;
                 // 盗贼要站到目标 11 码处才闷得到；那个位置离同组别的怪不到 12 码就会先被它看穿：
                 // 魔枢英雄紧凑的怪组闷棍 4 场只落地 1 次，每次被发现都是整组冲上来（run 1929 科卢尔格、run 1933 水晶守护者）。
                 float const angle = creature->GetAngle(caster);
@@ -555,8 +568,11 @@ bool TrashCcSapAction::Execute(Event /*event*/)
     if (!target)
         return false;
 
+    // Stealth cooling down (10 s after it was last left) is waited for: a false here handed the tick to follow and the
+    // attempt was over before it began (6 of 40).
     if (!bot->HasStealthAura())
-        return botAI->CastSpell("stealth", bot);
+        return botAI->CastSpell("stealth", bot) ||
+               bot->GetSpellHistory()->HasCooldown(AI_VALUE2(uint32, "spell id", "stealth"));
 
     auto trace = [&](char const* step, size_t foes, std::string const& extra = "")
     {

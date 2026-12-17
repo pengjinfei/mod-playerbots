@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RtiTargetValue.h"
 
 namespace
 {
@@ -42,6 +43,11 @@ bool UnstealthAction::isUseful()
 {
     if (bot->IsInCombat() || !bot->HasStealthAura())
         return true;
+
+    // Nor with a sap assigned: leaving stealth now starts its 10 s cooldown inside the crowd-control wait.
+    if (TrashCcRole const* role = TrashCcRoleForClass(CLASS_ROGUE))
+        if (TrashCcCastTarget(botAI, bot, *role))
+            return false;
 
     constexpr float MARGIN = 8.0f;
     for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))

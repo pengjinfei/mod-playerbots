@@ -110,6 +110,9 @@ namespace
     constexpr float kCasterPresenceRange = 60.0f;
     // 羊/妖术最多等闷棍先落地多久（盗贼潜行绕到目标背后约 30 码，6–9 秒）。
     constexpr uint32 kSapLeadMs = 12000;
+    // 盗贼还潜行着、已经在目标附近时再多等一会儿；必须早于领队闸门的 25 秒上限，给读条留时间。
+    constexpr uint32 kSapLeadUnderWayMs = 18000;
+    constexpr float kSapUnderWayRange = 35.0f;
 
     bool IsCcablePackMember(Unit* unit, Player* bot)
     {
@@ -437,10 +440,20 @@ Unit* TrashCcCastTarget(PlayerbotAI* botAI, Player* bot, TrashCcRole const& role
         // 顺序是真人打法的顺序：**闷棍先**（不进战斗），羊/妖术后。羊一落地这组就会进战斗
         // （run403：变形术命中的同一秒 pack_engaged，其它怪冲上来），之后闷棍就不可能了。
         // 盗贼要潜行走过去，给它最多 kSapLeadMs；超时或它已进战斗就不再等。
+        // 12 秒一到羊就放，整组进战斗，走到一半的闷棍作废：起步了却没放出的闷棍里 13 次有 7 次、此前 30 次有 18 次
+        // 是这样断掉的（heroic-unified-2026-12-16）。盗贼还潜行着、在目标附近时多等到 18 秒。
         if (Unit* sapTarget = TrashCcIconUnit(botAI, TRASH_CC_ICON_CROSS))
-            if (!TrashCcIncapacitated(sapTarget, bot) && !sapTarget->IsInCombat() &&
-                TrashCcIconAgeMs(botAI, TRASH_CC_ICON_CROSS) < kSapLeadMs)
-                return nullptr;
+            if (!TrashCcIncapacitated(sapTarget, bot) && !sapTarget->IsInCombat())
+            {
+                uint32 const age = TrashCcIconAgeMs(botAI, TRASH_CC_ICON_CROSS);
+                // Under way: the rogue the cross belongs to is in stealth near its target.
+                TrashCcRole const* sapRole = TrashCcRoleForIcon(TRASH_CC_ICON_CROSS);
+                Player* rogue = sapRole ? TrashCcFindCaster(bot, *sapRole) : nullptr;
+                bool const underWay = rogue && rogue->HasStealthAura() &&
+                                      rogue->GetDistance(sapTarget) < kSapUnderWayRange;
+                if (age < kSapLeadMs || (age < kSapLeadUnderWayMs && underWay))
+                    return nullptr;
+            }
     }
 
     return unit;
