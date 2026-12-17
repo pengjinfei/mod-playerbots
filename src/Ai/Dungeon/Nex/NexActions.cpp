@@ -16,6 +16,20 @@
 #include <cmath>
 #include <set>
 
+bool ApproachCommanderForTremorAction::Execute(Event /*event*/)
+{
+    Unit* boss = FindThreatTarget(bot, bot->GetTeamId() == TEAM_ALLIANCE ? "commander kolurg" : "commander stoutbeard");
+    // Leave room inside the 30 yd pulse for fleeing melee without stepping into the 8 yd Whirlwind.
+    if (!boss || bot->GetDistance(boss) <= 15.0f)
+        return false;
+
+    // A duplicate move is rejected while en route. Do not fall through to casting at the starting point.
+    if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
+        return true;
+
+    return MoveTo(boss, 11.0f);
+}
+
 bool MoveFromWhirlwindAction::Execute(Event /*event*/)
 {
     Unit* boss = nullptr;

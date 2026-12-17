@@ -15,6 +15,7 @@ class WotlkDungeonNexActionContext : public NamedObjectContext<Action>
 public:
     WotlkDungeonNexActionContext()
     {
+        creators["approach commander for tremor"] = &WotlkDungeonNexActionContext::approach_commander_for_tremor;
         creators["move from whirlwind"] = &WotlkDungeonNexActionContext::move_from_whirlwind;
         creators["firebomb spread"] = &WotlkDungeonNexActionContext::firebomb_spread;
         creators["telestra split target"] = &WotlkDungeonNexActionContext::telestra_split_target;
@@ -23,6 +24,10 @@ public:
         creators["intense cold jump"] = &WotlkDungeonNexActionContext::intense_cold_jump;
     }
 private:
+    static Action* approach_commander_for_tremor(PlayerbotAI* botAI)
+    {
+        return new ApproachCommanderForTremorAction(botAI);
+    }
     static Action* move_from_whirlwind(PlayerbotAI* botAI) { return new MoveFromWhirlwindAction(botAI); }
     static Action* firebomb_spread(PlayerbotAI* botAI) { return new FirebombSpreadAction(botAI); }
     static Action* telestra_split_target(PlayerbotAI* botAI) { return new TelestraSplitTargetAction(botAI); }

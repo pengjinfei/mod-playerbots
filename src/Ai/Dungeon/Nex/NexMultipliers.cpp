@@ -11,10 +11,17 @@
 #include "NexActions.h"
 #include "NexTriggers.h"
 #include "Playerbots.h"
+#include "ShamanActions.h"
 #include "ThreatHelpers.h"
 
 float FactionCommanderMultiplier::GetValue(Action* action)
 {
+    // Keep the earth slot free for Tremor until the commander dies.
+    if (NexusCommanderTremorTrigger::ShouldUse(bot) &&
+        (dynamic_cast<CastStrengthOfEarthTotemAction*>(action) || dynamic_cast<CastStoneskinTotemAction*>(action) ||
+         dynamic_cast<CastEarthbindTotemAction*>(action) || dynamic_cast<CastCallOfTheElementsAction*>(action)))
+        return 0.0f;
+
     Unit* boss = nullptr;
     uint8 faction = bot->GetTeamId();
 
