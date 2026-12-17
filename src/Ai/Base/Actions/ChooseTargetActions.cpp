@@ -121,8 +121,14 @@ bool DropTargetAction::Execute(Event /*event*/)
     {
         std::string const nextTargetValue = PlayerbotAI::IsTank(bot) ? "tank target" : "dps target";
         Unit* next = context->GetValue<Unit*>(nextTargetValue)->Get();
-        if (next && next->IsInWorld() && next->IsAlive() && !bot->IsFriendlyTo(next))
+        // Not the one just dropped: selection and "invalid target" disagreeing on a unit made this the only action
+        // of every tick (see InvalidTargetValue).
+        if (next && next != target && next->IsInWorld() && next->IsAlive() && !bot->IsFriendlyTo(next))
             Attack(next);  // 失败（视线/距离等）就退回原来的流程，下一 tick 仍会走 dps assist
+        else if (next && next == target)
+            LOG_DEBUG("playerbots", "drop target bot={} kept off entry={} polymorphed={} fear={} los={}",
+                      bot->GetName(), target->GetEntry(), target->IsPolymorphed(), target->HasFearAura(),
+                      bot->IsWithinLOSInMap(target));
     }
 
     return true;
