@@ -40,7 +40,9 @@ void DiscPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                 NextAction("divine hymn", ACTION_CRITICAL_HEAL + 7),
                 NextAction("prayer of mending on party", ACTION_CRITICAL_HEAL + 6),
                 NextAction("power word: shield on not full", ACTION_CRITICAL_HEAL + 5),
-                NextAction("prayer of healing on party", ACTION_CRITICAL_HEAL + 4)
+                // Under Flash Heal on a critical member (32): a 2.5 s cast for everyone does not come before the
+                // one about to die. Still above every heal of a merely low member.
+                NextAction("prayer of healing on party", ACTION_CRITICAL_HEAL + 1.5f)
             }
         )
     );
