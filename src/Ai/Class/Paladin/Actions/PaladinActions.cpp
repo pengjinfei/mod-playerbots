@@ -278,7 +278,10 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
             return "unavailable";
 
         // 当前目标掉仇恨由 "lose aggro" → 制裁之手 那条路管，这里不重复占冷却
-        if (attacker == currentTarget)
+        // Only while Hand of Reckoning can answer: on its 8 s cooldown nobody took a Deep Crawler, the tank's own
+        // target, off the mage for 5 s while Righteous Defense went to the full-health shaman (Ahn'kahet,
+        // heroic-unified r1 realm 6, mage dead at 182 s).
+        if (attacker == currentTarget && !bot->GetSpellHistory()->HasCooldown(SPELL_HAND_OF_RECKONING))
             return "current_target";
 
         if (!victim || victim == bot || !victim->IsAlive())
