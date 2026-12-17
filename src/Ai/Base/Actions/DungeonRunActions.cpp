@@ -1178,30 +1178,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (toTarget && target && distance > pullDistance && !direct)
     {
         float const angle = target->GetAngle(bot);
-        // Outside what the pack comes for, with room for the party: 25 - 5 = 20 yd is the aggro radius of a level 80
-        // mob itself. The leader stood on the line and the members, shuffling up to 5 yd around it, crossed it: 128
-        // first contacts on a non-tank in 200 heroic runs, the Nexus stewards' pack 20 times in 20, a priest dead
-        // (heroic-unified-2026-12-16 g2 realm 6). Never so far that the pull itself is out of reach.
-        float aggro = 0.0f;
-        if (Map* map = bot->GetMap())
-            for (uint32 spawnId : item->spawnIds)
-            {
-                auto const bounds = map->GetCreatureBySpawnIdStore().equal_range(spawnId);
-                for (auto itr = bounds.first; itr != bounds.second; ++itr)
-                    if (itr->second && itr->second->IsAlive() && bot->IsValidAttackTarget(itr->second))
-                        aggro = std::max(aggro, itr->second->GetAttackDistance(bot));
-            }
-        // The pull is judged edge to edge in three dimensions: on stairs the flat distance has to give way.
-        float const dz = bot->GetPositionZ() - target->GetPositionZ();
-        float const reach3d = pullDistance + bot->GetCombatReach() + target->GetCombatReach() - 2.0f;
-        float const reach = std::sqrt(std::max(0.0f, reach3d * reach3d - dz * dz));
-        // From another level the stop keeps its old distance: 24 yd back from a pack on top of a spiral ramp lay over
-        // the floor below, the move was snapped down to it, and the leader stood under the pack until it was given up
-        // (Utgarde Pinnacle pack 650, 2 of 7 runs; never in the 9 before).
-        float const shortOf = std::fabs(dz) > STOP_LEVEL_DROP
-                                  ? pullDistance - PULL_APPROACH_MARGIN
-                                  : std::max(pullDistance - PULL_APPROACH_MARGIN,
-                                             std::min(aggro + PULL_PARTY_SPREAD, reach));
+        // 20 yd, the aggro radius of a level 80 mob itself. A stop farther out, for the party's room, was tried and
+        // taken back: from it the leader gave up Utgarde Pinnacle's pack 650 (3 of 10 runs) and Utgarde Keep's pack
+        // 701 (2 of 8), neither ever before in 25 runs (heroic-unified-2026-12-16 fix4, fix5).
+        float const shortOf = pullDistance - PULL_APPROACH_MARGIN;
         float x = target->GetPositionX() + shortOf * std::cos(angle);
         float y = target->GetPositionY() + shortOf * std::sin(angle);
         // Short of every member, not only the one walked at: a spread pack's steward stood 5 yd nearer the leader,
