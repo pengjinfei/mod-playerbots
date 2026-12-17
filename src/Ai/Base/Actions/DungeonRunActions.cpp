@@ -2229,6 +2229,10 @@ DungeonRouteItem const* DungeonRunAdvanceAction::NextItem(DungeonRoute const& ro
                 if (after.boss || after.object || !ItemOpen(route, j) || fromBoss < BOSS_AREA_MIN_RADIUS ||
                     fromBoss > BOSS_AREA_RADIUS || std::fabs(after.z - item.z) > 10.0f)
                     continue;
+                // When the party stays back, pre-clear only packs that can also join at the planned fight point.
+                if (item.stay && item.fight &&
+                    std::hypot(after.x - item.fightX, after.y - item.fightY) > BOSS_AREA_RADIUS)
+                    continue;
                 if (Unit* member = NearestLivingMember(after))
                 {
                     target = member;

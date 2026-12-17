@@ -7,16 +7,35 @@
 #include "NexTriggers.h"
 #include "AiObject.h"
 #include "AiObjectContext.h"
+#include "AreaDefines.h"
 #include "AttackersValue.h"
 #include "Creature.h"
 #include "Group.h"
+#include "InstanceScript.h"
 #include "Playerbots.h"
+#include "ShamanTriggers.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
 
 #include <algorithm>
 #include <map>
 #include "ThreatHelpers.h"
+
+bool NexusCommanderTremorTrigger::ShouldUse(Player* bot)
+{
+    if (bot->getClass() != CLASS_SHAMAN || bot->GetMapId() != MAP_THE_NEXUS || !bot->GetMap()->IsHeroic() ||
+        !bot->HasSpell(SPELL_TREMOR_TOTEM_RANK_1))
+        return false;
+
+    constexpr uint32 commander = 4;  // DATA_COMMANDER_EVENT in nexus.h
+    InstanceScript const* instance = bot->GetInstanceScript();
+    return instance && instance->GetBossState(commander) == IN_PROGRESS;
+}
+
+bool NexusCommanderTremorTrigger::IsActive()
+{
+    return ShouldUse(bot) && !AI_VALUE2(bool, "has totem", "tremor totem");
+}
 
 bool FactionCommanderWhirlwindTrigger::IsActive()
 {

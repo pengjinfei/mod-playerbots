@@ -15,6 +15,7 @@ class WotlkDungeonNexTriggerContext : public NamedObjectContext<Trigger>
 public:
     WotlkDungeonNexTriggerContext()
     {
+        creators["nexus commander tremor"] = &WotlkDungeonNexTriggerContext::commander_tremor;
         creators["faction commander whirlwind"] = &WotlkDungeonNexTriggerContext::faction_commander_whirlwind;
         creators["telestra firebomb"] = &WotlkDungeonNexTriggerContext::telestra_firebomb;
         creators["telestra split phase"] = &WotlkDungeonNexTriggerContext::telestra_split_phase;
@@ -25,6 +26,7 @@ public:
         creators["keristrasza positioning"] = &WotlkDungeonNexTriggerContext::keristrasza_positioning;
     }
 private:
+    static Trigger* commander_tremor(PlayerbotAI* botAI) { return new NexusCommanderTremorTrigger(botAI); }
     static Trigger* faction_commander_whirlwind(PlayerbotAI* botAI)
     {
         return new FactionCommanderWhirlwindTrigger(botAI);
