@@ -39,6 +39,8 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("wolf fixate stun", ACTION_RAID + 6), NextAction("wolf fixate protect", ACTION_RAID + 5) }));
     triggers.push_back(new TriggerNode("wolf fixate on priest",
         { NextAction("pain suppression", ACTION_RAID + 6) }));
+    triggers.push_back(new TriggerNode("wolf fixate on rogue",
+        { NextAction("evasion", ACTION_RAID + 5) }));
     triggers.push_back(new TriggerNode("wolf fixate on priest hurt",
         { NextAction("flash heal", ACTION_RAID + 5) }));
 

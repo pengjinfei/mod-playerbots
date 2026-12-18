@@ -137,6 +137,12 @@ bool WolfFixateOnPriestTrigger::IsActive()
     return elapsed >= WOLF_FIXATE_UNANSWERED_MS && elapsed <= WOLF_FIXATE_ANSWER_WINDOW_MS;
 }
 
+bool WolfFixateOnRogueTrigger::IsActive()
+{
+    Unit* wolf = bot->getClass() == CLASS_ROGUE ? FixatingWolf(bot) : nullptr;
+    return wolf && !wolf->HasUnitState(UNIT_STATE_STUNNED);
+}
+
 bool WolfFixateOnPriestHurtTrigger::IsActive()
 {
     return bot->GetHealthPct() < WOLF_FIXATE_SELF_HEAL_PCT && WolfOnPriest(bot, botAI);

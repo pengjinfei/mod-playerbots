@@ -242,6 +242,14 @@ public:
     bool IsActive() override;
 };
 
+// The rogue's own answer: Evasion, used in 7 of 41 fixates while it fell under 60% in 28.
+class WolfFixateOnRogueTrigger : public Trigger
+{
+public:
+    WolfFixateOnRogueTrigger(PlayerbotAI* botAI) : Trigger(botAI, "wolf fixate on rogue") {}
+    bool IsActive() override;
+};
+
 // Her heals are hers first while the wolf is on her: at 49% she cast on the tank and died to the next two bites.
 constexpr float WOLF_FIXATE_SELF_HEAL_PCT = 70.0f;
 

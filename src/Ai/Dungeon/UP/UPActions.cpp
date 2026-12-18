@@ -282,7 +282,13 @@ bool WolfFixateProtectAction::isUseful()
 {
     Unit* wolf = nullptr;
     Player* member = WolfFixatedCloth(bot, wolf);
-    return member && member->getClass() == CLASS_PRIEST && botAI->CanCastSpell("hand of protection", member);
+    if (!member || member->getClass() != CLASS_PRIEST)
+        return false;
+    // At the start of a fixate only: after a stun that held the wolf for six of the ten seconds, five minutes of
+    // cooldown went for the last four (17 Hands and 19 stuns on 31 fixates, heroic-unified-2026-12-16 fix7).
+    Aura* fixate = member->GetAura(SPELL_WOLF_FIXATE);
+    return fixate && fixate->GetMaxDuration() - fixate->GetDuration() <= WOLF_FIXATE_ANSWER_WINDOW_MS &&
+           botAI->CanCastSpell("hand of protection", member);
 }
 
 bool WolfFixateProtectAction::Execute(Event /*event*/)

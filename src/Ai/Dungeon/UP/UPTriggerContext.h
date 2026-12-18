@@ -20,6 +20,7 @@ public:
         creators["skadi whirlwind"] = &WotlkDungeonUPTriggerContext::whirlwind;
         creators["wolf fixate"] = &WotlkDungeonUPTriggerContext::wolf_fixate;
         creators["wolf fixate on priest"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest;
+        creators["wolf fixate on rogue"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_rogue;
         creators["wolf fixate on priest hurt"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest_hurt;
         creators["ymiron bane"] = &WotlkDungeonUPTriggerContext::bane;
         creators["ymiron bane step out"] = &WotlkDungeonUPTriggerContext::bane_step_out;
@@ -42,6 +43,7 @@ private:
     static Trigger* whirlwind(PlayerbotAI* botAI) { return new SkadiWhirlwindTrigger(botAI); }
     static Trigger* wolf_fixate(PlayerbotAI* botAI) { return new WolfFixateTrigger(botAI); }
     static Trigger* wolf_fixate_on_priest(PlayerbotAI* botAI) { return new WolfFixateOnPriestTrigger(botAI); }
+    static Trigger* wolf_fixate_on_rogue(PlayerbotAI* botAI) { return new WolfFixateOnRogueTrigger(botAI); }
     static Trigger* wolf_fixate_on_priest_hurt(PlayerbotAI* botAI)
     {
         return new WolfFixateOnPriestHurtTrigger(botAI);
