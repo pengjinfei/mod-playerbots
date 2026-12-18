@@ -213,7 +213,9 @@ constexpr float YMIRON_BANE_CLEAR = 11.0f;
 // him walking past it to a spirit boat (heroic-unified-2026-12-16 fix9, p5 realm 7).
 // Gortok Palehoof, by casters and the healer: Arcing Smash (48260) is a 10 yd cone at his victim, and he too is
 // fought on the spot the party waited at, 8 hits on casters standing on the tank in 22 runs and a mage dead (q9
-// realm 2).
+// realm 2). A creature's area spell reaches its radius from centre to centre (WorldObjectSpellAreaTargetCheck adds
+// a reach only for a player's spell): with Gortok's 9 yd reach added the step went 22 yd out, off the platform and
+// out of the healer's sight, and the shaman died there unhealed (q10 realm 7).
 Unit* StepOutBoss(PlayerbotAI* botAI, Player* bot, float& clear);
 constexpr float GORTOK_SMASH_RADIUS = 10.0f;
 

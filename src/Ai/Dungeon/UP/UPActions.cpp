@@ -56,19 +56,37 @@ bool YmironBaneStepOutAction::Execute(Event /*event*/)
 
     // Straight out from the boss first, then turning off that line, to 2 yd past the edge of what it does.
     float const out = boss->GetAngle(bot);
+    std::string refused;
     for (float turn : { 0.0f, 0.785f, -0.785f, 1.571f, -1.571f })
     {
         float const x = boss->GetPositionX() + (clear + 2.0f) * std::cos(out + turn);
         float const y = boss->GetPositionY() + (clear + 2.0f) * std::sin(out + turn);
         float stepX, stepY, stepZ;
         if (!EncounterHelpers::CanTakeStepTowards(bot, x, y, 2.0f * clear + 4.0f, stepX, stepY, stepZ))
+        {
+            refused += " step";
             continue;
+        }
         // Not a step that gains nothing: cornered, it would be taken every tick, in place of the healer's heals.
         if (boss->GetExactDist2d(stepX, stepY) < bot->GetExactDist2d(boss) + 1.0f)
+        {
+            refused += " gain";
             continue;
-        return MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true,
-                      MovementPriority::MOVEMENT_FORCED);
+        }
+        // Nor out of the room: where the boss cannot be seen from, the healer cannot see the member either.
+        if (!boss->IsWithinLOS(stepX, stepY, stepZ + bot->GetCollisionHeight()))
+        {
+            refused += " sight";
+            continue;
+        }
+        if (MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true, MovementPriority::MOVEMENT_FORCED))
+            return true;
+        refused += " move";
     }
+    // Diagnostic: with Bane up Ymiron walked to a spirit boat past the priest and the shaman, and this failed for 6 s
+    // before it moved them (q10 realm 5, 1528-1534 s).
+    LOG_DEBUG("playerbots", "up-step-out bot={} boss={} dist={:.1f} clear={:.1f} refused:{}", bot->GetName(),
+              boss->GetName(), bot->GetExactDist2d(boss), clear, refused);
     return false;
 }
 

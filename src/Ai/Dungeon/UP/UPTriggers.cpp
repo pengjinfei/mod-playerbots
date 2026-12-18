@@ -167,7 +167,7 @@ Unit* StepOutBoss(PlayerbotAI* botAI, Player* bot, float& clear)
         return nullptr;
     Unit* boss = FindThreatTarget(bot, "king ymiron");
     if (!boss && (boss = FindThreatTarget(bot, "gortok palehoof")))
-        clear = GORTOK_SMASH_RADIUS + boss->GetCombatReach() + bot->GetCombatReach();
+        clear = GORTOK_SMASH_RADIUS + bot->GetCombatReach() + 1.0f;
     // Not from a boss that is on the member itself: running would take it from the tank.
     return boss && boss->GetVictim() != bot ? boss : nullptr;
 }
