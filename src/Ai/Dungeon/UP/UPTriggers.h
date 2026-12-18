@@ -41,6 +41,9 @@ enum UtgardePinnacleIDs
     SPELL_SKADI_WHIRLWIND_N         = 50228,
     SPELL_SKADI_WHIRLWIND_H         = 59322,
 
+    // Bloodthirsty Tundra Wolf
+    SPELL_WOLF_FIXATE               = 49026,
+
     // King Ymiron
     SPELL_BANE_N                    = 48294,
     SPELL_BANE_H                    = 59301,
@@ -208,6 +211,44 @@ class YmironBaneStepOutTrigger : public Trigger
 {
 public:
     YmironBaneStepOutTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ymiron bane step out") {}
+    bool IsActive() override;
+};
+
+// A Bloodthirsty Tundra Wolf fixates on a random member 4-8 s into the fight and every 19-23 s (49026): the member
+// taunts it for 10 s (49029, with 20% melee haste for the wolf) and no taunt takes it back - its immunity mask 1694
+// is taunts only, so it can still be stunned. In 36 heroic runs 166 fixates fell on a non-tank: the priest and the
+// mage dropped under 40% in 20 of their 86, the rogue and the shaman in 3 of 80, and both deaths were the priest,
+// who has nobody to heal her. Cheapest first, one answer a fixate: the paladin stuns the wolf (never done in those
+// 166), failing that Hand of Protection for the priest, failing that her own Pain Suppression.
+Unit* FixatingWolf(Player* member);
+Player* WolfFixatedCloth(Player* bot, Unit*& wolf);  // priest before mage
+
+class WolfFixateTrigger : public Trigger
+{
+public:
+    WolfFixateTrigger(PlayerbotAI* botAI) : Trigger(botAI, "wolf fixate") {}
+    bool IsActive() override;
+};
+
+// The priest's own Pain Suppression, when the paladin has not answered: after the time it needs to, and not once a
+// stun that did come has run out with 4 s of the fixate left.
+constexpr int32 WOLF_FIXATE_UNANSWERED_MS = 1500;
+constexpr int32 WOLF_FIXATE_ANSWER_WINDOW_MS = 4000;
+
+class WolfFixateOnPriestTrigger : public Trigger
+{
+public:
+    WolfFixateOnPriestTrigger(PlayerbotAI* botAI) : Trigger(botAI, "wolf fixate on priest") {}
+    bool IsActive() override;
+};
+
+// Her heals are hers first while the wolf is on her: at 49% she cast on the tank and died to the next two bites.
+constexpr float WOLF_FIXATE_SELF_HEAL_PCT = 70.0f;
+
+class WolfFixateOnPriestHurtTrigger : public Trigger
+{
+public:
+    WolfFixateOnPriestHurtTrigger(PlayerbotAI* botAI) : Trigger(botAI, "wolf fixate on priest hurt") {}
     bool IsActive() override;
 };
 

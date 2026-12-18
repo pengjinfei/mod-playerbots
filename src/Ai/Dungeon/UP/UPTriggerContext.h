@@ -18,6 +18,9 @@ public:
         creators["skadi breath side"] = &WotlkDungeonUPTriggerContext::skadi_breath_side;
         creators["freezing cloud"] = &WotlkDungeonUPTriggerContext::freezing_cloud;
         creators["skadi whirlwind"] = &WotlkDungeonUPTriggerContext::whirlwind;
+        creators["wolf fixate"] = &WotlkDungeonUPTriggerContext::wolf_fixate;
+        creators["wolf fixate on priest"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest;
+        creators["wolf fixate on priest hurt"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest_hurt;
         creators["ymiron bane"] = &WotlkDungeonUPTriggerContext::bane;
         creators["ymiron bane step out"] = &WotlkDungeonUPTriggerContext::bane_step_out;
         creators["skadi tank pack"] = &WotlkDungeonUPTriggerContext::skadi_tank_pack;
@@ -37,6 +40,12 @@ private:
     static Trigger* skadi_breath_side(PlayerbotAI* botAI) { return new SkadiBreathSideTrigger(botAI); }
     static Trigger* freezing_cloud(PlayerbotAI* botAI) { return new SkadiFreezingCloudTrigger(botAI); }
     static Trigger* whirlwind(PlayerbotAI* botAI) { return new SkadiWhirlwindTrigger(botAI); }
+    static Trigger* wolf_fixate(PlayerbotAI* botAI) { return new WolfFixateTrigger(botAI); }
+    static Trigger* wolf_fixate_on_priest(PlayerbotAI* botAI) { return new WolfFixateOnPriestTrigger(botAI); }
+    static Trigger* wolf_fixate_on_priest_hurt(PlayerbotAI* botAI)
+    {
+        return new WolfFixateOnPriestHurtTrigger(botAI);
+    }
     static Trigger* bane(PlayerbotAI* botAI) { return new YmironBaneTrigger(botAI); }
     static Trigger* bane_step_out(PlayerbotAI* botAI) { return new YmironBaneStepOutTrigger(botAI); }
     static Trigger* skadi_tank_pack(PlayerbotAI* botAI) { return new SkadiTankPackTrigger(botAI); }

@@ -99,4 +99,22 @@ public:
     bool isUseful() override;
 };
 
+// The paladin's two answers to a wolf fixated on the priest or the mage (see FixatingWolf): the stun first.
+class WolfFixateStunAction : public Action
+{
+public:
+    WolfFixateStunAction(PlayerbotAI* ai) : Action(ai, "wolf fixate stun") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
+// Hand of Protection, five minutes of cooldown, is the priest's alone: the mage has Ice Block.
+class WolfFixateProtectAction : public Action
+{
+public:
+    WolfFixateProtectAction(PlayerbotAI* ai) : Action(ai, "wolf fixate protect") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 #endif

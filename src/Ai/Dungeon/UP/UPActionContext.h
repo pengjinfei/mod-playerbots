@@ -27,6 +27,8 @@ public:
         creators["skadi tank landed"] = &WotlkDungeonUPActionContext::skadi_tank_landed;
         creators["skadi harpoon pickup"] = &WotlkDungeonUPActionContext::skadi_harpoon_pickup;
         creators["skadi harpoon launch"] = &WotlkDungeonUPActionContext::skadi_harpoon_launch;
+        creators["wolf fixate stun"] = &WotlkDungeonUPActionContext::wolf_fixate_stun;
+        creators["wolf fixate protect"] = &WotlkDungeonUPActionContext::wolf_fixate_protect;
     }
 private:
     static Action* skadi_tank_pull_next(PlayerbotAI* botAI) { return new SkadiTankPullNextAction(botAI); }
@@ -41,6 +43,8 @@ private:
     static Action* skadi_hold_back(PlayerbotAI* botAI) { return new SkadiHoldBackAction(botAI); }
     static Action* svala_ritual_heal_spot(PlayerbotAI* botAI) { return new SvalaRitualHealSpotAction(botAI); }
     static Action* svala_channeler_stop(PlayerbotAI* botAI) { return new SvalaChannelerStopAction(botAI); }
+    static Action* wolf_fixate_stun(PlayerbotAI* botAI) { return new WolfFixateStunAction(botAI); }
+    static Action* wolf_fixate_protect(PlayerbotAI* botAI) { return new WolfFixateProtectAction(botAI); }
 };
 
 #endif

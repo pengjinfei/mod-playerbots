@@ -265,3 +265,29 @@ bool SkadiHarpoonLaunchAction::Execute(Event /*event*/)
                   launcher->GetEntry(), spellId, bot->HasItemCount(ITEM_HARPOON, 1));
     return true;
 }
+
+bool WolfFixateStunAction::isUseful()
+{
+    Unit* wolf = nullptr;
+    return WolfFixatedCloth(bot, wolf) && botAI->CanCastSpell("hammer of justice", wolf);
+}
+
+bool WolfFixateStunAction::Execute(Event /*event*/)
+{
+    Unit* wolf = nullptr;
+    return WolfFixatedCloth(bot, wolf) && botAI->CastSpell("hammer of justice", wolf);
+}
+
+bool WolfFixateProtectAction::isUseful()
+{
+    Unit* wolf = nullptr;
+    Player* member = WolfFixatedCloth(bot, wolf);
+    return member && member->getClass() == CLASS_PRIEST && botAI->CanCastSpell("hand of protection", member);
+}
+
+bool WolfFixateProtectAction::Execute(Event /*event*/)
+{
+    Unit* wolf = nullptr;
+    Player* member = WolfFixatedCloth(bot, wolf);
+    return member && botAI->CastSpell("hand of protection", member);
+}

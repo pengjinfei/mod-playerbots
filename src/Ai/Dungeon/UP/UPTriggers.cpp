@@ -85,6 +85,63 @@ bool YmironBaneTrigger::IsActive()
     return boss->FindCurrentSpellBySpellId(SPELL_BANE) || boss->HasAura(SPELL_BANE);
 }
 
+Unit* FixatingWolf(Player* member)
+{
+    Aura* fixate = member->GetAura(SPELL_WOLF_FIXATE);
+    Unit* wolf = fixate ? fixate->GetCaster() : nullptr;
+    return wolf && wolf->IsAlive() ? wolf : nullptr;
+}
+
+Player* WolfFixatedCloth(Player* bot, Unit*& wolf)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+    Player* found = nullptr;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || member->GetMapId() != bot->GetMapId() ||
+            (member->getClass() != CLASS_PRIEST && member->getClass() != CLASS_MAGE))
+            continue;
+        Unit* fixating = FixatingWolf(member);
+        if (fixating && (!found || member->getClass() == CLASS_PRIEST))
+        {
+            found = member;
+            wolf = fixating;
+        }
+    }
+    return found;
+}
+
+bool WolfFixateTrigger::IsActive()
+{
+    Unit* wolf = nullptr;
+    return bot->getClass() == CLASS_PALADIN && WolfFixatedCloth(bot, wolf) && !wolf->HasUnitState(UNIT_STATE_STUNNED);
+}
+
+// The wolf biting this priest, unless the paladin has stopped it or its bites.
+static Unit* WolfOnPriest(Player* bot, PlayerbotAI* botAI)
+{
+    Unit* wolf = bot->getClass() == CLASS_PRIEST ? FixatingWolf(bot) : nullptr;
+    return wolf && !wolf->HasUnitState(UNIT_STATE_STUNNED) && !botAI->HasAura("hand of protection", bot) ? wolf
+                                                                                                           : nullptr;
+}
+
+bool WolfFixateOnPriestTrigger::IsActive()
+{
+    if (!WolfOnPriest(bot, botAI))
+        return false;
+    Aura* fixate = bot->GetAura(SPELL_WOLF_FIXATE);
+    int32 const elapsed = fixate->GetMaxDuration() - fixate->GetDuration();
+    return elapsed >= WOLF_FIXATE_UNANSWERED_MS && elapsed <= WOLF_FIXATE_ANSWER_WINDOW_MS;
+}
+
+bool WolfFixateOnPriestHurtTrigger::IsActive()
+{
+    return bot->GetHealthPct() < WOLF_FIXATE_SELF_HEAL_PCT && WolfOnPriest(bot, botAI);
+}
+
 Unit* YmironBaneUp(Player* bot)
 {
     Unit* boss = FindThreatTarget(bot, "king ymiron");

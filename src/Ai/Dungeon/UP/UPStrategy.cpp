@@ -34,6 +34,14 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("skadi whirlwind",
         { NextAction("avoid skadi whirlwind", ACTION_RAID + 4) }));
 
+    // Bloodthirsty Tundra Wolf
+    triggers.push_back(new TriggerNode("wolf fixate",
+        { NextAction("wolf fixate stun", ACTION_RAID + 6), NextAction("wolf fixate protect", ACTION_RAID + 5) }));
+    triggers.push_back(new TriggerNode("wolf fixate on priest",
+        { NextAction("pain suppression", ACTION_RAID + 6) }));
+    triggers.push_back(new TriggerNode("wolf fixate on priest hurt",
+        { NextAction("flash heal", ACTION_RAID + 5) }));
+
     // King Ymiron
     triggers.push_back(new TriggerNode("ymiron bane",
         { NextAction("ymiron bane stop attack", ACTION_RAID + 5) }));
