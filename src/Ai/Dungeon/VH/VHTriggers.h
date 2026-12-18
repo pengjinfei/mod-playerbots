@@ -75,7 +75,7 @@ public:
 // An aggressive add can pick any player in range on first contact, including a rogue behind the keeper.
 static constexpr float VH_ADD_CLEAR = 23.0f;  // 20 yd detection + 2 yd spawn offset and a margin
 static constexpr float VH_ADD_STAND = 25.0f;
-bool VioletHoldAddsDue(Creature* portal);
+bool VioletHoldAddsDue(Creature* portal, int64 lead = 5);  // lead: seconds before the invaders step out
 
 static constexpr float VH_PORTAL_CLEAR = 12.0f;  // closer than this to a portal: step off
 static constexpr float VH_PORTAL_STAND = 16.0f;  // to a point this far from it
@@ -87,6 +87,8 @@ bool VioletHoldAddsOnPlayer(Player* bot);
 Creature* VioletHoldOpenPortal(Player* bot, float range);
 // The group's living tank, or none.
 Player* VioletHoldTank(Player* bot);
+// A member out of combat waits off this portal for now, not on it with the tank (PortalAwaitTrigger).
+bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank);
 
 // Leave the tank at the portal to intercept the next wave. Bring loose adds to the tank.
 class PortalSpawnTrigger : public Trigger

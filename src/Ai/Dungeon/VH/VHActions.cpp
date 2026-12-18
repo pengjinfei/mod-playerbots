@@ -131,13 +131,14 @@ bool AwaitOffPortalAction::Execute(Event /*event*/)
 {
     Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
     Player* tank = VioletHoldTank(bot);
-    if (!portal || !tank || tank->IsInCombat() || tank->GetExactDist(portal) > VH_TANK_APPROACH ||
-        tank->GetDistance(bot) > VH_GROUP_RANGE)
+    if (!VioletHoldAwaitsOffPortal(bot, portal, tank))
         return false;
-    // Elites can aggro from 21 yd and spawn up to 2 yd off center. Stay within the leader's 35 yd regroup range.
-    constexpr float maxWait = 27.0f;
+    // Elites can aggro from 21 yd and spawn up to 2 yd off center. Far enough is where one stops, wherever that is
+    // (the trigger keeps it within the leader's 35 yd regroup range): sent on to a point of the ring from 27-30 yd,
+    // those coming up the ramp to the south ledge had one point that sees the portal, at the ledge's east end, and
+    // the way to it passes 8 yd from the portal as the squad steps out (q3 realm 8, the priest dead).
     float const dist = bot->GetExactDist(portal);
-    if (dist >= VH_ADD_CLEAR && dist <= maxWait)
+    if (dist >= VH_ADD_CLEAR)
     {
         // A follow already in progress can carry the bot through the waiting spot and onto the portal.
         if (bot->movespline && !bot->movespline->Finalized() &&

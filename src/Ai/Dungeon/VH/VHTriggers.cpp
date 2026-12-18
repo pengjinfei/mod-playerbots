@@ -92,12 +92,11 @@ Player* VioletHoldTank(Player* bot)
     return nullptr;
 }
 
-bool VioletHoldAddsDue(Creature* portal)
+bool VioletHoldAddsDue(Creature* portal, int64 lead)
 {
     // The visible channel starts when the keeper appears, even if it engages much later.
     constexpr uint32 portalChannel = 58012;
     constexpr int64 interval = 20;
-    constexpr int64 lead = 5;
     Spell const* channel = portal->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
     Unit* keeper = channel ? channel->m_targets.GetUnitTarget() : nullptr;
     Aura const* aura = keeper ? keeper->GetAura(portalChannel, portal->GetGUID()) : nullptr;
@@ -164,15 +163,25 @@ bool PortalSpawnTrigger::IsActive()
     return !(victim && victim->IsPlayer() && PlayerbotAI::IsTank(victim->ToPlayer()));
 }
 
+bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank)
+{
+    if (!portal || !tank || tank->GetExactDist(portal) > VH_TANK_APPROACH || tank->GetDistance(bot) > VH_GROUP_RANGE)
+        return false;
+    if (!tank->IsInCombat())
+        return true;
+    // A healer below the ramp may never enter combat while waiting out of sight of a fighting tank: with the tank
+    // on the keeper, only while its next invaders are about to step out, and from far enough off. Walking up then, a
+    // mage reached the tank 2.4 s before them and was the one they went for (hu2 realm 1, dead). 8 s: the walk in
+    // from the ring and out to it again. A healer goes in for a wounded tank.
+    return VioletHoldAddsDue(portal, 8) && bot->GetExactDist(portal) >= VH_ADD_CLEAR &&
+           !(PlayerbotAI::IsHeal(bot) && tank->GetHealthPct() <= sPlayerbotAIConfig.MediumHealth);
+}
+
 bool PortalAwaitTrigger::IsActive()
 {
     if (bot->IsInCombat() || PlayerbotAI::IsTank(bot))
         return false;
-    Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT);
-    Player* tank = VioletHoldTank(bot);
-    // A healer below the ramp may never enter combat while waiting out of sight of a fighting tank.
-    return portal && tank && !tank->IsInCombat() && tank->GetExactDist(portal) <= VH_TANK_APPROACH &&
-           tank->GetDistance(bot) <= VH_GROUP_RANGE;
+    return VioletHoldAwaitsOffPortal(bot, VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT), VioletHoldTank(bot));
 }
 
 bool PortalKeeperTrigger::IsActive()
