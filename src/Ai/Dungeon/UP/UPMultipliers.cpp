@@ -109,13 +109,13 @@ float SkadiMultiplier::GetValue(Action* action)
 
 float SvalaMultiplier::GetValue(Action* action)
 {
-    // No new attack or spell on a channeler without heal cover, or that would add a second Shadows in the Dark (see
+    // No new attack or spell on a channeler without heal cover, or at the Shadows in the Dark stack cap (see
     // SvalaChannelerBlocked).
     if (dynamic_cast<SvalaChannelerStopAction*>(action) ||
         !bot->FindNearestCreature(NPC_RITUAL_CHANNELER, 100.0f, true))
         return 1.0f;
     Unit* target = action->GetTarget();
-    if (SvalaIsChanneler(bot, target) && SvalaChannelerBlocked(bot, target))
+    if (SvalaIsChanneler(bot, target) && SvalaChannelerBlocked(bot))
         return 0.0f;
     return 1.0f;
 }

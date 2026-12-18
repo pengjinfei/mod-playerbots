@@ -42,7 +42,7 @@ pack 310 -329.2 -660.2 11.0 radius=0.0 side=0 elite=1 spawns=127569 hold=-357.5,
 pack 311 -325.1 -658.9 10.5 radius=0.0 side=0 elite=1 spawns=127606 hold=-357.5,-619.7,10.4 pull=30 from=-334.0,-630.0,11.7 cc=0 # 1xGhoul Tormentor
 pack 312 -328.5 -662.7 11.0 radius=0.0 side=0 elite=1 spawns=127559 hold=-357.5,-619.7,10.4 pull=30 from=-334.0,-630.0,11.7 cc=0 # 1xFlesheating Ghoul
 pack 313 -323.6 -661.3 10.5 radius=0.0 side=0 elite=1 spawns=127571 hold=-357.5,-619.7,10.4 pull=30 from=-334.0,-630.0,11.7 cc=0 # 1xDrakkari Guardian
-pack 314 -321.2 -660.2 10.6 radius=0.0 side=0 elite=1 spawns=127403 hold=-357.5,-619.7,10.4 pull=30 from=-334.0,-630.0,11.7 cc=0 # 1xWretched Belcher
+pack 314 -321.2 -660.2 10.6 radius=0.0 side=0 elite=1 spawns=127403 hold=-357.5,-619.7,10.4 pull=26 from=-333.8,-641.2,12.4 cc=0 # 1xWretched Belcher; walks a 13 yd loop 33-44 yd from the doorway spot the packs before it are pulled from: pulled from pack 315's spot instead
 pack 315 -304.1 -651.3 11.0 radius=0.0 side=0 elite=1 spawns=127567 hold=-357.5,-619.7,10.4 pull=35 from=-333.8,-641.2,12.4 cc=0 # 1xDrakkari Guardian
 pack 316 -291.7 -598.1 11.1 radius=0.0 side=1 elite=1 spawns=127586 # 1xDrakkari Guardian
 node 316 -333.8 -641.2 12.4

@@ -130,12 +130,14 @@ constexpr float SVALA_HEAL_SPOT_Z = 86.4f;
 // The healer itself sacrificed is paralyzed at the altar and heals no one: with the healer down there the rogue still
 // died at the channelers twice in b13 (realms 4, 6). Nobody hits a channeler without a healer able to act within
 // 40 yd; in this core the sacrificed player takes no damage, so leaving them alone costs nothing.
-// Each channeler's DoT keeps ramping (5k -> 10k a tick) after that channeler dies: b15 realm 4's rogue took a second
-// one from the next channeler and two ticking together outran the healer. Nobody hits a channeler other than the one
-// whose Shadows they already carry.
+// Every hit on a channeler adds a stack of Shadows in the Dark to the attacker (630 a stack every 3 s on heroic), and
+// the stacks keep ticking for 21 s after the last hit, the channeler dead or not: a rogue reaches 16 stacks killing
+// one alone (median of 53 rituals, 33 at most) and died at 32 (fix13). Nobody hits a channeler while carrying
+// SVALA_SHADOWS_STACK_CAP stacks, counted over every channeler's aura; under the cap anyone helps on any channeler.
+constexpr uint32 SVALA_SHADOWS_STACK_CAP = 10;
 bool SvalaHealCover(Player* bot);
 bool SvalaIsChanneler(Player* bot, Unit* unit);
-bool SvalaChannelerBlocked(Player* bot, Unit* channeler);
+bool SvalaChannelerBlocked(Player* bot);
 Unit* SvalaChannelerAimedAt(Player* bot, PlayerbotAI* botAI);
 
 class SvalaChannelerNoCoverTrigger : public Trigger
@@ -145,7 +147,7 @@ public:
     bool IsActive() override
     {
         Unit* channeler = SvalaChannelerAimedAt(bot, botAI);
-        return channeler && SvalaChannelerBlocked(bot, channeler);
+        return channeler && SvalaChannelerBlocked(bot);
     }
 };
 

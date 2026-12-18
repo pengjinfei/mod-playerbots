@@ -116,7 +116,7 @@ pack 1010 1701.7 951.0 116.5 radius=0.0 side=0 elite=1 spawns=127205 # 1xRuins D
 pack 1010 1717.3 935.6 117.1 radius=0.0 side=0 elite=1 spawns=127206 # 1xRuins Dweller
 pack 1030 1646.4 938.8 107.3 radius=5.7 side=0 elite=3 spawns=127201,127202,127203 # 3xRuins Dweller
 pack 1130 1739.5 774.7 108.0 radius=0.0 side=0 elite=0 spawns=127106 hold=1752.7,758.3,109.3 pull=26 from=1747.4,757.1,113.4 # 1xDrakkari Frenzy
-pack 1150 1865.1 742.8 136.4 radius=0.0 side=0 elite=1 spawns=127207 hold=1830.0,746.0,126.2 pull=26 from=1840.0,745.0,135.5 # 1xDrakkari Rhino
+pack 1135 1777.2 743.7 119.9 radius=0.0 side=0 elite=1 spawns=127207 hold=1732.0,744.0,121.9 pull=28 from=1745.0,746.0,119.2 spotwait=20 cc=0 # 1xDrakkari Rhino; listed where it stands, not at its spawn (1865,743,136): once the bridges rise a script walks it (path 1272070) onto the keystone and its three raiders dismount. Pulled across the west bridge and fought on the ramp west of it: the bridges have no navmesh under them (two off-mesh links only), the landing is 13 yd of solid ground
 pack 1160 1880.7 756.7 136.2 radius=0.0 side=0 elite=1 spawns=127110 hold=1830.0,746.0,126.2 pull=33 from=1855.0,744.0,136.0 cc=0 # 1xDrakkari Rhino
 pack 1162 1887.6 742.9 136.2 radius=0.0 side=0 elite=1 spawns=127111 hold=1830.0,746.0,126.2 pull=33 from=1855.0,744.0,136.0 cc=0 # 1xDrakkari Rhino
 pack 1164 1881.3 728.5 136.2 radius=0.0 side=0 elite=1 spawns=127112 hold=1830.0,746.0,126.2 pull=33 from=1855.0,744.0,136.0 cc=0 # 1xDrakkari Rhino

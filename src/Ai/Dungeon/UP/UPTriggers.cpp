@@ -278,11 +278,13 @@ bool SvalaIsChanneler(Player* bot, Unit* unit)
     return false;
 }
 
-bool SvalaChannelerBlocked(Player* bot, Unit* channeler)
+bool SvalaChannelerBlocked(Player* bot)
 {
-    // channeler: one SvalaIsChanneler matched, so alive and safe to read
-    return !SvalaHealCover(bot) || (bot->HasAura(SPELL_SHADOWS_IN_THE_DARK_DOT) &&
-                                    !bot->HasAura(SPELL_SHADOWS_IN_THE_DARK_DOT, channeler->GetGUID()));
+    uint32 stacks = 0;
+    Unit::AuraApplicationMapBounds shadows = bot->GetAppliedAuras().equal_range(SPELL_SHADOWS_IN_THE_DARK_DOT);
+    for (Unit::AuraApplicationMap::const_iterator itr = shadows.first; itr != shadows.second; ++itr)
+        stacks += itr->second->GetBase()->GetStackAmount();
+    return !SvalaHealCover(bot) || stacks >= SVALA_SHADOWS_STACK_CAP;
 }
 
 Unit* SvalaChannelerAimedAt(Player* bot, PlayerbotAI* botAI)
