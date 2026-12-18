@@ -92,6 +92,9 @@ bool TrashCcIncapacitated(Unit* unit, Player* bot);
 Unit* TrashCcIconUnit(PlayerbotAI* botAI, uint8 icon);
 // 队伍里是否还有任何控制图标钉在活着的怪身上（= 一次控制链拉怪正在进行）。
 bool TrashCcPullInProgress(PlayerbotAI* botAI);
+// The role's caster can land its control on the target from where it stands: inside the spell's own range (the core's
+// check at cast start, combat reaches left out) and in sight. Hex is a 20 yd spell (Spell.dbc 51514), the others 30.
+bool TrashCcCasterReaches(Player* caster, TrashCcRole const& role, Unit* target);
 // 某个控制职业此刻该对谁上控（开怪前首次上控与战斗中重新上控共用）。
 // trigger 与 action 共用同一判据，避免「触发了但选不出目标」这类静默失败。
 Unit* TrashCcCastTarget(PlayerbotAI* botAI, Player* bot, TrashCcRole const& role);

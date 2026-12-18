@@ -353,6 +353,15 @@ Player* TrashCcFindCaster(Player* bot, TrashCcRole const& role)
     return nullptr;
 }
 
+bool TrashCcCasterReaches(Player* caster, TrashCcRole const& role, Unit* target)
+{
+    PlayerbotAI* casterAI = GET_PLAYERBOT_AI(caster);
+    SpellInfo const* spell = casterAI ? sSpellMgr->GetSpellInfo(
+        casterAI->GetAiObjectContext()->GetValue<uint32>("spell id", role.spell)->Get()) : nullptr;
+    return spell && caster->GetDistance(target) <= spell->GetMaxRange(false, caster) &&
+           caster->IsWithinLOSInMap(target);
+}
+
 std::vector<Creature*> TrashCcCollectPack(PlayerbotAI* botAI, Player* bot, Unit* pull)
 {
     std::vector<Creature*> pack;

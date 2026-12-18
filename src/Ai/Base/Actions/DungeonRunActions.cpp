@@ -1831,12 +1831,27 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
 
     uint32 icons = 0;
     uint32 held = 0;
+    // A caster's control that cannot be landed from where the caster stands is not waited for: casters do not walk for
+    // a control, so the wait ran its full 25 s. The icon stays, and the control goes out once the target comes into
+    // reach. Hex is a 20 yd spell dealt at up to 30 (293 of its 356 attempts failed out of range), and icons are dealt
+    // while the caster is still walking to the gathering point: all 11 gate timeouts of six Utgarde Keep runs had such
+    // an icon or a sap with no way in (heroic-unified-2026-12-16 fix12). The rogue walks to its own.
+    uint32 unreachable = 0;
     for (uint8 icon : TRASH_CC_ICONS)
         if (Unit* unit = TrashCcIconUnit(botAI, icon))
         {
-            ++icons;
             if (TrashCcIncapacitated(unit, bot))
+            {
+                ++icons;
                 ++held;
+                continue;
+            }
+            TrashCcRole const* role = icon == TRASH_CC_ICON_CROSS ? nullptr : TrashCcRoleForIcon(icon);
+            Player* caster = role ? TrashCcFindCaster(bot, *role) : nullptr;
+            if (caster && !caster->IsNonMeleeSpellCast(false) && !TrashCcCasterReaches(caster, *role, unit))
+                ++unreachable;
+            else
+                ++icons;
         }
     bool engaged = false;
     for (Creature* creature : pack)
@@ -1855,8 +1870,8 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
         reason = "timeout";
     if (!reason)
         return false;
-    LOG_DEBUG("playerbots", "dungeon-run bot={} cc gate open: {} icons={} held={} waited={}ms", bot->GetName(),
-              reason, icons, held, waited);
+    LOG_DEBUG("playerbots", "dungeon-run bot={} cc gate open: {} icons={} held={} waited={}ms unreachable={}",
+              bot->GetName(), reason, icons, held, waited, unreachable);
     return true;
 }
 
