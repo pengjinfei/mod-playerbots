@@ -164,7 +164,7 @@ node 1904 317.4 -258.5 -13.4
 node 1920 303.9 -250.0 -13.2
 node 1936 290.4 -241.4 -9.5
 node 1953 276.8 -232.9 -8.3
-pack 1967 251.2 -237.9 -8.3 radius=4.4 side=0 elite=4 spawns=126444,126445,126605,126606 # 2xCrystalline Tender, 2xCrystalline Keeper
+pack 1967 251.2 -237.9 -8.3 radius=4.4 side=0 elite=4 spawns=126444,126445,126605,126606 hold=346.9,-278.6,-14.1 pull=26 from=335,-276,-14.1 cc=0 spotwait=150 stay=1 fight=339,-277,-14.1 # 2xCrystalline Tender, 2xCrystalline Keeper
 boss 1967 265.0 -225.4 -9.0 radius=0.0 entry=26794 spawns=126663 # 1xOrmorok the Tree-Shaper
 node 1971 268.2 -227.8 -8.4
 node 1991 283.4 -240.7 -7.3
