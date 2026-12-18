@@ -56,6 +56,7 @@ struct DungeonRouteItem
     bool stay = false;                 // stay=1: the group stays at hold= while the leader pulls from from=
     uint32 awaySpawn = 0;              // away=<spawnId>:<yd>: go to the pull spot only while that unit (a patrol)...
     float awayDistance = 0.0f;         // ...is at least this far from it
+    bool awayLeaving = false;          // away=<spawnId>:<yd>:leaving: ...and, to leave the hold, walking away from it
     uint32 clearSpawn = 0;             // clear=<spawnId>:<yd>: pull only while that unit (a patrol) is at least...
     float clearDistance = 0.0f;        // ...this far from the pack (x, y)
     bool from = false;                 // from=<x>,<y>,<z>: walk there first and pull from it (a doorway spot in sight)

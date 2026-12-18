@@ -304,7 +304,7 @@ bool FlingerShadowBlastTrigger::IsActive() { return CastingSpellFlinger(bot); }
 
 bool EyeOfTaldaramDyingTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_ROGUE)
+    if (bot->getClass() != CLASS_ROGUE && bot->getClass() != CLASS_PRIEST)
         return false;
     for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
     {

@@ -151,8 +151,16 @@ bool DungeonRouteMgr::LoadFile(std::string const& path, DungeonRoute& route)
             size_t const colon = away.find(':');
             if (colon != std::string_view::npos)
             {
+                size_t const second = away.find(':', colon + 1);
                 item.awaySpawn = Acore::StringTo<uint32>(away.substr(0, colon)).value_or(0);
-                item.awayDistance = Acore::StringTo<float>(away.substr(colon + 1)).value_or(0.0f);
+                item.awayDistance = Acore::StringTo<float>(away.substr(colon + 1, second == std::string_view::npos
+                                                                                      ? second
+                                                                                      : second - colon - 1))
+                                        .value_or(0.0f);
+                item.awayLeaving = second != std::string_view::npos && away.substr(second + 1) == "leaving";
+                if (second != std::string_view::npos && !item.awayLeaving)
+                    LOG_ERROR("server.loading", "Dungeon routes: '{}' line {}: away= ends in ':leaving' or nothing",
+                              path, lineNumber);
             }
         }
         if (std::string_view const clear = Field(tokens, "clear"); !clear.empty())

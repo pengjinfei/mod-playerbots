@@ -27,8 +27,10 @@ void WotlkDungeonOKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("taldaram embrace",
         { NextAction("attack taldaram embracing", ACTION_RAID + 4) }));
     // As players do before an Eye dies next to them: Cloak, or Feint (half the area damage) while Cloak is cooling down.
+    // The priest shields itself.
     triggers.push_back(new TriggerNode("eye of taldaram dying",
-        { NextAction("cloak of shadows", ACTION_EMERGENCY + 2), NextAction("feint", ACTION_EMERGENCY + 1) }));
+        { NextAction("cloak of shadows", ACTION_EMERGENCY + 2), NextAction("feint", ACTION_EMERGENCY + 1),
+          NextAction("power word: shield", ACTION_EMERGENCY + 2) }));
 
     // Jedoga Shadowseeker
     triggers.push_back(new TriggerNode("jedoga volunteer",

@@ -923,19 +923,33 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // A patrol passing the spot comes with whatever is pulled there: wait where the group holds until it has walked
     // off. Going down to the swarmers' spot as the lower room's patrol passed 22 yd from it brought the patrol and the
     // squad it walks through (Ahn'kahet, run 2057, wipe).
+    // Far off is not walked off: a patrol at the far end of its walk is back in seconds. Ahn'kahet's lower room patrol
+    // is 40 yd from the swarmers' spot for 23 s of its 55, out and back; leaving the hold late in those the leader had
+    // the swarmers 6-8 s before it stood at the foot of the ramp again, the others still coming down past it, and it
+    // saw one of them first in 5 runs of 5 (the tank in 25 of 26 with 14 s or more; heroic-unified fix18, u3 realm 8:
+    // its Web Winder pulled the priest into the next pack). With ":leaving" the leader does not set off while it walks
+    // back at the spot; on the way down the distance alone decides, as before. One standing still far off is not
+    // waited for: nothing here ends a wait for a patrol that never moves again.
     if (target && item->from && item->awaySpawn && bot->GetExactDist(item->fromX, item->fromY, item->fromZ) > 3.0f)
     {
+        Position const spot(item->fromX, item->fromY, item->fromZ);
+        // Anywhere within the hold's arrival range, where the hold step leaves the leader.
+        bool const settingOff = item->awayLeaving && item->hold &&
+                                bot->GetExactDist(item->holdX, item->holdY, item->holdZ) <= HOLD_ARRIVED;
         auto const bounds = bot->GetMap()->GetCreatureBySpawnIdStore().equal_range(item->awaySpawn);
         for (auto itr = bounds.first; itr != bounds.second; ++itr)
         {
             Creature* patrol = itr->second;
-            if (!patrol || !patrol->IsAlive() || patrol->IsInCombat() ||
-                patrol->GetExactDist2d(item->fromX, item->fromY) >= item->awayDistance)
+            if (!patrol || !patrol->IsAlive() || patrol->IsInCombat())
+                continue;
+            bool const far = patrol->GetExactDist2d(item->fromX, item->fromY) >= item->awayDistance;
+            if (far && !(settingOff && patrol->isMoving() && patrol->HasInArc(float(M_PI), &spot)))
                 continue;
             if (TraceDue())
-                LOG_DEBUG("playerbots", "dungeon-run bot={} waiting for {} to walk off the spot of item={} dist={:.1f}",
+                LOG_DEBUG("playerbots",
+                          "dungeon-run bot={} waiting for {} to walk off the spot of item={} dist={:.1f}{}",
                           bot->GetName(), patrol->GetName(), index,
-                          patrol->GetExactDist2d(item->fromX, item->fromY));
+                          patrol->GetExactDist2d(item->fromX, item->fromY), far ? " coming back" : "");
             return false;
         }
     }

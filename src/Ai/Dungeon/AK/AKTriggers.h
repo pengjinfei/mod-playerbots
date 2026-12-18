@@ -108,6 +108,8 @@ public:
 
 // A rogue beside an Eye of Taldaram about to die: it casts Shadowfury as it dies (smart_scripts 30285 event 6, 61463),
 // two dying together did 15k to the rogue in one go, four times (ak-run-2026-12-13 b4 r8, b5 r6, b10 r2, b11 r8).
+// The priest too: walked onto the tank to see it, it stood 2 and 6 yd from two Eyes and died to both (heroic-unified
+// u1 realm 6); 31 Shadowfury hits on the priest in 29 runs.
 class EyeOfTaldaramDyingTrigger : public Trigger
 {
 public:
