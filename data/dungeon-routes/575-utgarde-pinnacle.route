@@ -63,7 +63,7 @@ node 706 242.1 -457.9 105.5
 node 725 258.4 -462.4 104.7
 node 741 274.3 -464.1 105.5
 node 757 290.2 -465.7 104.7
-pack 761 295.1 -452.3 104.9 radius=7.0 side=0 elite=4 spawns=126078,126081,126082,126086 hold=229.0,-400.0,104.9 pull=26 from=238.0,-410.0,104.9 spotwait=120 # 1xYmirjar Savage, 2xYmirjar Flesh Hunter, 1xBloodthirsty Tundra Wolf; a patrol: the pack follows the wolf (path of 126086) 75 yd along the platform, west to (236.6,-435.6). Waited for at the corridor mouth, fought where pack 650 stood
+pack 761 295.1 -452.3 104.9 radius=7.0 side=0 elite=4 spawns=126078,126081,126082,126086 hold=229.0,-400.0,104.9 pull=26 from=238.0,-410.0,104.9 spotwait=15 # 1xYmirjar Savage, 2xYmirjar Flesh Hunter, 1xBloodthirsty Tundra Wolf; a patrol: the pack follows the wolf (path of 126086) 75 yd along the platform, west to (236.6,-435.6). Waited for at the corridor mouth, fought where pack 650 stood
 node 773 306.2 -467.3 104.7
 boss 777 320.8 -453.1 104.8 radius=0.0 entry=26687 spawns=126102 # 1xGortok Palehoof
 node 789 311.4 -479.7 104.7

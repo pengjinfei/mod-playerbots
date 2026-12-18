@@ -5,6 +5,8 @@
  */
 
 #include "UPTriggers.h"
+#include <cmath>
+
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
@@ -53,11 +55,22 @@ float SkadiBreathSafeY(Player* bot)
     if (!grauf)
         return 0.0f;
 
+    float const left = SKADI_BREATH_SPLIT_Y - 6.0f, right = SKADI_BREATH_SPLIT_Y + 5.0f;
     if (grauf->HasAura(SPELL_FREEZING_CLOUD_BREATH_LEFT))
-        return SKADI_BREATH_SPLIT_Y - 5.0f;
+        return left;
     if (grauf->HasAura(SPELL_FREEZING_CLOUD_BREATH_RIGHT))
-        return SKADI_BREATH_SPLIT_Y + 5.0f;
-    return 0.0f;
+        return right;
+
+    // The side shows before the breath: Grauf leaves the breach (520.5,-541.6) for a point over one half, 2.04 rad
+    // off the breach for the left one (500.2,-501.7), 2.36 for the right (496.4,-517.6), and hovers there 2 s. The
+    // aura comes with the first clouds: under it the east end was hit 0.1-0.3 s later, mid corridor about 1 s
+    // (123 runs: 348 member-breaths still on the breathed half, 55 of them took 10k or more; q14 realm 3, a shaman
+    // dead in 1 s). It comes back to the breach from the south, behind it.
+    float const dx = grauf->GetPositionX() - 520.5f, dy = grauf->GetPositionY() + 541.6f;
+    float const off = dx * dx + dy * dy;
+    if (dy < 1.0f || off < 3.0f * 3.0f || off > 50.0f * 50.0f)
+        return 0.0f;
+    return std::atan2(dy, dx) < 2.20f ? left : right;
 }
 
 bool SkadiBreathSideTrigger::IsActive()
@@ -66,9 +79,10 @@ bool SkadiBreathSideTrigger::IsActive()
     if (!safeY)
         return false;
 
-    // Already on the safe half, with a yard of margin past the split.
-    return safeY < SKADI_BREATH_SPLIT_Y ? bot->GetPositionY() > SKADI_BREATH_SPLIT_Y - 1.0f
-                                        : bot->GetPositionY() < SKADI_BREATH_SPLIT_Y + 1.0f;
+    // Out of the clouds' reach, not just past the split: they hit 4.5 yd from their rows (3 yd and the player's
+    // size), to y -514.7 on a left breath and -509.3 on a right one. A yard past the split counted as safe, 122 of
+    // 417 standing there were hit.
+    return safeY < SKADI_BREATH_SPLIT_Y ? bot->GetPositionY() > -515.2f : bot->GetPositionY() < -508.8f;
 }
 
 bool SkadiWhirlwindTrigger::IsActive()

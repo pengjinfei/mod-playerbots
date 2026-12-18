@@ -188,9 +188,15 @@ bool SkadiBreathSideAction::Execute(Event /*event*/)
         return false;
 
     if (!sPlayerbotAIConfig.LogInGroupOnly)
-        LOG_DEBUG("playerbots", "skadi-breath bot={} y={:.1f} -> {:.1f}", bot->GetName(), bot->GetPositionY(), safeY);
+    {
+        Creature* grauf = bot->FindNearestCreature(NPC_GRAUF, 250.0f, true);
+        LOG_DEBUG("playerbots", "skadi-breath bot={} y={:.1f} -> {:.1f} early={}", bot->GetName(), bot->GetPositionY(),
+                  safeY, grauf && !grauf->HasAura(SPELL_FREEZING_CLOUD_BREATH_LEFT) &&
+                             !grauf->HasAura(SPELL_FREEZING_CLOUD_BREATH_RIGHT));
+    }
+    // FORCED like the other avoidance moves: a COMBAT move is refused until the last one has run its time.
     return MoveTo(bot->GetMapId(), bot->GetPositionX(), safeY, bot->GetPositionZ(), false, false, false, true,
-                  MovementPriority::MOVEMENT_COMBAT);
+                  MovementPriority::MOVEMENT_FORCED);
 }
 
 bool SvalaChannelerStopAction::Execute(Event /*event*/)
