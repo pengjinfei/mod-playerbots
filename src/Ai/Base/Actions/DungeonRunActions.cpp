@@ -1225,10 +1225,12 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (toTarget && target && distance > pullDistance && !direct)
     {
         float const angle = target->GetAngle(bot);
-        // 20 yd, the aggro radius of a level 80 mob itself. A stop farther out, for the party's room, was tried and
-        // taken back: from it the leader gave up Utgarde Pinnacle's pack 650 (3 of 10 runs) and Utgarde Keep's pack
-        // 701 (2 of 8), neither ever before in 25 runs (heroic-unified-2026-12-16 fix4, fix5).
+        // 20 yd, the aggro radius of a level 80 mob itself, for a stop on the straight line. A stop farther out on that
+        // line was tried and taken back: from it the leader gave up Utgarde Pinnacle's pack 650 (3 of 10 runs) and
+        // Utgarde Keep's pack 701 (2 of 8), walking to and fro 29-32 yd from a ghoul it could not see, neither ever
+        // before in 25 runs (heroic-unified-2026-12-16 fix4, fix5).
         float const shortOf = pullDistance - PULL_APPROACH_MARGIN;
+        float aggro = target->IsCreature() ? target->ToCreature()->GetAttackDistance(bot) : 0.0f;
         float x = target->GetPositionX() + shortOf * std::cos(angle);
         float y = target->GetPositionY() + shortOf * std::sin(angle);
         // Short of every member, not only the one walked at: a spread pack's steward stood 5 yd nearer the leader,
@@ -1247,6 +1249,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                     {
                         deficit = std::max(deficit, shortOf - itr->second->GetExactDist2d(x, y));
                         members.push_back(itr->second->GetPosition());
+                        aggro = std::max(aggro, itr->second->GetAttackDistance(bot));
                     }
             }
         x += deficit * std::cos(angle);
@@ -1256,7 +1259,13 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // path search puts the point on the navmesh.
         approach.Relocate(x, y, target->GetPositionZ());
         // On the way the leader walks there, where that way is whole; the point on the straight line only without.
-        onPath = StopShortOnPath(bot, target, members, shortOf, STOP_LEVEL_DROP, approach);
+        // On that way the stop is outside what the pack comes for, with room for the party: the others come to rest
+        // up to 4 yd nearer than the leader, and with it standing 19-24 yd off a member was seen before it in 108 of
+        // 625 fights (Utgarde Pinnacle, 38 runs), from 24 yd on in 8 of 118. Never so far that the pull is out of
+        // reach: the stop is a path point, up to a step of the path beyond the distance asked for.
+        float const reach = pullDistance + bot->GetCombatReach() + target->GetCombatReach() - SMOOTH_PATH_STEP_SIZE;
+        float const outside = std::max(shortOf, std::min(aggro + PULL_PARTY_SPREAD, reach));
+        onPath = StopShortOnPath(bot, target, members, outside, STOP_LEVEL_DROP, approach);
         // On the pack's level: a stop over a hole puts the path's end on the floor below. The stop past Taldaram's
         // second ramp lay over the space under it; the navmesh took the tank down to z -23, from where no path
         // led back up, and the run stood still (Ahn'kahet, run 2050). Above it alike: a stop over the cave tunnel

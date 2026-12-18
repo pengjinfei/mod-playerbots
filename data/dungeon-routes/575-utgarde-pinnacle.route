@@ -93,8 +93,8 @@ pack 1106 481.7 -461.1 75.1 radius=3.6 side=0 elite=3 spawns=126107,126114,12625
 node 1118 465.5 -453.3 75.0
 node 1134 450.0 -455.6 75.1
 node 1150 434.1 -454.6 75.1
-pack 1158 422.6 -455.2 75.3 radius=3.8 side=0 elite=3 spawns=126109,126250,126251 hold=450.0,-455.6,75.1 pull=30 from=450.0,-455.6,75.1 clear=126111:15 # 1xYmirjar Berserker, 2xYmirjar Necromancer
-pack 1160 371.8 -434.6 75.1 radius=2.5 side=0 elite=2 spawns=126110,126111 hold=450.0,-455.6,75.1 pull=25 from=450.0,-455.6,75.1 # 2xYmirjar Berserker
+pack 1158 422.6 -455.2 75.3 radius=3.8 side=0 elite=3 spawns=126109,126250,126251 hold=460.0,-456.5,75.0 pull=30 from=450.0,-455.6,75.1 clear=126111:15 # 1xYmirjar Berserker, 2xYmirjar Necromancer
+pack 1160 371.8 -434.6 75.1 radius=2.5 side=0 elite=2 spawns=126110,126111 hold=460.0,-456.5,75.0 pull=25 from=450.0,-455.6,75.1 # 2xYmirjar Berserker
 node 1166 422.6 -443.4 75.2
 node 1182 411.1 -432.3 75.1
 pack 1194 396.4 -439.3 75.2 radius=3.7 side=0 elite=2 spawns=126105,126253 # 1xYmirjar Dusk Shaman, 1xYmirjar Necromancer
