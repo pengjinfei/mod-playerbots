@@ -395,6 +395,13 @@ bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float&
         if (!spell)
             continue;
         uint32 const id = spell->m_spellInfo->Id;
+        // Diagnostic (heroic-unified fix20): how long a launched Shadow Crash stays in sight of this check.
+        if (unit->GetEntry() == NPC_FORGOTTEN_ONE)
+            LOG_DEBUG("playerbots", "ak-crash-diag bot={} spell={} state={} dst={} centre=({:.1f},{:.1f}) dist={:.1f}",
+                      bot->GetName(), id, uint32(spell->getState()), spell->m_targets.HasDst(),
+                      spell->m_targets.HasDst() ? spell->m_targets.GetDstPos()->GetPositionX() : 0.0f,
+                      spell->m_targets.HasDst() ? spell->m_targets.GetDstPos()->GetPositionY() : 0.0f,
+                      spell->m_targets.HasDst() ? bot->GetExactDist2d(spell->m_targets.GetDstPos()) : 0.0f);
         if (unit->GetEntry() == NPC_FORGOTTEN_ONE && (id == SPELL_SHADOW_CRASH_N || id == SPELL_SHADOW_CRASH_H))
         {
             // Aimed at a player's place when launched; before that, stepping away is followed by the aim.
