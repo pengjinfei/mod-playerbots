@@ -11,6 +11,7 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
 #include "UPActions.h"
 #include "UPTriggers.h"
@@ -124,6 +125,17 @@ float YmironMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "king ymiron");
     if (!boss) { return 1.0f; }
+
+    // He walks to a spirit boat on his own (rooted there for the channel) and runs back to his victim afterwards: the
+    // tank and the melee wait where they fought, as players do. Chasing, the tank met him halfway to the boat, the
+    // fight drifted across the hall and the casters ended up beside a boat stop (107 of 119 walks, fix16).
+    Unit* victim = boss->GetVictim();
+    if (!botAI->IsRanged(bot) &&
+        (boss->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) || (victim && !boss->IsWithinMeleeRange(victim))) &&
+        (dynamic_cast<ReachTargetAction*>(action) || dynamic_cast<CombatFormationMoveAction*>(action)))
+    {
+        return 0.0f;
+    }
 
     if (boss->FindCurrentSpellBySpellId(SPELL_BANE) || boss->HasAura(SPELL_BANE))
     {

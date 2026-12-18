@@ -110,7 +110,7 @@ node 1305 392.5 -327.0 103.9
 pack 1317 392.2 -313.4 104.1 radius=3.7 side=0 elite=3 spawns=126104,126112,126113 # 1xYmirjar Dusk Shaman, 2xYmirjar Berserker
 node 1321 392.5 -311.0 103.9
 node 1337 392.5 -295.0 105.8
-boss 1346 392.8 -286.8 109.3 radius=0.0 entry=26861 spawns=126255 # 1xKing Ymiron
+boss 1346 392.8 -286.8 109.3 radius=0.0 entry=26861 spawns=126255 hold=392.5,-343.0,103.9 stay=1 fight=392.5,-327.0,103.9 # 1xKing Ymiron
 node 1346 392.5 -287.2 109.3
 boss 455 296.6 -346.1 90.6 radius=0.0 entry=29281,26668 spawns=126115 from=312.6,-291.2,104.7 hold=312.6,-291.2,104.7  # Svala
 object 770 238.5 -460.8 105.5 entry=188593  # Gortok's sphere
