@@ -1298,7 +1298,18 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // navmesh island of its own, with the Twilight hall's floor on another, so a polygon is under it while every
     // move is still refused (runs 1981, 2401, 2402 - the 826-947 yd stalls).
     if (!moved && bot->movespline->Finalized())
+    {
         moved = StepTowards(toTarget ? approach.GetPositionX() : next->x, toTarget ? approach.GetPositionY() : next->y);
+        // Diagnostic, every time: whether this step is taken while the last accepted move is merely still on its
+        // clock (stopped short by something else, drinking for one) and not because every path was refused - the
+        // suspected second half of the 45 s on the ramp under Utgarde Pinnacle's pack 650.
+        if (moved)
+            LOG_DEBUG("playerbots", "dungeon-run bot={} straight step item={} to={} at=({:.1f},{:.1f},{:.1f}) "
+                      "towards=({:.1f},{:.1f}) last_move_on_clock={}", bot->GetName(), index,
+                      toTarget ? "target" : "node", bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                      toTarget ? approach.GetPositionX() : next->x, toTarget ? approach.GetPositionY() : next->y,
+                      IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL));
+    }
     // Where the walk really goes, and unthrottled when that jumps while walking at the pack: the leader ran up and
     // down a ramp for 45 s under Utgarde Pinnacle's pack 650 with one line in ten seconds and no place in it.
     bool const turned = toTarget && moved && wasGoing.GetExactDist(lastMove.lastMoveToX, lastMove.lastMoveToY,
