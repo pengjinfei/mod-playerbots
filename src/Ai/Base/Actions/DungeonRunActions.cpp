@@ -92,6 +92,16 @@ bool DungeonRunAdvanceAction::isUseful()
            DungeonRouteMgr::instance().Get(bot->GetMapId());
 }
 
+// A boss the route gives no hold for is fought where it stands, as a party does. Pulled like trash it is brought to the
+// pull position, where the others wait on one point: once the leader's stop lay outside his aggro radius Ingvar was
+// pulled every time, his Cleave hit the party in 14 of 15 pulls and his Smash killed the healer (Utgarde Keep, q13
+// realm 3, wipe); walked up to, 0 of 30. Only the boss itself: trash listed with it is still pulled.
+static bool BossFoughtWhereItStands(DungeonRouteItem const& item, Unit const* target)
+{
+    return item.boss && !item.hold && !item.fight && !item.stay &&
+           std::find(item.bossEntries.begin(), item.bossEntries.end(), target->GetEntry()) != item.bossEntries.end();
+}
+
 bool DungeonRunAdvanceAction::Execute(Event /*event*/)
 {
     DungeonRoute const* route = DungeonRouteMgr::instance().Get(bot->GetMapId());
@@ -1151,7 +1161,9 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 pullUnit = best;
         }
         uint32& attempts = _pullAttempts[index];
-        ++attempts;
+        // Walking up to a boss this comes by every tick until it fights: one attempt, not one a tick.
+        if (!BossFoughtWhereItStands(*item, pullUnit) || AI_VALUE(Unit*, "current target") != pullUnit)
+            ++attempts;
         LOG_DEBUG("playerbots", "dungeon-run bot={} pull item={} along={:.0f} target={} attempt={} progress={:.0f}",
                   bot->GetName(), index, item->along, pullUnit->GetName(), attempts, progress);
         return Pull(*route, *item, pullUnit, progress);
@@ -1714,6 +1726,8 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
     // where the group waits; the pull ended at once as arrived, she never aggroes on sight, and both stood there until
     // the run was called off (home-mbp run 100284, realms 4 and 7).
     if (!target->IsInCombat() && bot->IsWithinMeleeRange(target))
+        return attackHere();
+    if (BossFoughtWhereItStands(item, target))
         return attackHere();
 
     // Only a node on the leader's floor: below a drop the nodes behind are 360 yd up, and a pull back to one sent
