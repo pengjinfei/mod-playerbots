@@ -721,6 +721,7 @@ protected:
     Position jumpDestination = Position();
     uint32 nextTransportCheck = 0;
     bool spellInterruptRequested = false;
+    bool _satThroughDelay = false;  // sat through the last update with a long delay pending: a drink or a meal
 };
 
 #endif

@@ -49,18 +49,22 @@ bool YmironBaneStopAttackAction::Execute(Event /*event*/)
 
 bool YmironBaneStepOutAction::Execute(Event /*event*/)
 {
-    Unit* boss = YmironBaneUp(bot);
+    float clear = 0.0f;
+    Unit* boss = StepOutBoss(botAI, bot, clear);
     if (!boss)
         return false;
 
-    // Straight out from Ymiron first, then turning off that line, to 2 yd past the edge of Bane.
+    // Straight out from the boss first, then turning off that line, to 2 yd past the edge of what it does.
     float const out = boss->GetAngle(bot);
     for (float turn : { 0.0f, 0.785f, -0.785f, 1.571f, -1.571f })
     {
-        float const x = boss->GetPositionX() + (YMIRON_BANE_CLEAR + 2.0f) * std::cos(out + turn);
-        float const y = boss->GetPositionY() + (YMIRON_BANE_CLEAR + 2.0f) * std::sin(out + turn);
+        float const x = boss->GetPositionX() + (clear + 2.0f) * std::cos(out + turn);
+        float const y = boss->GetPositionY() + (clear + 2.0f) * std::sin(out + turn);
         float stepX, stepY, stepZ;
-        if (!EncounterHelpers::CanTakeStepTowards(bot, x, y, 2.0f * YMIRON_BANE_CLEAR + 4.0f, stepX, stepY, stepZ))
+        if (!EncounterHelpers::CanTakeStepTowards(bot, x, y, 2.0f * clear + 4.0f, stepX, stepY, stepZ))
+            continue;
+        // Not a step that gains nothing: cornered, it would be taken every tick, in place of the healer's heals.
+        if (boss->GetExactDist2d(stepX, stepY) < bot->GetExactDist2d(boss) + 1.0f)
             continue;
         return MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true,
                       MovementPriority::MOVEMENT_FORCED);

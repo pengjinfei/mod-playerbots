@@ -624,7 +624,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     // Drinking sleeps the AI for up to 27 s and nothing woke it when the group was jumped: the priest sat for 19 s
     // with full mana and healed nobody while four elites killed the party (Ahn'kahet pack 273, realm 2 run 2457).
     // Attackers, not the combat flag: that lingers for seconds after a fight and would stand every drink up.
-    if (nextAICheckDelay > 1000 && bot->IsSitState() && bot->IsAlive())
+    bool const sitting = bot->IsSitState();
+    if (nextAICheckDelay > 1000 && sitting && bot->IsAlive())
     {
         if (IsGroupJumped())
         {
@@ -632,6 +633,17 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
             bot->SetStandState(UNIT_STAND_STATE_STAND);
         }
     }
+    // Nor when what it sat for was broken off: damage stands a drinker up and ends the drink, but not the delay, and
+    // damage with nobody attacking (a patch on the ground) is not a jump either. The shaman sat down in a Freezing
+    // Cloud in Utgarde Pinnacle, the first tick stood it up, and it stood there three more ticks without one AI
+    // update until it died (heroic-unified-2026-12-16 p5 realm 2, 1040 s).
+    else if (nextAICheckDelay > 1000 && !sitting && _satThroughDelay && bot->IsAlive())
+    {
+        LOG_DEBUG("playerbots", "drink-wake bot={} stood up with {} ms of the delay left", bot->GetName(),
+                  nextAICheckDelay);
+        nextAICheckDelay = 0;
+    }
+    _satThroughDelay = sitting && nextAICheckDelay > 1000;
 
     // Bots send no movement opcodes, so m_lastFallZ stays frozen and Player::IsFalling() (a Z test
     // against it) blocks LFG teleports. Unit::IsFalling() is the flag test, so real falls keep theirs.

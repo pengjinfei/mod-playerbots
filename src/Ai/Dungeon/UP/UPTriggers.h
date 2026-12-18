@@ -206,7 +206,18 @@ public:
 // in 40 runs, all but one melee). Everyone but the tank steps out of it while Bane is up.
 Unit* YmironBaneUp(Player* bot);
 constexpr float YMIRON_BANE_CLEAR = 11.0f;
+// The boss a member steps away from right now and how far, or nullptr.
+// Ymiron, by everyone but the tank while Bane is up - and by casters and the healer all fight: the reflect often
+// lands in the instant Bane goes up, before anyone has stepped, and the tank brings him to where the party waited,
+// so in 16 of 60 Banes a caster stood inside it when it began and took up to 22071 in the 5 s; the priest died with
+// him walking past it to a spirit boat (heroic-unified-2026-12-16 fix9, p5 realm 7).
+// Gortok Palehoof, by casters and the healer: Arcing Smash (48260) is a 10 yd cone at his victim, and he too is
+// fought on the spot the party waited at, 8 hits on casters standing on the tank in 22 runs and a mage dead (q9
+// realm 2).
+Unit* StepOutBoss(PlayerbotAI* botAI, Player* bot, float& clear);
+constexpr float GORTOK_SMASH_RADIUS = 10.0f;
 
+// StepOutBoss() within its range: Ymiron's Bane, and Gortok's Arcing Smash for those who need not stand in it.
 class YmironBaneStepOutTrigger : public Trigger
 {
 public:

@@ -23,6 +23,46 @@
 #include "ScriptMgr.h"
 #include "SpellDefines.h"
 
+// The stop short of a pack on the way the leader walks to it: back from the pack along the path to `target`, the
+// first path point `shortOf` away from every one of `members`. Only for a whole path; false leaves `stop` alone.
+// The stop used to be a point on the straight line from the pack to the leader at the pack's height. Under Utgarde
+// Pinnacle's pack 650, which stands on a platform the leader reaches by a ramp winding up below it, that point hung
+// in the air off the platform's edge: the move to it was resolved to the floor 30 yd below, the leader walked down
+// the ramp, stood under the stop, took the pack itself as the goal and walked up again - 1 to 21 times a run, and
+// the pack was given up in 7 of 44 runs (heroic-unified-2026-12-16 fix9).
+static bool StopShortOnPath(Player* bot, Unit* target, std::vector<Position> const& members, float shortOf,
+                            float drop, Position& stop)
+{
+    PathGenerator path(bot);
+    if (!path.CalculatePath(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false) ||
+        path.GetPathType() != PATHFIND_NORMAL || path.GetPath().size() < 2)
+        return false;
+    Movement::PointsArray const& points = path.GetPath();
+    auto const clear = [&](G3D::Vector3 const& point)
+    {
+        for (Position const& member : members)
+            if (member.GetExactDist(point.x, point.y, point.z) < shortOf)
+                return false;
+        return true;
+    };
+    // Whole path points only (4 yd apart, each on the ground): a point between two can lie half a yard off the
+    // ground at a ramp's end, and the move there is then resolved to another floor.
+    for (std::size_t i = points.size() - 1; i > 0; --i)
+    {
+        if (!clear(points[i]))
+            continue;
+        // Not a way through a pit the navmesh has and the floor has not: a stop on a ramp lies between the two
+        // heights.
+        if (points[i].z < std::min(bot->GetPositionZ(), target->GetPositionZ()) - drop)
+            return false;
+        stop.Relocate(points[i].x, points[i].y, points[i].z);
+        return true;
+    }
+    // Inside that range of a member already: where the leader stands, and the caller walks on at the pack.
+    stop.Relocate(points.front().x, points.front().y, points.front().z);
+    return true;
+}
+
 // The route's awaited creature (await=) alive within the item's radius, nearest the bot: a Violet Hold portal open.
 static Creature* AwaitedCreature(Player* bot, DungeonRouteItem const& item, float sight)
 {
@@ -1181,6 +1221,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // A wave's member whose stop short lay in a pool under its ledge: from the middle of the room, straight at it -
     // the path up the ramps is whole from there.
     bool const direct = item->repeat && target && _waveDirect.count(target->GetGUID());
+    bool onPath = false;
     if (toTarget && target && distance > pullDistance && !direct)
     {
         float const angle = target->GetAngle(bot);
@@ -1193,6 +1234,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // Short of every member, not only the one walked at: a spread pack's steward stood 5 yd nearer the leader,
         // 15 yd from the stop, and pulled the pack before the leader did (run 1939).
         float deficit = 0.0f;
+        std::vector<Position> members{ target->GetPosition() };
         if (Map* map = bot->GetMap())
             for (uint32 spawnId : item->spawnIds)
             {
@@ -1202,7 +1244,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 // 2205).
                 for (auto itr = bounds.first; itr != bounds.second; ++itr)
                     if (itr->second && itr->second->IsAlive() && bot->IsValidAttackTarget(itr->second))
+                    {
                         deficit = std::max(deficit, shortOf - itr->second->GetExactDist2d(x, y));
+                        members.push_back(itr->second->GetPosition());
+                    }
             }
         x += deficit * std::cos(angle);
         y += deficit * std::sin(angle);
@@ -1210,6 +1255,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // search found the void under the map and the tank walked straight down through the ledge (run 1968). The
         // path search puts the point on the navmesh.
         approach.Relocate(x, y, target->GetPositionZ());
+        // On the way the leader walks there, where that way is whole; the point on the straight line only without.
+        onPath = StopShortOnPath(bot, target, members, shortOf, STOP_LEVEL_DROP, approach);
         // On the pack's level: a stop over a hole puts the path's end on the floor below. The stop past Taldaram's
         // second ramp lay over the space under it; the navmesh took the tank down to z -23, from where no path
         // led back up, and the run stood still (Ahn'kahet, run 2050). Above it alike: a stop over the cave tunnel
@@ -1220,8 +1267,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // and fell 213 yd (run 2206). Inside a floor as well: the stop short of a Scourge Hulk in Svala's hall lay in
         // the floor of the walkway 18 yd over it, and the tank sank into it and fell to z -176 (Utgarde Pinnacle,
         // my-mac run 100192).
-        bool onLevel = false;
-        for (uint32 step = 0; step < STOP_LEVEL_TRIES; ++step)
+        bool onLevel = onPath;
+        for (uint32 step = 0; !onLevel && step < STOP_LEVEL_TRIES; ++step)
         {
             PathGenerator path(bot);
             if (!path.CalculatePath(approach.GetPositionX(), approach.GetPositionY(), approach.GetPositionZ(), false) ||
@@ -1244,7 +1291,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         if (!onLevel)
             approach.Relocate(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
         // Already at the stop and still out of reach: on at the member, as out of sight there.
-        if (bot->GetExactDist2d(approach.GetPositionX(), approach.GetPositionY()) < STOP_REACHED)
+        // A stop on the path has its own height, and under a winding ramp the leader passes below it.
+        // Standing still under it is at it all the same: the move there was resolved to the floor below.
+        bool const under = bot->GetExactDist2d(approach.GetPositionX(), approach.GetPositionY()) < STOP_REACHED;
+        if (onPath ? bot->GetExactDist(approach) < STOP_REACHED || (under && bot->movespline->Finalized()) : under)
             approach = destination;
     }
     LastMovement const& lastMove = AI_VALUE(LastMovement&, "last movement");
@@ -1297,18 +1347,23 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // alone. It is not only off the navmesh that this matters: on Taldaram's lowered platform the leader stands on a
     // navmesh island of its own, with the Twilight hall's floor on another, so a polygon is under it while every
     // move is still refused (runs 1981, 2401, 2402 - the 826-947 yd stalls).
-    if (!moved && bot->movespline->Finalized())
+    // Not while the last accepted move is still on its clock: then the moves above were not refused, the leader was
+    // stopped short by something else. 135 of 139 straight steps in 22 Utgarde Pinnacle runs were that - the leader
+    // short of mana, the drink stopping it to sit down and this step walking it on before it sat, tick after tick;
+    // on a ramp the step straight at a pack overhead goes down the ramp (heroic-unified-2026-12-16 fix9).
+    // A few ticks of that and the step is taken after all: an accepted move can also go nowhere (a path that ends
+    // where it starts), and the drink sits down on the first tick it is let.
+    bool const stopped = !moved && bot->movespline->Finalized();
+    bool const onClock = stopped && IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL);
+    _stoppedOnClock = onClock ? _stoppedOnClock + 1 : 0;
+    if (stopped && (!onClock || _stoppedOnClock > STOPPED_ON_CLOCK_TICKS))
     {
         moved = StepTowards(toTarget ? approach.GetPositionX() : next->x, toTarget ? approach.GetPositionY() : next->y);
-        // Diagnostic, every time: whether this step is taken while the last accepted move is merely still on its
-        // clock (stopped short by something else, drinking for one) and not because every path was refused - the
-        // suspected second half of the 45 s on the ramp under Utgarde Pinnacle's pack 650.
         if (moved)
             LOG_DEBUG("playerbots", "dungeon-run bot={} straight step item={} to={} at=({:.1f},{:.1f},{:.1f}) "
-                      "towards=({:.1f},{:.1f}) last_move_on_clock={}", bot->GetName(), index,
-                      toTarget ? "target" : "node", bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-                      toTarget ? approach.GetPositionX() : next->x, toTarget ? approach.GetPositionY() : next->y,
-                      IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL));
+                      "towards=({:.1f},{:.1f})", bot->GetName(), index, toTarget ? "target" : "node",
+                      bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                      toTarget ? approach.GetPositionX() : next->x, toTarget ? approach.GetPositionY() : next->y);
     }
     // Where the walk really goes, and unthrottled when that jumps while walking at the pack: the leader ran up and
     // down a ramp for 45 s under Utgarde Pinnacle's pack 650 with one line in ten seconds and no place in it.
@@ -1316,10 +1371,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                                                                    lastMove.lastMoveToZ) > APPROACH_TURN;
     if (turned || TraceDue())
         LOG_DEBUG("playerbots", "dungeon-run bot={} approach item={} target={} dist={:.1f} los={} to={} moved={} "
-                  "progress={:.0f} at=({:.1f},{:.1f},{:.1f}) going=({:.1f},{:.1f},{:.1f}){}", bot->GetName(), index,
+                  "progress={:.0f} at=({:.1f},{:.1f},{:.1f}) going=({:.1f},{:.1f},{:.1f}){}{}", bot->GetName(), index,
                   name, distance, target ? bot->IsWithinLOSInMap(target) : true, toTarget ? "target" : "node", moved,
                   progress, bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), lastMove.lastMoveToX,
-                  lastMove.lastMoveToY, lastMove.lastMoveToZ, turned ? " turned" : "");
+                  lastMove.lastMoveToY, lastMove.lastMoveToZ, onPath ? " stop=path" : "", turned ? " turned" : "");
     return moved;
 }
 

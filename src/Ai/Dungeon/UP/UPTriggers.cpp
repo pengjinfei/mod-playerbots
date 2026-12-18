@@ -156,12 +156,27 @@ Unit* YmironBaneUp(Player* bot)
     return boss;
 }
 
-bool YmironBaneStepOutTrigger::IsActive()
+Unit* StepOutBoss(PlayerbotAI* botAI, Player* bot, float& clear)
 {
     if (botAI->IsTank(bot))
-        return false;
-    Unit* boss = YmironBaneUp(bot);
-    return boss && bot->GetExactDist2d(boss) < YMIRON_BANE_CLEAR;
+        return nullptr;
+    clear = YMIRON_BANE_CLEAR;
+    if (Unit* baned = YmironBaneUp(bot))
+        return baned;
+    if (!botAI->IsRanged(bot))
+        return nullptr;
+    Unit* boss = FindThreatTarget(bot, "king ymiron");
+    if (!boss && (boss = FindThreatTarget(bot, "gortok palehoof")))
+        clear = GORTOK_SMASH_RADIUS + boss->GetCombatReach() + bot->GetCombatReach();
+    // Not from a boss that is on the member itself: running would take it from the tank.
+    return boss && boss->GetVictim() != bot ? boss : nullptr;
+}
+
+bool YmironBaneStepOutTrigger::IsActive()
+{
+    float clear = 0.0f;
+    Unit* boss = StepOutBoss(botAI, bot, clear);
+    return boss && bot->GetExactDist2d(boss) < clear;
 }
 
 GameObject* SkadiNearestLauncher(Player* bot)

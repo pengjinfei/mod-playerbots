@@ -94,6 +94,7 @@ private:
     static constexpr float STOP_LEVEL_DROP = 6.0f;       // ...while the path ends this far below the pack
     static constexpr float DROP_AT_RIM = 4.0f;            // this close to a drop's rim point, jump over the edge
     static constexpr float NEAR_TARGET = 40.0f;           // a pack this near and nearer than the next node: at it
+    static constexpr uint32 STOPPED_ON_CLOCK_TICKS = 3;   // that many such ticks before the straight step is taken
     static constexpr float STOP_REACHED = 3.0f;           // this close to the stop short of a pack, walk on at it
     static constexpr float CROSS_AT_START = 4.0f;         // this close to a walkway's start, walk over it
     static constexpr float CROSS_ARRIVED = 6.0f;          // this close to its end, across
@@ -193,6 +194,7 @@ private:
     uint32 _approachItem = UINT32_MAX;  // item being walked to, best distance reached, since when
     float _approachBest = 0.0f;
     uint32 _approachSinceMs = 0;
+    uint32 _stoppedOnClock = 0;  // ticks in a row the leader stood with its last move still on the clock
     uint32 _lastApproachTickMs = 0;
     uint32 _stuckItem = UINT32_MAX;  // variant G: the three members under test
     float _stuckProgress = 0.0f;
