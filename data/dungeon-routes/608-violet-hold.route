@@ -29,4 +29,7 @@ summoned 91 1892.3 805.7 38.4 radius=70 repeat=1 hold=1892.3,805.7,38.4 await=31
 # check 6 s after he summoned them, and his first Arcane Barrage Volley under Arcane Power hit everyone for 13-20k:
 # 7 wipes out of 7 (vh-wave-2026-12-07). From the rim they need about 10 s, past that first volley. Listed after the
 # waves so that with nothing in the room the group still waits in the middle.
-summoned 91 1917.5 829.0 38.7 radius=70 repeat=1 hold=1917.5,829.0,38.7 entry=29266 # Xevozz
+# The others wait up the stairs behind the tank, 14 yd from where he is fought and in sight of it, as casters stand
+# back from a boss the spheres come to: gathered on the fight point they stood 3-8 yd from him, and each sphere's
+# Arcane Explosion (59477, 8 yd) hit them 16-23 times a fight (hu2 realm 1, the shaman dead of two and a volley).
+summoned 91 1917.5 829.0 38.7 radius=70 repeat=1 hold=1930.0,827.0,46.2 stay=1 fight=1917.5,829.0,38.7 entry=29266 # Xevozz
