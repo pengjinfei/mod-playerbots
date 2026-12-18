@@ -48,10 +48,13 @@ node 520 242.2 -354.4 80.7
 node 537 239.6 -370.2 75.1
 node 553 243.2 -385.4 75.1
 pack 561 228.1 -399.8 75.2 radius=3.1 side=0 elite=3 spawns=126076,126080,126085 # 1xYmirjar Savage, 1xYmirjar Flesh Hunter, 1xBloodthirsty Tundra Wolf
+# Beside the foot of the ramp, a floor below where the skeleton passes it (606 yd): cleared from the ground floor
+# before the climb. Taken after pack 602 upstairs, a member cutting the corner woke it while the tank fought above
+# (16 of 170 runs; p14 realm 3, rogue dead).
+pack 565 265.1 -378.8 75.1 radius=2.6 side=0 elite=2 spawns=126075,126077 # 2xYmirjar Savage
 node 570 252.1 -396.9 77.3
 node 589 267.8 -396.2 88.0
 pack 602 280.4 -382.5 90.2 radius=2.2 side=0 elite=3 spawns=126083,126087,126088 # 1xYmirjar Flesh Hunter, 2xBloodthirsty Tundra Wolf
-pack 606 265.1 -378.8 75.1 radius=2.6 side=0 elite=2 spawns=126075,126077 # 2xYmirjar Savage
 node 606 271.4 -387.2 90.9
 node 625 255.8 -385.7 101.5
 node 642 243.8 -395.2 104.7
