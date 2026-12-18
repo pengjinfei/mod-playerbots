@@ -80,7 +80,6 @@ bool VioletHoldAddsDue(Creature* portal, int64 lead = 5);  // lead: seconds befo
 static constexpr float VH_PORTAL_CLEAR = 12.0f;  // closer than this to a portal: step off
 static constexpr float VH_PORTAL_STAND = 16.0f;  // to a point this far from it
 static constexpr float VH_PORTAL_AWAIT = 30.0f;  // out of combat, a portal this close is waited for off it
-static constexpr float VH_TANK_APPROACH = 20.0f;
 static constexpr float VH_GROUP_RANGE = 35.0f;
 bool VioletHoldAddsOnPlayer(Player* bot);
 // An elite portal goes invisible once the squad is out. There is no further wave there to avoid.

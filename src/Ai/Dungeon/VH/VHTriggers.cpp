@@ -165,7 +165,10 @@ bool PortalSpawnTrigger::IsActive()
 
 bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank)
 {
-    if (!portal || !tank || tank->GetExactDist(portal) > VH_TANK_APPROACH || tank->GetDistance(bot) > VH_GROUP_RANGE)
+    // The tank anywhere near the portal, not only on it: waiting 20 yd down the ramp to pull a keeper, it had the
+    // group round it at 19-22 yd as the keeper's invaders stepped out, and three of them hit the mage at once (wy1
+    // realm 2, dead). Off the portal the others are behind the tank.
+    if (!portal || !tank || tank->GetExactDist(portal) > VH_PORTAL_AWAIT || tank->GetDistance(bot) > VH_GROUP_RANGE)
         return false;
     if (!tank->IsInCombat())
         return true;
