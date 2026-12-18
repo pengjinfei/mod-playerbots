@@ -81,7 +81,11 @@ bool YmironBaneStepOutAction::Execute(Event /*event*/)
         }
         if (MoveTo(bot->GetMapId(), stepX, stepY, stepZ, false, false, false, true, MovementPriority::MOVEMENT_FORCED))
             return true;
-        refused += " move";
+        // Which of MoveTo's first three refusals, in its order; "move" is what comes after them (floor, path).
+        refused += !IsMovingAllowed()                                         ? " blocked"
+                   : IsDuplicateMove(stepX, stepY, stepZ)                     ? " duplicate"
+                   : IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED) ? " pending"
+                                                                             : " move";
     }
     // Diagnostic: with Bane up Ymiron walked to a spirit boat past the priest and the shaman, and this failed for 6 s
     // before it moved them (q10 realm 5, 1528-1534 s).

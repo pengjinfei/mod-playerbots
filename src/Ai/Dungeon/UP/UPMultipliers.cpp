@@ -163,3 +163,13 @@ float YmironMultiplier::GetValue(Action* action)
     }
     return 1.0f;
 }
+
+float BerserkerTremorMultiplier::GetValue(Action* action)
+{
+    if (!BerserkerFearNear(botAI, bot))
+        return 1.0f;
+    // Call of the Elements sets the whole bar, its earth totem too.
+    std::string const name = action->getName();
+    return name == "strength of earth totem" || name == "stoneskin totem" || name == "call of the elements" ? 0.0f
+                                                                                                          : 1.0f;
+}

@@ -962,6 +962,16 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         if (bot->GetExactDist2d(item->fromX, item->fromY) > 3.0f ||
             std::fabs(bot->GetPositionZ() - item->fromZ) > SPOT_HEIGHT_TOLERANCE)
         {
+            // The wait for a patrol is where the group holds, not out at the spot. Utgarde Pinnacle's lower hall: the
+            // spot is 19-21 yd from the patrol's path, and in 81 runs of 138 the two Berserkers walked up to the tank
+            // waiting on it and called the pack beside them - three Terrifys, the tank feared into the next pack (q15
+            // realm 8, 4 deaths). On every approach, a retry after the crowd-control gate too, and anywhere within the
+            // hold's arrival range, where the hold step leaves the leader. Farther out the leader walks on: the same
+            // test waits at the spot, as before.
+            if (item->hold && PatrolNotWalkedOff(*item, index, target) &&
+                bot->GetExactDist(item->holdX, item->holdY, item->holdZ) <= HOLD_ARRIVED)
+                return !AtHold(*item) && MoveTo(bot->GetMapId(), item->holdX, item->holdY, item->holdZ, false, false,
+                                                false, false, MovementPriority::MOVEMENT_NORMAL);
             if (MoveTo(bot->GetMapId(), item->fromX, item->fromY, item->fromZ, false, false, false, false,
                        MovementPriority::MOVEMENT_NORMAL))
                 return true;
@@ -1034,31 +1044,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // south Belcher on the near half of its loop, 7 yd from the north corner's tormentor, came within 2-7 s with the
     // tormentors of the west corner behind it - 6 wipes (my-mac runs 100063-100098). Far off alone was not enough: let
     // go at 17 yd on its way back, it was there 2 s after the pull (run 100099).
-    if (target && item->clearSpawn && _ccGateTarget != target->GetGUID())
-    {
-        auto const bounds = bot->GetMap()->GetCreatureBySpawnIdStore().equal_range(item->clearSpawn);
-        for (auto itr = bounds.first; itr != bounds.second; ++itr)
-        {
-            Creature* patrol = itr->second;
-            if (!patrol || !patrol->IsAlive() || patrol->IsInCombat())
-                continue;
-            float const distance = patrol->GetExactDist2d(item->x, item->y);
-            bool const measured = _clearItem == index;
-            bool const away = measured && distance >= item->clearDistance && distance >= _clearLastDist - 0.1f;
-            _clearItem = index;
-            _clearLastDist = distance;
-            if (away)
-            {
-                LOG_DEBUG("playerbots", "dungeon-run bot={} {} walking off item={} dist={:.1f}: pull", bot->GetName(),
-                          patrol->GetName(), index, distance);
-                continue;
-            }
-            if (TraceDue())
-                LOG_DEBUG("playerbots", "dungeon-run bot={} waiting for {} to walk off item={} dist={:.1f}",
-                          bot->GetName(), patrol->GetName(), index, distance);
-            return false;
-        }
-    }
+    if (target && _ccGateTarget != target->GetGUID() && PatrolNotWalkedOff(*item, index, target))
+        return false;
     // Nothing to show for a whole window while the group stands ready and nobody fights. The harness' stall watchdog
     // cannot see this shape: the tank keeps moving a few yards every tick, which is progress to it while the run goes
     // nowhere (Ahn'kahet, run 2402: 84 minutes of "approach item=41 ... moved=true" 150 yd from the pack it was after,
@@ -2648,6 +2635,35 @@ Unit* DungeonRunAdvanceAction::BossSummon(DungeonRouteItem const& item) const
             best = creature;
     }
     return best;
+}
+
+bool DungeonRunAdvanceAction::PatrolNotWalkedOff(DungeonRouteItem const& item, uint32 index, Unit* target)
+{
+    if (!target || !item.clearSpawn)
+        return false;
+    auto const bounds = bot->GetMap()->GetCreatureBySpawnIdStore().equal_range(item.clearSpawn);
+    for (auto itr = bounds.first; itr != bounds.second; ++itr)
+    {
+        Creature* patrol = itr->second;
+        if (!patrol || !patrol->IsAlive() || patrol->IsInCombat())
+            continue;
+        float const distance = patrol->GetExactDist2d(item.x, item.y);
+        bool const measured = _clearItem == index;
+        bool const away = measured && distance >= item.clearDistance && distance >= _clearLastDist - 0.1f;
+        _clearItem = index;
+        _clearLastDist = distance;
+        if (away)
+        {
+            LOG_DEBUG("playerbots", "dungeon-run bot={} {} walking off item={} dist={:.1f}: pull", bot->GetName(),
+                      patrol->GetName(), index, distance);
+            continue;
+        }
+        if (TraceDue())
+            LOG_DEBUG("playerbots", "dungeon-run bot={} waiting for {} to walk off item={} dist={:.1f}",
+                      bot->GetName(), patrol->GetName(), index, distance);
+        return true;
+    }
+    return false;
 }
 
 // Over the hold counts as at it, as over a pull spot: Pit of Saron's ambush hold written at z 516 lies in a hole of the

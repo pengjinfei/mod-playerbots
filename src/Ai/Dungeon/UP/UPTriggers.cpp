@@ -91,6 +91,21 @@ bool SkadiWhirlwindTrigger::IsActive()
     return boss && boss->HasAura(SPELL_SKADI_WHIRLWIND);
 }
 
+bool BerserkerFearNear(PlayerbotAI* botAI, Player* bot)
+{
+    if (bot->getClass() != CLASS_SHAMAN)
+        return false;
+    for (ObjectGuid guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+        if (guid.GetEntry() == NPC_YMIRJAR_BERSERKER)
+            return true;
+    return false;
+}
+
+bool BerserkerTremorTrigger::IsActive()
+{
+    return BerserkerFearNear(botAI, bot) && !AI_VALUE2(bool, "has totem", "tremor totem");
+}
+
 bool YmironBaneTrigger::IsActive()
 {
     Unit* boss = FindThreatTarget(bot, "king ymiron");

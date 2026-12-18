@@ -30,4 +30,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+// The class keeps one earth totem (Strength of Earth) and sets it again over any other: not over the Tremor Totem
+// while a Berserker is fought.
+class BerserkerTremorMultiplier : public Multiplier
+{
+public:
+    BerserkerTremorMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ymirjar berserker tremor") {}
+    float GetValue(Action* action) override;
+};
+
 #endif

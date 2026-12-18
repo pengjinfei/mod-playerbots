@@ -44,6 +44,10 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("wolf fixate on priest hurt",
         { NextAction("flash heal", ACTION_RAID + 5) }));
 
+    // Ymirjar Berserkers: the shaman's Tremor Totem against Terrify
+    triggers.push_back(new TriggerNode("ymirjar berserker tremor",
+        { NextAction("tremor totem", ACTION_RAID + 1) }));
+
     // King Ymiron
     triggers.push_back(new TriggerNode("ymiron bane",
         { NextAction("ymiron bane stop attack", ACTION_RAID + 5) }));
@@ -56,4 +60,5 @@ void WotlkDungeonUPStrategy::InitMultipliers(std::vector<Multiplier*>& multiplie
     multipliers.push_back(new SkadiMultiplier(botAI));
     multipliers.push_back(new SvalaMultiplier(botAI));
     multipliers.push_back(new YmironMultiplier(botAI));
+    multipliers.push_back(new BerserkerTremorMultiplier(botAI));
 }

@@ -22,6 +22,7 @@ public:
         creators["wolf fixate on priest"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest;
         creators["wolf fixate on rogue"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_rogue;
         creators["wolf fixate on priest hurt"] = &WotlkDungeonUPTriggerContext::wolf_fixate_on_priest_hurt;
+        creators["ymirjar berserker tremor"] = &WotlkDungeonUPTriggerContext::berserker_tremor;
         creators["ymiron bane"] = &WotlkDungeonUPTriggerContext::bane;
         creators["ymiron bane step out"] = &WotlkDungeonUPTriggerContext::bane_step_out;
         creators["skadi tank pack"] = &WotlkDungeonUPTriggerContext::skadi_tank_pack;
@@ -48,6 +49,7 @@ private:
     {
         return new WolfFixateOnPriestHurtTrigger(botAI);
     }
+    static Trigger* berserker_tremor(PlayerbotAI* botAI) { return new BerserkerTremorTrigger(botAI); }
     static Trigger* bane(PlayerbotAI* botAI) { return new YmironBaneTrigger(botAI); }
     static Trigger* bane_step_out(PlayerbotAI* botAI) { return new YmironBaneStepOutTrigger(botAI); }
     static Trigger* skadi_tank_pack(PlayerbotAI* botAI) { return new SkadiTankPackTrigger(botAI); }

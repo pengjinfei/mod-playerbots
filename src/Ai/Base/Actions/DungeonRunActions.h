@@ -157,6 +157,8 @@ private:
     bool GroupReady(std::string& reason, Player*& dead, Player*& fighting) const;
     bool GroupFighting() const;
     bool AtHold(DungeonRouteItem const& item) const;  // over the hold point, within the spot height tolerance
+    // clear=: its patrol is still near the pack or not walking away from it
+    bool PatrolNotWalkedOff(DungeonRouteItem const& item, uint32 index, Unit* target);
     // The creature a gossip item talks to: in sight, or for an escort (until=) the one last seen, however far.
     Creature* GossipNpc(DungeonRouteItem const& item);
     // First item on the path (not a side pack, not skipped) with a living, attackable member, or an object still to

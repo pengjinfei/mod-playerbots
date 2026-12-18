@@ -44,6 +44,9 @@ enum UtgardePinnacleIDs
     // Bloodthirsty Tundra Wolf
     SPELL_WOLF_FIXATE               = 49026,
 
+    // Ymirjar Berserker: Terrify (49106), a 4 s fear in a cone, 10-15 s into the fight and every 20-23 s
+    NPC_YMIRJAR_BERSERKER           = 26696,
+
     // King Ymiron
     SPELL_BANE_N                    = 48294,
     SPELL_BANE_H                    = 59301,
@@ -220,6 +223,18 @@ constexpr float YMIRON_BANE_CLEAR = 11.0f;
 // out of the healer's sight, and the shaman died there unhealed (q10 realm 7).
 Unit* StepOutBoss(PlayerbotAI* botAI, Player* bot, float& clear);
 constexpr float GORTOK_SMASH_RADIUS = 10.0f;
+
+// A shaman with a Ymirjar Berserker among the group's attackers. Terrify landed on a member 191 times in 138 runs, 48
+// of them running 15 yd or more, and no Tremor Totem was ever set: the tank, feared with five elites on it, ran into
+// the next pack (heroic-unified-2026-12-16 q15 realm 8, 4 deaths). The totem's pulse every 3 s ends the fear early.
+bool BerserkerFearNear(PlayerbotAI* botAI, Player* bot);
+
+class BerserkerTremorTrigger : public Trigger
+{
+public:
+    BerserkerTremorTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ymirjar berserker tremor") {}
+    bool IsActive() override;
+};
 
 // StepOutBoss() within its range: Ymiron's Bane, and Gortok's Arcing Smash for those who need not stand in it.
 class YmironBaneStepOutTrigger : public Trigger
