@@ -32,4 +32,6 @@ summoned 91 1892.3 805.7 38.4 radius=70 repeat=1 hold=1892.3,805.7,38.4 await=31
 # The others wait up the stairs behind the tank, 14 yd from where he is fought and in sight of it, as casters stand
 # back from a boss the spheres come to: gathered on the fight point they stood 3-8 yd from him, and each sphere's
 # Arcane Explosion (59477, 8 yd) hit them 16-23 times a fight (hu2 realm 1, the shaman dead of two and a volley).
-summoned 91 1917.5 829.0 38.7 radius=70 repeat=1 hold=1930.0,827.0,46.2 stay=1 fight=1917.5,829.0,38.7 entry=29266 # Xevozz
+# Pulled from the fight point: it sees where he stands outside his cell (16.7 yd), the stairs do not, and the hold
+# sees it - a tank walking at him out of the healer's sight would bring the healer down after it.
+summoned 91 1917.5 829.0 38.7 radius=70 repeat=1 hold=1930.0,827.0,46.2 pull=25 from=1917.5,829.0,38.7 stay=1 fight=1917.5,829.0,38.7 entry=29266 # Xevozz

@@ -171,9 +171,9 @@ bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank)
         return true;
     // A healer below the ramp may never enter combat while waiting out of sight of a fighting tank: with the tank
     // on the keeper, only while its next invaders are about to step out, and from far enough off. Walking up then, a
-    // mage reached the tank 2.4 s before them and was the one they went for (hu2 realm 1, dead). 8 s: the walk in
-    // from the ring and out to it again. A healer goes in for a wounded tank.
-    return VioletHoldAddsDue(portal, 8) && bot->GetExactDist(portal) >= VH_ADD_CLEAR &&
+    // mage reached the tank 2.4 s before them and was the one they went for (hu2 realm 1, dead). 10 s: the walk in
+    // from 23 yd, a tick or two to join the fight, and the walk out again. A healer goes in for a wounded tank.
+    return VioletHoldAddsDue(portal, 10) && bot->GetExactDist(portal) >= VH_ADD_CLEAR &&
            !(PlayerbotAI::IsHeal(bot) && tank->GetHealthPct() <= sPlayerbotAIConfig.MediumHealth);
 }
 
