@@ -172,6 +172,10 @@ bool MoveFromPortalAction::MoveOff(Creature* portal, float radius)
     bool const keepSide = bot->GetExactDist2d(portal) > 5.0f;
     bool const checkTank = tank && radius == VH_ADD_STAND && PlayerbotAI::IsHeal(bot);
     float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestDist = -1.0f;
+    // Out of sight, for when nothing on one's own side is in sight and the next invaders are due: at the top of the
+    // south ledge's ramp every point in sight lies across the portal, the move failed tick after tick and the priest
+    // stood 8 yd from the portal as they stepped out (wu5 realm 3, dead; 134 failed moves in that run).
+    float blindX = 0.0f, blindY = 0.0f, blindZ = 0.0f, blindDist = -1.0f;
     for (int i = 0; i < 16; ++i)
     {
         float const angle = i * float(M_PI) / 8.0f;
@@ -185,23 +189,29 @@ bool MoveFromPortalAction::MoveOff(Creature* portal, float radius)
             continue;
         if (!bot->IsInCombat() && tank && tank->GetExactDist(x, y, z) > VH_GROUP_RANGE)
             continue;
-        if (checkTank)
-        {
-            if (!tank->IsWithinLOS(x, y, z))
-                continue;
-        }
-        else if (!bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f, bot->GetPhaseMask(),
-                                                 LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing))
-            continue;
+        bool const seen = checkTank ? tank->IsWithinLOS(x, y, z)
+                                    : bot->GetMap()->isInLineOfSight(x, y, z + 2.0f, px, py, pz + 2.0f,
+                                                                     bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS,
+                                                                     VMAP::ModelIgnoreFlags::Nothing);
         float const dist = side->GetExactDist(x, y, z);
-        if (bestDist < 0.0f || dist < bestDist)
+        if (seen && (bestDist < 0.0f || dist < bestDist))
         {
             bestDist = dist;
             bestX = x;
             bestY = y;
             bestZ = z;
         }
+        else if (!seen && (blindDist < 0.0f || dist < blindDist))
+        {
+            blindDist = dist;
+            blindX = x;
+            blindY = y;
+            blindZ = z;
+        }
     }
+    if (bestDist < 0.0f && radius == VH_ADD_STAND && blindDist >= 0.0f)
+        return MoveTo(bot->GetMapId(), blindX, blindY, blindZ, false, false, false, false,
+                      MovementPriority::MOVEMENT_COMBAT);
     if (bestDist < 0.0f)
         return false;
     return MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
