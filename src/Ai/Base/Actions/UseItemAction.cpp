@@ -307,7 +307,21 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     bot->ClearUnitState(UNIT_STATE_CHASE);
     bot->ClearUnitState(UNIT_STATE_FOLLOW);
 
-    if (bot->isMoving())
+    // Only for what a moving player cannot use: a cast time, a channel, food and drink (and anything without a use
+    // spell). A potion, a mana gem or a healthstone is used on the run: stopped for one, a dodge ended where it was
+    // and the same destination was refused for the next 5 s.
+    bool needsStanding = goTarget || itemTarget;
+    bool hasUseSpell = false;
+    for (_Spell const& use : item->GetTemplate()->Spells)
+    {
+        SpellInfo const* useInfo = use.SpellId > 0 ? sSpellMgr->GetSpellInfo(use.SpellId) : nullptr;
+        if (!useInfo || use.SpellTrigger != ITEM_SPELLTRIGGER_ON_USE)
+            continue;
+        hasUseSpell = true;
+        needsStanding = needsStanding || useInfo->CalcCastTime(bot) > 0 || useInfo->IsChanneled() ||
+                        (useInfo->AuraInterruptFlags & (AURA_INTERRUPT_FLAG_MOVE | AURA_INTERRUPT_FLAG_NOT_SEATED));
+    }
+    if (bot->isMoving() && (needsStanding || !hasUseSpell))
     {
         bot->StopMoving();
         botAI->SetNextCheckDelay(sPlayerbotAIConfig.GlobalCoolDown);
