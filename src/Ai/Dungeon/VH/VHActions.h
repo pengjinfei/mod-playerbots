@@ -35,6 +35,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class OpenOnSquadAction : public Action
+{
+public:
+    OpenOnSquadAction(PlayerbotAI* ai) : Action(ai, "open on squad") {}
+    bool Execute(Event event) override;
+};
+
 class AttackErekemAction : public AttackAction
 {
 public:

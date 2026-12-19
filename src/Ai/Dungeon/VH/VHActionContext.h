@@ -21,6 +21,7 @@ public:
         creators["attack portal keeper"] = &WotlkDungeonVHActionContext::attack_portal_keeper;
         creators["move from portal"] = &WotlkDungeonVHActionContext::move_from_portal;
         creators["await off portal"] = &WotlkDungeonVHActionContext::await_off_portal;
+        creators["open on squad"] = &WotlkDungeonVHActionContext::open_on_squad;
     }
 private:
     static Action* attack_erekem(PlayerbotAI* botAI) { return new AttackErekemAction(botAI); }
@@ -29,6 +30,7 @@ private:
     static Action* attack_portal_keeper(PlayerbotAI* botAI) { return new AttackPortalKeeperAction(botAI); }
     static Action* move_from_portal(PlayerbotAI* botAI) { return new MoveFromPortalAction(botAI); }
     static Action* await_off_portal(PlayerbotAI* botAI) { return new AwaitOffPortalAction(botAI); }
+    static Action* open_on_squad(PlayerbotAI* botAI) { return new OpenOnSquadAction(botAI); }
 };
 
 #endif

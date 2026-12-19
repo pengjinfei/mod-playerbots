@@ -76,6 +76,9 @@ public:
 static constexpr float VH_ADD_CLEAR = 23.0f;  // 20 yd detection + 2 yd spawn offset and a margin
 static constexpr float VH_ADD_STAND = 25.0f;
 bool VioletHoldAddsDue(Creature* portal, int64 lead = 5);  // lead: seconds before the invaders step out
+static constexpr float VH_OPENER_RANGE = 30.0f;  // Avenger's Shield, Hand of Reckoning
+// The nearest invader nothing has engaged yet, within the tank's opener and in its sight.
+Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets);
 
 static constexpr float VH_PORTAL_CLEAR = 12.0f;  // closer than this to a portal: step off
 static constexpr float VH_PORTAL_STAND = 16.0f;  // to a point this far from it
@@ -88,6 +91,17 @@ Creature* VioletHoldOpenPortal(Player* bot, float range);
 Player* VioletHoldTank(Player* bot);
 // A member out of combat waits off this portal for now, not on it with the tank (PortalAwaitTrigger).
 bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank);
+
+// A squad goes for whoever it comes on first, all of it (in squads whose first went for the tank, 26 of the 1326
+// after it went for anyone else; heroic-unified c0-hd1), and on its way to the seal that was a member at the edge of
+// its aggro range in 74 squads of 295 the tank was not standing on: the tank's pull is a Judgement, 10 yd, and in none
+// of the 295 did it cast anything at them first. The tank opens on a squad the tick it is in reach.
+class SquadOpenerTrigger : public Trigger
+{
+public:
+    SquadOpenerTrigger(PlayerbotAI* ai) : Trigger(ai, "squad opener") {}
+    bool IsActive() override;
+};
 
 // Leave the tank at the portal to intercept the next wave. Bring loose adds to the tank.
 class PortalSpawnTrigger : public Trigger

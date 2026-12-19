@@ -13,6 +13,7 @@ void WotlkDungeonVHStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Portals: the keeper first
     triggers.push_back(new TriggerNode("portal keeper",
         { NextAction("attack portal keeper", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("squad opener", { NextAction("open on squad", ACTION_RAID + 2) }));
     float const movePriority = PlayerbotAI::IsHeal(botAI->GetBot()) ? ACTION_MEDIUM_HEAL - 1 : ACTION_MOVE + 5;
     triggers.push_back(new TriggerNode("portal spawn", {NextAction("move from portal", movePriority)}));
     // Just above "follow" (1.0) so it keeps them off the portal the tank waits at, below eating and drinking (4.x).

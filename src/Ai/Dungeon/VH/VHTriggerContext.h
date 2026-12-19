@@ -23,6 +23,7 @@ public:
         creators["portal keeper"] = &WotlkDungeonVHTriggerContext::portal_keeper;
         creators["portal spawn"] = &WotlkDungeonVHTriggerContext::portal_spawn;
         creators["portal await"] = &WotlkDungeonVHTriggerContext::portal_await;
+        creators["squad opener"] = &WotlkDungeonVHTriggerContext::squad_opener;
     }
 private:
     static Trigger* erekem_target(PlayerbotAI* botAI) { return new ErekemTargetTrigger(botAI); }
@@ -33,6 +34,7 @@ private:
     static Trigger* portal_keeper(PlayerbotAI* botAI) { return new PortalKeeperTrigger(botAI); }
     static Trigger* portal_spawn(PlayerbotAI* botAI) { return new PortalSpawnTrigger(botAI); }
     static Trigger* portal_await(PlayerbotAI* botAI) { return new PortalAwaitTrigger(botAI); }
+    static Trigger* squad_opener(PlayerbotAI* botAI) { return new SquadOpenerTrigger(botAI); }
 };
 
 #endif

@@ -31,11 +31,20 @@ float PortalKeeperMultiplier::GetValue(Action* action)
     // the priest, going in to wand it, stood on the portal as they did (c1 realm 8, dead of three hits at once).
     // The portal from as far as the rule reaches (the tank 30 yd from it, the bot 35 yd from the tank): looked for
     // within 30 yd of the bot, the priest and the mage set out from 36 and 44 yd (hd1 realms 7 and 4).
+    // In combat too, to a target at the portal the tank fights on: "move from portal" takes one off it 5 s before a
+    // squad and nothing kept it off, the rogue 25 yd out walked back to the keeper and reached it as the four stepped
+    // out (c1 realm 6, down to 29%; 5 of the 21 squads that went for someone at the portal in c0-hd1).
     if (dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<ReachSpellAction*>(action))
-        return !bot->IsInCombat() && !PlayerbotAI::IsTank(bot) &&
-               VioletHoldAwaitsOffPortal(bot, VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT + VH_GROUP_RANGE),
-                                         VioletHoldTank(bot))
-                   ? 0.0f : 1.0f;
+    {
+        if (PlayerbotAI::IsTank(bot))
+            return 1.0f;
+        Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT + VH_GROUP_RANGE);
+        Player* tank = VioletHoldTank(bot);
+        Unit* target = AI_VALUE(Unit*, "current target");
+        bool const walksIn = !bot->IsInCombat() || (portal && tank && tank->IsInCombat() && target &&
+                                                    target->GetExactDist(portal) < VH_ADD_CLEAR);
+        return walksIn && VioletHoldAwaitsOffPortal(bot, portal, tank) ? 0.0f : 1.0f;
+    }
 
     // Finish the keeper without switching to an add or pulling its reinforcements with area damage.
     if (!dynamic_cast<DpsAssistAction*>(action) && action->getThreatType() != Action::ActionThreatType::Aoe)

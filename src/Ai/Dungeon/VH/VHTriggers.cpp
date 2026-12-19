@@ -107,30 +107,54 @@ bool VioletHoldAddsDue(Creature* portal, int64 lead)
     return age >= interval - lead && (age % interval >= interval - lead || age % interval <= 1);
 }
 
+static bool IsVioletHoldInvader(Unit* unit)
+{
+    // Azure invaders, spellbreakers, binders and mage slayers, including the later waves.
+    switch (unit->GetEntry())
+    {
+        case 30661:
+        case 30961:
+        case 30662:
+        case 30962:
+        case 30663:
+        case 30918:
+        case 30664:
+        case 30963:
+        // Elite squads take the same routes to the seal.
+        case 30666:
+        case 30667:
+        case 30668:
+        case 32191:
+            return true;
+    }
+    return false;
+}
+
 bool VioletHoldAddsOnPlayer(Player* bot)
 {
     for (Unit* attacker : bot->getAttackers())
-    {
-        // Azure invaders, spellbreakers, binders and mage slayers, including the later waves.
-        switch (attacker->GetEntry())
-        {
-            case 30661:
-            case 30961:
-            case 30662:
-            case 30962:
-            case 30663:
-            case 30918:
-            case 30664:
-            case 30963:
-            // Elite squads take the same routes to the seal.
-            case 30666:
-            case 30667:
-            case 30668:
-            case 32191:
-                return true;
-        }
-    }
+        if (IsVioletHoldInvader(attacker))
+            return true;
     return false;
+}
+
+Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets)
+{
+    Unit* nearest = nullptr;
+    for (ObjectGuid const& guid : targets)
+    {
+        Unit* unit = ObjectAccessor::GetUnit(*bot, guid);
+        if (unit && unit->IsAlive() && IsVioletHoldInvader(unit) && !unit->GetVictim() &&
+            bot->GetExactDist(unit) <= VH_OPENER_RANGE &&
+            (!nearest || bot->GetExactDist(unit) < bot->GetExactDist(nearest)))
+            nearest = unit;
+    }
+    return nearest && bot->IsWithinLOSInMap(nearest) ? nearest : nullptr;
+}
+
+bool SquadOpenerTrigger::IsActive()
+{
+    return PlayerbotAI::IsTank(bot) && VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"));
 }
 
 bool PortalSpawnTrigger::IsActive()

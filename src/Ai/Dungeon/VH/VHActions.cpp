@@ -233,4 +233,17 @@ bool AttackPortalKeeperAction::Execute(Event /*event*/)
     return Attack(keeper);
 }
 
+bool OpenOnSquadAction::Execute(Event /*event*/)
+{
+    Unit* invader = VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"));
+    if (!invader)
+        return false;
+    // Whatever the tank's class throws or taunts with from 30 yd; the taunts are off the global cooldown.
+    for (char const* spell :
+         {"avenger's shield", "hand of reckoning", "heroic throw", "taunt", "dark command", "growl"})
+        if (botAI->CanCastSpell(spell, invader) && botAI->CastSpell(spell, invader))
+            return true;
+    return false;
+}
+
 bool MoveFromPortalAction::isPossible() { return bot->CanFreeMove(); }
