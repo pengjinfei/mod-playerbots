@@ -436,6 +436,12 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     if (!ready && !(waveWaiting && getMSTimeDiff(_waveWaitSinceMs, getMSTime()) >=
                                        (wave->waveWaitMs ? wave->waveWaitMs : WAVE_WAIT_MS)))
     {
+        // The walk at an awaited portal is over as well: on its clock the moves to the member below were refused.
+        if (_awaitWalk && (dead || fighting))
+        {
+            stopWalk();
+            _awaitWalk = false;
+        }
         // Go to a member something is fighting out of the leader's sight: the Azure Magus caught the priest 16 yd off
         // the entrance corridor while the others had walked on 40 yd round the corner, and the leader waited there
         // for eight minutes while the priest fought him alone (run 1936).
@@ -537,6 +543,16 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // they stood 60 yd off while the tank waited at the portal, and a mage drinking there was the nearest when its
     // elites stepped out (Violet Hold, vh_keeperback realm 5). Off the portal itself is the dungeon strategy's.
     bool const awaiting = item && item->repeat && !target && AwaitedCreature(bot, *item, SUMMON_SIGHT);
+    // Something to fight while the leader still walks at the awaited portal: that walk is over. Left on its clock,
+    // the next move (to the hold below) was refused and the leader walked on up the ramp past three elites coming
+    // down it, which went for the mage behind (heroic-unified-2026-12-16 a0 realm 1, dead).
+    if (_awaitWalk && target && bot->isMoving())
+    {
+        LOG_DEBUG("playerbots", "dungeon-run bot={} walk to the awaited portal ended item={} target={} dist={:.1f}",
+                  bot->GetName(), index, target->GetName(), bot->GetDistance(target));
+        stopWalk();
+    }
+    _awaitWalk = false;
     if (item && item->hold && (target || waitingForPack) && !GroupFighting() && !awaiting)
     {
         bool const heldHere =
@@ -815,8 +831,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                               bot->GetName(), index, nearest->GetName(), nearest->GetPositionX(),
                               nearest->GetPositionY(), nearest->GetPositionZ(), bot->GetExactDist(nearest));
                 if (bot->GetExactDist(nearest) > AWAIT_ARRIVED)
+                {
+                    _awaitWalk = true;
                     return MoveTo(nearest->GetMapId(), nearest->GetPositionX(), nearest->GetPositionY(),
                                   nearest->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
+                }
                 return false;
             }
         }

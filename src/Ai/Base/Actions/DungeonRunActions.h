@@ -187,6 +187,7 @@ private:
     float _backtrackMinAlong = 0.0f;
     float _backtrackClosest = 0.0f;    // closest aggregate farthest distance in the wait window
     std::set<ObjectGuid> _waveDirect;        // wave members walked straight at (stop short refused)
+    bool _awaitWalk = false;                 // a walk at an awaited creature (await=) may still be on its clock
     uint32 _waitItem = UINT32_MAX;                     // wait being stood, and since when
     uint32 _waitSinceMs = 0;
     uint32 _waitLastMs = 0;                           // last tick stood there; a gap restarts the wait

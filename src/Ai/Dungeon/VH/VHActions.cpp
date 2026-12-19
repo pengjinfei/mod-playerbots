@@ -142,11 +142,6 @@ bool AwaitOffPortalAction::Execute(Event /*event*/)
     float const dist = bot->GetExactDist(portal);
     if (dist >= VH_ADD_CLEAR)
     {
-        // A healer waits where it sees the tank: stopped on the stairs under the east ledge it did not, the tank
-        // fought the keeper unhealed, and at medium health it walked up onto the portal (z2 realm 4, dead).
-        if (PlayerbotAI::IsHeal(bot) && !tank->IsWithinLOSInMap(bot) && MoveOff(portal, VH_ADD_STAND))
-            return true;
-
         // A follow already in progress can carry the bot through the waiting spot and onto the portal.
         if (bot->movespline && !bot->movespline->Finalized() &&
             bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
