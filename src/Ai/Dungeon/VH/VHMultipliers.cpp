@@ -6,6 +6,7 @@
 
 #include "VHMultipliers.h"
 #include "ChooseTargetActions.h"
+#include "FollowActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
@@ -34,15 +35,18 @@ float PortalKeeperMultiplier::GetValue(Action* action)
     // In combat too, to a target at the portal the tank fights on: "move from portal" takes one off it 5 s before a
     // squad and nothing kept it off, the rogue 25 yd out walked back to the keeper and reached it as the four stepped
     // out (c1 realm 6, down to 29%; 5 of the 21 squads that went for someone at the portal in c0-hd1).
-    if (dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<ReachSpellAction*>(action))
+    // And by "follow", to the tank on that keeper: down the ramp the mage lost sight of the keeper, dropped it, and
+    // followed the tank back up 2 s before the squad (wi0 realm 4, down to 11%; the shaman in realm 3, 40%).
+    bool const follows = bot->IsInCombat() && dynamic_cast<FollowAction*>(action);
+    if (follows || dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<ReachSpellAction*>(action))
     {
         if (PlayerbotAI::IsTank(bot))
             return 1.0f;
         Creature* portal = VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT + VH_GROUP_RANGE);
         Player* tank = VioletHoldTank(bot);
-        Unit* target = AI_VALUE(Unit*, "current target");
-        bool const walksIn = !bot->IsInCombat() || (portal && tank && tank->IsInCombat() && target &&
-                                                    target->GetExactDist(portal) < VH_ADD_CLEAR);
+        Unit* to = follows ? tank : AI_VALUE(Unit*, "current target");
+        bool const walksIn = !bot->IsInCombat() || (portal && tank && tank->IsInCombat() && to &&
+                                                    to->GetExactDist(portal) < VH_ADD_CLEAR);
         return walksIn && VioletHoldAwaitsOffPortal(bot, portal, tank) ? 0.0f : 1.0f;
     }
 
