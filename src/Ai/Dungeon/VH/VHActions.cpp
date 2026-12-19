@@ -246,7 +246,13 @@ bool OpenOnSquadAction::Execute(Event /*event*/)
         // one met a Stalker there while the Captain and the Raider came down the other onto the priest (heroic-unified
         // wj0 realm 4, dead; 5 squads in 24 runs split so, 4 onto a non-tank). Met at the foot of the way that passes
         // the group, with the foot of the other inside the opener's range.
-        if (invader->GetPositionZ() > 42.0f && invader->GetPositionX() > 1870.0f && invader->GetPositionY() > 820.0f)
+        // Not with a keeper up there: its squads, one every 20 s, sent the tank back to the foot each time and the
+        // keeper lived 5-16 minutes in 3 of 32 runs, none of 98 keepers over 90 s before (heroic-unified hg, hi).
+        bool keeperUp = false;
+        for (uint32 entry : {NPC_PORTAL_GUARDIAN, NPC_PORTAL_KEEPER_1, NPC_PORTAL_KEEPER_2})
+            keeperUp = keeperUp || bot->FindNearestCreature(entry, 80.0f);
+        if (!keeperUp && invader->GetPositionZ() > 42.0f && invader->GetPositionX() > 1870.0f &&
+            invader->GetPositionY() > 820.0f)
             return bot->GetExactDist2d(1899.0f, 818.0f) < 3.0f ||
                    MoveTo(bot->GetMapId(), 1899.0f, 818.0f, 38.8f, false, false, false, false,
                           MovementPriority::MOVEMENT_FORCED);

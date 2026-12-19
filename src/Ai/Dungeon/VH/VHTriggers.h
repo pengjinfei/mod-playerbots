@@ -78,7 +78,9 @@ static constexpr float VH_ADD_STAND = 25.0f;
 bool VioletHoldAddsDue(Creature* portal, int64 lead = 5);  // lead: seconds before the invaders step out
 static constexpr float VH_OPENER_RANGE = 30.0f;  // Avenger's Shield, Hand of Reckoning
 static constexpr float VH_SQUAD_SIGHT = 60.0f;   // an idle tank goes to meet a squad from here
-// The nearest invader within range that nothing has engaged yet.
+// The invader within range for the tank to take: one on a member who is not a tank first, else the nearest that nothing
+// has engaged. With the keeper just dead the tank walked 45 yd to a squad at the door seal while the keeper's last
+// squad, 21 yd behind it, killed the priest in 2 s (heroic-unified hi0 realm 8).
 Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets, float range);
 
 static constexpr float VH_PORTAL_CLEAR = 12.0f;  // closer than this to a portal: step off

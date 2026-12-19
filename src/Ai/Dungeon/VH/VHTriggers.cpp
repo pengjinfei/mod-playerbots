@@ -140,16 +140,25 @@ bool VioletHoldAddsOnPlayer(Player* bot)
 
 Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets, float range)
 {
-    Unit* nearest = nullptr;
+    Unit* best = nullptr;
+    bool bestOnMember = false;
     for (ObjectGuid const& guid : targets)
     {
         Unit* unit = ObjectAccessor::GetUnit(*bot, guid);
-        if (unit && unit->IsAlive() && IsVioletHoldInvader(unit) && !unit->GetVictim() &&
-            bot->GetExactDist(unit) <= range &&
-            (!nearest || bot->GetExactDist(unit) < bot->GetExactDist(nearest)))
-            nearest = unit;
+        if (!unit || !unit->IsAlive() || !IsVioletHoldInvader(unit) || bot->GetExactDist(unit) > range)
+            continue;
+        Unit* victim = unit->GetVictim();
+        bool const onMember = victim && victim->IsPlayer() && !PlayerbotAI::IsTank(victim->ToPlayer());
+        if (victim && !onMember)
+            continue;
+        if (!best || (onMember && !bestOnMember) ||
+            (onMember == bestOnMember && bot->GetExactDist(unit) < bot->GetExactDist(best)))
+        {
+            best = unit;
+            bestOnMember = onMember;
+        }
     }
-    return nearest;
+    return best;
 }
 
 bool SquadOpenerTrigger::IsActive()
