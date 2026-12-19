@@ -29,30 +29,23 @@ float ColdwraithMultiplier::GetValue(Action* action)
         return 1.0f;
     }
 
-    // Fleeing a tanked Warrior can put the Coldwraith beyond the tank's healer leash.
+    // A healer does not flee a Warrior the tank has: nothing is on her, and the walk comes out of the heals. The ring
+    // of frost under the group, the tank and the priest stepped out to the same spot, the Warriors with them, and she
+    // fled 7 times in the 12 s the tank's cooldowns ran: 7.2k healed where 49 clean ambushes had 17.5k-41.3k, and
+    // the tank died as they ended (heroic-unified lf5 realm 5). Before, only with a Coldwraith out of her reach.
     if (dynamic_cast<FleeAction*>(action) && PlayerbotAI::IsHeal(bot))
     {
         Unit* target = AI_VALUE(Unit*, "current target");
         Unit* tank = AI_VALUE(Unit*, "main tank");
-        if (!tank || !tank->IsPlayer() || !target || target->GetEntry() != NPC_FALLEN_WARRIOR || !target->IsSummon() ||
+        if (!tank || !target || target->GetEntry() != NPC_FALLEN_WARRIOR || !target->IsSummon() ||
             target->GetVictim() != tank)
-            return 1.0f;
-
-        PlayerbotAI* tankAI = GET_PLAYERBOT_AI(tank->ToPlayer());
-        if (!tankAI)
             return 1.0f;
 
         for (Unit* attacker : bot->getAttackers())
             if (attacker->IsWithinMeleeRange(bot))
                 return 1.0f;
 
-        float const margin = tankAI->GetRange("heal") - sPlayerbotAIConfig.FleeDistance;
-        for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
-            if (Unit* unit = botAI->GetUnit(guid))
-                if (unit->GetEntry() == NPC_WRATHBONE_COLDWRAITH && unit->IsAlive() && bot->GetExactDist(unit) > margin)
-                    return 0.0f;
-
-        return 1.0f;
+        return 0.0f;
     }
 
     if (!PlayerbotAI::IsDps(bot))
