@@ -239,9 +239,20 @@ bool OpenOnSquadAction::Execute(Event /*event*/)
     if (!invader)
         return false;
     if (bot->GetExactDist(invader) > VH_OPENER_RANGE || !bot->IsWithinLOSInMap(invader))
-        return !bot->IsInCombat() && MoveTo(invader->GetMapId(), invader->GetPositionX(), invader->GetPositionY(),
-                                            invader->GetPositionZ(), false, false, false, false,
-                                            MovementPriority::MOVEMENT_FORCED);
+    {
+        if (bot->IsInCombat())
+            return false;
+        // The north-east portal's squad comes down two ways, each invader picking its own: the tank that went up the
+        // one met a Stalker there while the Captain and the Raider came down the other onto the priest (heroic-unified
+        // wj0 realm 4, dead; 5 squads in 24 runs split so, 4 onto a non-tank). Met at the foot of the way that passes
+        // the group, with the foot of the other inside the opener's range.
+        if (invader->GetPositionZ() > 42.0f && invader->GetPositionX() > 1870.0f && invader->GetPositionY() > 820.0f)
+            return bot->GetExactDist2d(1899.0f, 818.0f) < 3.0f ||
+                   MoveTo(bot->GetMapId(), 1899.0f, 818.0f, 38.8f, false, false, false, false,
+                          MovementPriority::MOVEMENT_FORCED);
+        return MoveTo(invader->GetMapId(), invader->GetPositionX(), invader->GetPositionY(), invader->GetPositionZ(),
+                      false, false, false, false, MovementPriority::MOVEMENT_FORCED);
+    }
     // Whatever the tank's class throws or taunts with from 30 yd; the taunts are off the global cooldown.
     for (char const* spell :
          {"avenger's shield", "hand of reckoning", "heroic throw", "taunt", "dark command", "growl"})
