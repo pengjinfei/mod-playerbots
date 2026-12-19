@@ -245,6 +245,14 @@ bool FollowAction::isUseful()
     if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) != nullptr)
         return false;
 
+    // Faded out of a fight, a bot stays where it stood: with its target gone the mage followed the tank 23 yd onto the
+    // boss it held and stood there through the Whirlwind (Utgarde Pinnacle, heroic-unified lf7 realm 5, dead); 12 of
+    // 55 Invisibility casts in 64 runs ended within 6 yd of the tank.
+    if (bot->HasInvisibilityAura())
+        if (Unit* tank = AI_VALUE(Unit*, "main tank"))
+            if (tank != bot && tank->IsInCombat())
+                return false;
+
     Formation* formation = AI_VALUE(Formation*, "formation");
     if (!formation)
         return false;
