@@ -130,6 +130,17 @@ bool AvoidShadowCrashAction::Execute(Event /*event*/)
 
     if (PlayerbotAI::IsMelee(bot)) { return false; }
 
+    // Off the Forgotten Ones first. Shadow Nova is 10 yd round the caster, Psychic Scream 8 yd, and the ranged members
+    // wait where the tank brings the pull: 134 novas and 39 fears on them in 44 runs; feared, the priest ran back
+    // under a crash she had stepped out of (heroic-unified lh0 realm 3, dead).
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->GetEntry() == NPC_FORGOTTEN_ONE && unit->IsAlive() && bot->GetExactDist2d(unit) < 13.0f &&
+            MoveAway(unit, 14.0f - bot->GetExactDist2d(unit)))
+            return true;
+    }
+
     GuidVector members = AI_VALUE(GuidVector, "group members");
     for (auto& member : members)
     {
