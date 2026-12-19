@@ -121,7 +121,9 @@ bool MoveFromPortalAction::Execute(Event /*event*/)
         if (bot->GetExactDist(portal) >= VH_ADD_CLEAR)
             return true;
 
-        return MoveOff(portal, VH_ADD_STAND);
+        // Forced: a walk to a heal target in flight is a combat move too and refused this one tick after tick, to
+        // the portal as the invaders stepped out (z2 realm 4, the priest dead).
+        return MoveOff(portal, VH_ADD_STAND, MovementPriority::MOVEMENT_FORCED);
     }
 
     return portal && bot->IsWithinDist(portal, VH_PORTAL_CLEAR, false) && MoveOff(portal, VH_PORTAL_STAND);
@@ -140,6 +142,11 @@ bool AwaitOffPortalAction::Execute(Event /*event*/)
     float const dist = bot->GetExactDist(portal);
     if (dist >= VH_ADD_CLEAR)
     {
+        // A healer waits where it sees the tank: stopped on the stairs under the east ledge it did not, the tank
+        // fought the keeper unhealed, and at medium health it walked up onto the portal (z2 realm 4, dead).
+        if (PlayerbotAI::IsHeal(bot) && !tank->IsWithinLOSInMap(bot) && MoveOff(portal, VH_ADD_STAND))
+            return true;
+
         // A follow already in progress can carry the bot through the waiting spot and onto the portal.
         if (bot->movespline && !bot->movespline->Finalized() &&
             bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
@@ -154,7 +161,7 @@ bool AwaitOffPortalAction::Execute(Event /*event*/)
     return MoveOff(portal, VH_ADD_STAND);
 }
 
-bool MoveFromPortalAction::MoveOff(Creature* portal, float radius)
+bool MoveFromPortalAction::MoveOff(Creature* portal, float radius, MovementPriority priority)
 {
     // A point round the portal on its own ledge (the ledges drop 5-10 yd to the ramps and the floor) that still sees
     // it, nearest the tank: everyone off it on the tank's side. Each to its own nearest, the priest and mage stood
@@ -209,12 +216,12 @@ bool MoveFromPortalAction::MoveOff(Creature* portal, float radius)
             blindZ = z;
         }
     }
-    if (bestDist < 0.0f && radius == VH_ADD_STAND && blindDist >= 0.0f)
-        return MoveTo(bot->GetMapId(), blindX, blindY, blindZ, false, false, false, false,
-                      MovementPriority::MOVEMENT_COMBAT);
+    // Only to get clear of the portal: from far enough off there is nothing to gain out of sight.
+    if (bestDist < 0.0f && radius == VH_ADD_STAND && blindDist >= 0.0f && bot->GetExactDist(portal) < VH_ADD_CLEAR)
+        return MoveTo(bot->GetMapId(), blindX, blindY, blindZ, false, false, false, false, priority);
     if (bestDist < 0.0f)
         return false;
-    return MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+    return MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, priority);
 }
 
 bool AttackPortalKeeperAction::Execute(Event /*event*/)
