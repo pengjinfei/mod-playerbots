@@ -247,6 +247,27 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 ready = true;
                 waitReason.clear();
             }
+    // Nor does a wave that has shown where it comes from (await=) wait for the resting: a Violet Hold portal lets its
+    // elites out 10 s after it opens whether the leader stands on it or not. Stopped for a drinker 27 yd short of it,
+    // the leader left them to whoever sat nearest: 7 squads of 31 went for someone else, the mage to 9% (heroic-unified
+    // wj0 realm 3, wj1 realm 3). The fighting still hold it, and the dead where they can be resurrected (GroupReady).
+    if (!ready && !dead && !fighting && wave && wave->repeat && !waveTarget &&
+        AwaitedCreature(bot, *wave, SUMMON_SIGHT))
+    {
+        InstanceScript* instance = bot->GetInstanceScript();
+        bool const encounterInProgress = instance && instance->IsEncounterInProgress();
+        bool held = false;
+        for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref && !held; ref = ref->next())
+            if (Player* member = ref->GetSource())
+                held = member->IsInWorld() && member->GetMapId() == bot->GetMapId() &&
+                       (member->IsAlive() ? member->IsInCombat() && !member->getAttackers().empty()
+                                          : !encounterInProgress);
+        if (!held)
+        {
+            ready = true;
+            waitReason.clear();
+        }
+    }
     // Meet the moving member's floor (Ahn'kahet item 52, realm 3 run 2472); also twilight hold, run 2462.
     static constexpr float BACKTRACK_DISTANCE_PROGRESS = 10.0f;
     auto const resetBacktrack = [this]()
