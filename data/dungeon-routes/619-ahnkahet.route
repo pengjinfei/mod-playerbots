@@ -58,7 +58,9 @@ node 560 647.5 -898.9 27.1
 # at most 72 s apart. Left as a side pack it met the group there in 19 runs of 98 and went for someone behind the
 # leader in 6: Web Grab into the three of them, the priest dead in 2.6 s with the tank 54 yd on (heroic-unified lf7
 # realm 4). Waited for at the foot of the ramp and fought on the platform above.
-pack 570 630.7 -874.5 22.4 radius=3.0 side=0 elite=3 spawns=131868,131875,131884 hold=647.5,-898.9,27.1 pull=30 from=643.6,-883.7,23.1 spotwait=80 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger
+# cc=0: the priest's Shackle from the hold reached it at 31 yd before the tank's pull did, and the Web Winder grabbed
+# her into the three of them (heroic-unified lg0 realms 2 and 3, to 47%).
+pack 570 630.7 -874.5 22.4 radius=3.0 side=0 elite=3 spawns=131868,131875,131884 hold=647.5,-898.9,27.1 pull=30 from=643.6,-883.7,23.1 spotwait=80 cc=0 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger
 node 577 643.6 -883.7 23.1
 node 593 657.0 -874.9 23.2
 node 612 670.5 -866.3 12.7

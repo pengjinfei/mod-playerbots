@@ -162,8 +162,14 @@ bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
                        false, false, false, MovementPriority::MOVEMENT_FORCED))
                 return true;
 
-    LOG_DEBUG("playerbots", "skadi-whirlwind bot={} no way out at {:.1f},{:.1f},{:.1f} dist={:.1f}", bot->GetName(),
-              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), distance);
+    // Why every move was refused: the mage's were for 22 s and the batch could not say which check did it.
+    LastMovement& last = AI_VALUE(LastMovement&, "last movement");
+    LOG_DEBUG("playerbots",
+              "skadi-whirlwind bot={} no way out at {:.1f},{:.1f},{:.1f} dist={:.1f} can_move={} moving={} casting={} "
+              "last={} priority={} pending_ms={}",
+              bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), distance,
+              botAI->CanMove(), bot->isMoving(), bot->IsNonMeleeSpellCast(false), last.issuer, uint32(last.priority),
+              int64(last.lastdelayTime) + int64(last.msTime) - int64(getMSTime()));
     return false;
 }
 
