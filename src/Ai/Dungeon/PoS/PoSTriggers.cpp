@@ -254,12 +254,19 @@ bool KrickToxicWasteTrigger::IsActive()
 
 Unit* CastingNecrolyte(Player* bot)
 {
-    std::list<Creature*> necrolytes;
-    bot->GetCreatureListWithEntryInGrid(necrolytes, NPC_DEATHWHISPER_NECROLYTE, 30.0f);
-    for (Creature* necrolyte : necrolytes)
-        if (necrolyte->IsAlive() && necrolyte->IsInCombat() && necrolyte->IsNonMeleeSpellCast(true))
-            return necrolyte;
-    return nullptr;
+    // A Wrathbone Coldwraith's Frostbolt too (3 s cast, 7.6-10.4k): 7 of them landed in the first 25 s of an upper
+    // ambush, 32k, more than the tank's health, and the first interrupt came at 9.3 s (22 runs, fix27/frostbolt.py).
+    // The two cast together, so each member takes its own.
+    std::vector<Creature*> casting;
+    for (uint32 entry : {NPC_DEATHWHISPER_NECROLYTE, uint32(NPC_WRATHBONE_COLDWRAITH)})
+    {
+        std::list<Creature*> casters;
+        bot->GetCreatureListWithEntryInGrid(casters, entry, 36.0f);
+        for (Creature* caster : casters)
+            if (caster->IsAlive() && caster->IsInCombat() && caster->IsNonMeleeSpellCast(true))
+                casting.push_back(caster);
+    }
+    return casting.empty() ? nullptr : casting[bot->GetGUID().GetCounter() % casting.size()];
 }
 
 bool NecrolyteCastTrigger::IsActive() { return CastingNecrolyte(bot); }

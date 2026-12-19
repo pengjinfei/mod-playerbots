@@ -16,9 +16,15 @@ void WotlkDungeonPoSStrategy::AppendTargetExclusions(GuidSet& exclusions, Target
     if (type != TargetValueExclusionType::TankTarget || !PlayerbotAI::IsTank(bot))
         return;
 
-    for (Unit* caster : bot->getAttackers())
+    // One that has turned to a member as well: "tank assist" took the tank 30 yd to it with all four Warriors on its
+    // back, 69 of the 76 walks of 3 s or more in 75 upper ambushes, and hit from behind they did 72% more. With such a
+    // walk after Divine Protection 12 of 35 ambushes left the tank under 15%, both wipes among them, without 2 of 40
+    // (heroic-unified-2026-12-16 fix27). Righteous Defense brings it back from where the tank stands.
+    std::list<Creature*> casters;
+    bot->GetCreatureListWithEntryInGrid(casters, NPC_WRATHBONE_COLDWRAITH, 45.0f);
+    for (Creature* caster : casters)
     {
-        if (caster->GetEntry() != NPC_WRATHBONE_COLDWRAITH || caster->GetVictim() != bot)
+        if (!caster->IsAlive() || !caster->IsInCombat())
             continue;
 
         // Do not chase a held caster, or turn to hit it in melee with three Warriors behind us (g1 r4).
