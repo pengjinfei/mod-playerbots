@@ -147,9 +147,23 @@ bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
         if (PlayerbotAI::IsTank(bot))
         return false;
 
-    if (distance < radius + distanceExtra)
-        return MoveAway(boss, radius + distanceExtra - distance);
+    if (distance >= radius + distanceExtra)
+        return false;
+    if (MoveAway(boss, radius + distanceExtra - distance))
+        return true;
 
+    // No step straight back when he is fought at the launchers, with the platform's edge behind the bot: the mage
+    // stood there through six ticks of it (heroic-unified lf7 realm 5, dead). Round him then, the nearest spot first.
+    float const bearing = boss->GetAngle(bot);
+    for (float delta = M_PI / 4; delta <= M_PI; delta += M_PI / 4)
+        for (float const angle : { bearing + delta, bearing - delta })
+            if (MoveTo(bot->GetMapId(), boss->GetPositionX() + cos(angle) * (radius + distanceExtra + 1.0f),
+                       boss->GetPositionY() + sin(angle) * (radius + distanceExtra + 1.0f), bot->GetPositionZ(), false,
+                       false, false, false, MovementPriority::MOVEMENT_FORCED))
+                return true;
+
+    LOG_DEBUG("playerbots", "skadi-whirlwind bot={} no way out at {:.1f},{:.1f},{:.1f} dist={:.1f}", bot->GetName(),
+              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), distance);
     return false;
 }
 

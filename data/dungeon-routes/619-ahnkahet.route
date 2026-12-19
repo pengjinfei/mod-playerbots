@@ -54,6 +54,11 @@ boss 524 679.9 -905.5 25.7 radius=0.0 entry=29309 spawns=131952 # 1xElder Nadox
 node 544 659.9 -905.6 26.4
 pack 560 608.4 -910.0 22.9 radius=6.5 side=1 elite=4 spawns=131871,131878,131887,131898 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xDeep Crawler
 node 560 647.5 -898.9 27.1
+# The patrol of pack 1020 (path of 131868, a 290 yd loop) turns at (630.7,-874.5), 16 yd from node 577, twice a loop,
+# at most 72 s apart. Left as a side pack it met the group there in 19 runs of 98 and went for someone behind the
+# leader in 6: Web Grab into the three of them, the priest dead in 2.6 s with the tank 54 yd on (heroic-unified lf7
+# realm 4). Waited for at the foot of the ramp and fought on the platform above.
+pack 570 630.7 -874.5 22.4 radius=3.0 side=0 elite=3 spawns=131868,131875,131884 hold=647.5,-898.9,27.1 pull=30 from=643.6,-883.7,23.1 spotwait=80 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger
 node 577 643.6 -883.7 23.1
 node 593 657.0 -874.9 23.2
 node 612 670.5 -866.3 12.7
@@ -91,7 +96,7 @@ node 947 509.4 -840.9 11.6
 node 963 508.2 -851.6 11.4
 node 983 520.5 -866.1 11.4
 node 1003 540.2 -866.0 11.3
-pack 1020 565.7 -878.8 22.7 radius=18.9 side=1 elite=7 spawns=131866,131868,131873,131875,131882,131884,131902 # 2xAhn'kahar Web Winder, 2xAhn'kahar Slasher, 2xAhn'kahar Spell Flinger, 1xPlague Walker
+pack 1020 565.7 -878.8 22.7 radius=18.9 side=1 elite=4 spawns=131866,131873,131882,131902 # 1xAhn'kahar Web Winder, 1xAhn'kahar Slasher, 1xAhn'kahar Spell Flinger, 1xPlague Walker; its patrol of three is item 570
 node 1020 551.0 -871.8 8.0
 node 1037 544.5 -882.6 3.8
 node 1054 531.5 -873.3 -0.1
