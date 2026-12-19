@@ -384,10 +384,25 @@ bool JedogaVolunteerTrigger::IsActive()
     return false;
 }
 
+// A launched Shadow Crash, kept until it lands. The missile flies 5 yd a second from the Forgotten One (39 hits in
+// 82 casts: the delay was that distance over 5.0 to 0.02 s), 3-10 s, and the caster's next cast replaces it as its
+// current spell about 3 s on: seen no more, those who had stepped out walked back under it (25 of 41 hits,
+// heroic-unified-2026-12-16 fix20; a1 realm 1, the mage out to 18 yd and back to 8).
+struct ShadowCrash
+{
+    uint32 instance;
+    ObjectGuid caster;
+    Position centre;
+    uint32 landMs;
+};
+static std::mutex crashLock;
+static std::vector<ShadowCrash> crashes;
+
 bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float& clear)
 {
-    if (botAI->IsTank(bot))
-        return false;
+    // The tank does not step out, but what it sees counts: at the pull the others are not fighting yet.
+    bool const tank = botAI->IsTank(bot);
+    uint32 const now = getMSTime();
     for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
     {
         Unit* unit = botAI->GetUnit(guid);
@@ -395,22 +410,26 @@ bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float&
         if (!spell)
             continue;
         uint32 const id = spell->m_spellInfo->Id;
-        // Diagnostic (heroic-unified fix20): how long a launched Shadow Crash stays in sight of this check.
-        if (unit->GetEntry() == NPC_FORGOTTEN_ONE)
-            LOG_DEBUG("playerbots", "ak-crash-diag bot={} spell={} state={} dst={} centre=({:.1f},{:.1f}) dist={:.1f}",
-                      bot->GetName(), id, uint32(spell->getState()), spell->m_targets.HasDst(),
-                      spell->m_targets.HasDst() ? spell->m_targets.GetDstPos()->GetPositionX() : 0.0f,
-                      spell->m_targets.HasDst() ? spell->m_targets.GetDstPos()->GetPositionY() : 0.0f,
-                      spell->m_targets.HasDst() ? bot->GetExactDist2d(spell->m_targets.GetDstPos()) : 0.0f);
         if (unit->GetEntry() == NPC_FORGOTTEN_ONE && (id == SPELL_SHADOW_CRASH_N || id == SPELL_SHADOW_CRASH_H))
         {
             // Aimed at a player's place when launched; before that, stepping away is followed by the aim.
             if (!spell->m_targets.HasDst())
                 continue;
-            centre = spell->m_targets.GetDstPos()->GetPosition();
-            clear = SHADOW_CRASH_CLEAR;
+            Position const dst = spell->m_targets.GetDstPos()->GetPosition();
+            std::lock_guard<std::mutex> lock(crashLock);
+            bool known = false;
+            for (ShadowCrash const& crash : crashes)
+                known = known || (crash.instance == bot->GetInstanceId() && crash.caster == unit->GetGUID() &&
+                                  crash.centre.GetExactDist2d(dst.GetPositionX(), dst.GetPositionY()) < 0.5f);
+            if (!known)
+                crashes.push_back({bot->GetInstanceId(), unit->GetGUID(), dst,
+                                   now + uint32(unit->GetExactDist(&dst) / SHADOW_CRASH_SPEED * 1000.0f) +
+                                       SHADOW_CRASH_MARGIN_MS});
+            continue;
         }
-        else if (unit->GetEntry() == NPC_JEDOGA && (id == SPELL_CYCLONE_STRIKE_N || id == SPELL_CYCLONE_STRIKE_H))
+        if (tank)
+            continue;
+        if (unit->GetEntry() == NPC_JEDOGA && (id == SPELL_CYCLONE_STRIKE_N || id == SPELL_CYCLONE_STRIKE_H))
         {
             centre = unit->GetPosition();
             clear = CYCLONE_STRIKE_CLEAR;
@@ -433,6 +452,18 @@ bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float&
         if (bot->GetExactDist2d(centre.GetPositionX(), centre.GetPositionY()) < clear)
             return true;
     }
+    if (tank)
+        return false;
+    std::lock_guard<std::mutex> lock(crashLock);
+    std::erase_if(crashes, [now](ShadowCrash const& crash) { return int32(crash.landMs - now) <= 0; });
+    for (ShadowCrash const& crash : crashes)
+        if (crash.instance == bot->GetInstanceId() &&
+            bot->GetExactDist2d(crash.centre.GetPositionX(), crash.centre.GetPositionY()) < SHADOW_CRASH_CLEAR)
+        {
+            centre = crash.centre;
+            clear = SHADOW_CRASH_CLEAR;
+            return true;
+        }
     return false;
 }
 

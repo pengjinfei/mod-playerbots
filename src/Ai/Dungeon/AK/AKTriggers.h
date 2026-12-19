@@ -130,6 +130,8 @@ public:
 // 10 yd round the spot it was launched at, ~4 s before it lands) or Jedoga's Cyclone Strike (6 yd round her, 1.5 s
 // cast on heroic). Gives the centre and how far from it is clear; the hit reaches a target whose edge is in range.
 constexpr float SHADOW_CRASH_CLEAR = 13.0f;
+constexpr float SHADOW_CRASH_SPEED = 5.0f;         // yd a second, from the caster
+constexpr uint32 SHADOW_CRASH_MARGIN_MS = 300;
 constexpr float CYCLONE_STRIKE_CLEAR = 10.0f;
 bool AkAreaCastToDodge(Player* bot, PlayerbotAI* botAI, Position& centre, float& clear);
 
