@@ -222,10 +222,6 @@ bool MoveFromPortalAction::MoveOff(Creature* portal, float radius, MovementPrior
     }
     bool const moved = (blind || bestDist >= 0.0f) &&
                        MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, priority);
-    // Diagnostic (heroic-unified fix21): why a bot is still near a portal as a squad steps out.
-    LOG_DEBUG("playerbots", "vh-moveoff bot={} at={:.1f} radius={:.0f} point={} to=({:.1f},{:.1f},{:.1f}) moved={}",
-              bot->GetName(), bot->GetExactDist(portal), radius, blind ? "blind" : bestDist >= 0.0f ? "seen" : "none",
-              bestX, bestY, bestZ, moved);
     return moved;
 }
 
