@@ -29,9 +29,12 @@ float PortalKeeperMultiplier::GetValue(Action* action)
     // anyone the tank's fight had put on the combat engine without a hit of its own yet. The rogue walked 30 yd up
     // to the keeper in the 3 s before its squad stepped out and was the one they went for (wb1 realm 6, down to 6%);
     // the priest, going in to wand it, stood on the portal as they did (c1 realm 8, dead of three hits at once).
+    // The portal from as far as the rule reaches (the tank 30 yd from it, the bot 35 yd from the tank): looked for
+    // within 30 yd of the bot, the priest and the mage set out from 36 and 44 yd (hd1 realms 7 and 4).
     if (dynamic_cast<ReachMeleeAction*>(action) || dynamic_cast<ReachSpellAction*>(action))
         return !bot->IsInCombat() && !PlayerbotAI::IsTank(bot) &&
-               VioletHoldAwaitsOffPortal(bot, VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT), VioletHoldTank(bot))
+               VioletHoldAwaitsOffPortal(bot, VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT + VH_GROUP_RANGE),
+                                         VioletHoldTank(bot))
                    ? 0.0f : 1.0f;
 
     // Finish the keeper without switching to an add or pulling its reinforcements with area damage.
