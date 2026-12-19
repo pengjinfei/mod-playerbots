@@ -128,12 +128,9 @@ float ForgottenOneMultiplier::GetValue(Action* action)
 {
     if (!FindThreatTarget(bot, "forgotten one")) { return 1.0f; }
 
-    if (bot->isMoving())
-    {
-        if (dynamic_cast<MovementAction*>(action))
-        {
-            return 0.0f;
-        }
-    }
+    // Not the step out of a crash about to land: on its way back to its place, or to the tank, a bot was denied it
+    // 538 times in 24 runs and 17 crashes of 36 still hit someone (heroic-unified c2, hc2, hd2).
+    if (bot->isMoving() && dynamic_cast<MovementAction*>(action) && !dynamic_cast<AkDodgeAreaCastAction*>(action))
+        return 0.0f;
     return 1.0f;
 }
