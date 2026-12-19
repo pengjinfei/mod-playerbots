@@ -7,6 +7,7 @@
 #include "VHMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "FollowActions.h"
+#include "FoodActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
@@ -15,6 +16,13 @@
 
 float PortalKeeperMultiplier::GetValue(Action* action)
 {
+    // The tank does not sit down with a portal open: its keeper sends a squad every 20 s and elites step out 10 s
+    // after it opens, and a drinker sleeps through both. At 58% mana it drank in the middle of the room with a keeper
+    // up, the squad came to the group and two of its four went for the mage, dead in 2 s (heroic-unified hg0 realm 2).
+    if ((dynamic_cast<DrinkAction*>(action) || dynamic_cast<EatAction*>(action)) && PlayerbotAI::IsTank(bot) &&
+        VioletHoldOpenPortal(bot, VH_PORTAL_AWAIT + VH_GROUP_RANGE))
+        return 0.0f;
+
     // A top-up can wait for the wave. Still cast in place and move immediately for a wounded party member.
     if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
     {
