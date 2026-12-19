@@ -8,6 +8,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
+#include "World.h"
 
 std::string PaladinPullStrategy::GetPullActionName() const
 {
@@ -26,7 +27,34 @@ std::string PaladinPullStrategy::GetPullActionName() const
             markedNear = markedNear ||
                          (marked != target && marked->IsAlive() && botAI->GetBot()->GetDistance(marked) <= 45.0f);
     if (!markedNear && botAI->CanCastSpell("avenger's shield", target))
-        return "avenger's shield";
+    {
+        // Nor with a bystander in reach of the first bounce, while Hand of Reckoning can open instead: the shield jumps
+        // 7.5 yd plus both combat reaches (ranged damage class, Spell::SearchChainTargets), a pull calls for help 10 yd
+        // between the centres. A Forgotten One patrol (reach 3) turning 11.7 yd from the one pulled came with it in 17
+        // of 127 Ahn'kahet runs, each time by the jump, and both deaths there were among those 17
+        // (heroic-unified-2026-12-16 fix23).
+        // shortcut: only the first hop is checked, the shield hops on from each mob it hits; model the chain if a
+        // bystander is again pulled through a pack mate.
+        bool bystander = false;
+        if (botAI->CanCastSpell("hand of reckoning", target))
+        {
+            float const assistance = sWorld->getFloatConfig(CONFIG_CREATURE_FAMILY_ASSISTANCE_RADIUS);
+            Creature* const pulled = target->ToCreature();
+            for (ObjectGuid const& guid :
+                 botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
+            {
+                Creature* other = botAI->GetCreature(guid);
+                if (!other || other == target || !other->IsAlive() || other->IsInCombat() || other->IsTotem() ||
+                    !target->IsWithinDist(other, 7.5f) || target->GetExactDist(other) <= assistance ||
+                    (pulled && pulled->GetFormation() && pulled->GetFormation() == other->GetFormation()))
+                    continue;
+                bystander = true;
+                break;
+            }
+        }
+        if (!bystander)
+            return "avenger's shield";
+    }
 
     if (botAI->CanCastSpell("hand of reckoning", target))
         return "hand of reckoning";
