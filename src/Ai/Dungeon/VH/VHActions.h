@@ -35,10 +35,10 @@ public:
     bool Execute(Event event) override;
 };
 
-class OpenOnSquadAction : public Action
+class OpenOnSquadAction : public MovementAction
 {
 public:
-    OpenOnSquadAction(PlayerbotAI* ai) : Action(ai, "open on squad") {}
+    OpenOnSquadAction(PlayerbotAI* ai) : MovementAction(ai, "open on squad") {}
     bool Execute(Event event) override;
 };
 

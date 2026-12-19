@@ -77,8 +77,9 @@ static constexpr float VH_ADD_CLEAR = 23.0f;  // 20 yd detection + 2 yd spawn of
 static constexpr float VH_ADD_STAND = 25.0f;
 bool VioletHoldAddsDue(Creature* portal, int64 lead = 5);  // lead: seconds before the invaders step out
 static constexpr float VH_OPENER_RANGE = 30.0f;  // Avenger's Shield, Hand of Reckoning
-// The nearest invader nothing has engaged yet, within the tank's opener and in its sight.
-Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets);
+static constexpr float VH_SQUAD_SIGHT = 60.0f;   // an idle tank goes to meet a squad from here
+// The nearest invader within range that nothing has engaged yet.
+Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets, float range);
 
 static constexpr float VH_PORTAL_CLEAR = 12.0f;  // closer than this to a portal: step off
 static constexpr float VH_PORTAL_STAND = 16.0f;  // to a point this far from it
@@ -96,6 +97,10 @@ bool VioletHoldAwaitsOffPortal(Player* bot, Creature* portal, Player* tank);
 // after it went for anyone else; heroic-unified c0-hd1), and on its way to the seal that was a member at the edge of
 // its aggro range in 74 squads of 295 the tank was not standing on: the tank's pull is a Judgement, 10 yd, and in none
 // of the 295 did it cast anything at them first. The tank opens on a squad the tick it is in reach.
+// Reach alone was not enough: a squad covers 7.4 yd a second and goes for whoever is nearest its path, so the opener
+// only landed when the tank was that member (tank nearest at first contact: 3 squads of 94 went for someone else; not
+// nearest: 25 of 28; wg0-wh0). The squad is in the hall a median 7 s before it reaches anyone, so an idle tank walks
+// out to meet it.
 class SquadOpenerTrigger : public Trigger
 {
 public:

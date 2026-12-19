@@ -235,9 +235,13 @@ bool AttackPortalKeeperAction::Execute(Event /*event*/)
 
 bool OpenOnSquadAction::Execute(Event /*event*/)
 {
-    Unit* invader = VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"));
+    Unit* invader = VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"), VH_SQUAD_SIGHT);
     if (!invader)
         return false;
+    if (bot->GetExactDist(invader) > VH_OPENER_RANGE || !bot->IsWithinLOSInMap(invader))
+        return !bot->IsInCombat() && MoveTo(invader->GetMapId(), invader->GetPositionX(), invader->GetPositionY(),
+                                            invader->GetPositionZ(), false, false, false, false,
+                                            MovementPriority::MOVEMENT_FORCED);
     // Whatever the tank's class throws or taunts with from 30 yd; the taunts are off the global cooldown.
     for (char const* spell :
          {"avenger's shield", "hand of reckoning", "heroic throw", "taunt", "dark command", "growl"})

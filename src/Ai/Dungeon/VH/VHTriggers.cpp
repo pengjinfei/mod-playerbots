@@ -138,23 +138,24 @@ bool VioletHoldAddsOnPlayer(Player* bot)
     return false;
 }
 
-Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets)
+Unit* VioletHoldLooseInvader(Player* bot, GuidVector const& targets, float range)
 {
     Unit* nearest = nullptr;
     for (ObjectGuid const& guid : targets)
     {
         Unit* unit = ObjectAccessor::GetUnit(*bot, guid);
         if (unit && unit->IsAlive() && IsVioletHoldInvader(unit) && !unit->GetVictim() &&
-            bot->GetExactDist(unit) <= VH_OPENER_RANGE &&
+            bot->GetExactDist(unit) <= range &&
             (!nearest || bot->GetExactDist(unit) < bot->GetExactDist(nearest)))
             nearest = unit;
     }
-    return nearest && bot->IsWithinLOSInMap(nearest) ? nearest : nullptr;
+    return nearest;
 }
 
 bool SquadOpenerTrigger::IsActive()
 {
-    return PlayerbotAI::IsTank(bot) && VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"));
+    return PlayerbotAI::IsTank(bot) &&
+           VioletHoldLooseInvader(bot, AI_VALUE(GuidVector, "possible targets no los"), VH_SQUAD_SIGHT);
 }
 
 bool PortalSpawnTrigger::IsActive()
