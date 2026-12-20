@@ -28,12 +28,13 @@ float SladranMultiplier::GetValue(Action* action)
         // Inside the nova (15 yd) nothing but the way out: a cast started on the run stops the bot where it is. The
         // way out ends at 17 yd; with this limit at 17 as well the three damage dealers stood on it, counted as
         // inside, and cast nothing for 4 s while the priest sat in a Snake Wrap in the nova - dead, wipe (ww3 realm 2).
-        if (dynamic_cast<MovementAction*>(action) || bot->GetExactDist2d(boss) < 16.0f)
-        {
-            return 0.0f;
-        }
+        bool const outside = bot->GetExactDist2d(boss) >= 16.0f;
         // From the rim the wrap is freed by those who reach it from there; melee would walk back in.
-        if (dynamic_cast<AttackSnakeWrapAction*>(action) && !PlayerbotAI::IsRanged(bot))
+        if (dynamic_cast<AttackSnakeWrapAction*>(action))
+        {
+            return outside && PlayerbotAI::IsRanged(bot) ? 1.0f : 0.0f;
+        }
+        if (dynamic_cast<MovementAction*>(action) || !outside)
         {
             return 0.0f;
         }
