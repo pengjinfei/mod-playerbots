@@ -627,10 +627,32 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                     if (TraceDue())
                         LOG_DEBUG("playerbots", "dungeon-run bot={} hold pending item={} dup={} wait={} moving={}",
                                   bot->GetName(), index, duplicate, waiting, !bot->movespline->Finalized());
+                    _holdRefusedItem = UINT32_MAX;
                     return false;
                 }
                 moved = MoveToFloorNodeAhead(*route, progress) != nullptr;
+                // Neither can be walked to: the leader stopped on Gundrak's pool stairs to wait for the group, the
+                // last step down to the hold point was refused from there and the route has no node past it - the
+                // same order every tick until the run was stopped (heroic-unified f4 realm 3, ws2 realm 3). Walked
+                // away from like a hold the group never gathers at, on a clock of its own: the stuck window can be
+                // old from the walk here, and one refused tick is no dead end. Not a boss - the run ends with it.
+                uint32 const now = getMSTime();
+                if (moved || _holdRefusedItem != index)
+                {
+                    _holdRefusedItem = moved ? UINT32_MAX : index;
+                    _holdRefusedSinceMs = now;
+                }
+                else if (!item->boss && bot->movespline->Finalized() &&
+                         getMSTimeDiff(_holdRefusedSinceMs, now) >= STUCK_PROGRESS_MS)
+                {
+                    _holdRefusedItem = UINT32_MAX;
+                    _pullAttempts[index] = MAX_PULL_ATTEMPTS;
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} skip item={} along={:.0f} target={} - hold out of "
+                              "reach", bot->GetName(), index, item->along, target ? target->GetName() : "object");
+                }
             }
+            else
+                _holdRefusedItem = UINT32_MAX;
             if (TraceDue())
                 LOG_DEBUG("playerbots", "dungeon-run bot={} leading the group to the hold point of item={} moved={}",
                           bot->GetName(), index, moved);

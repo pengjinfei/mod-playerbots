@@ -205,6 +205,8 @@ private:
     uint32 _lastRunMs = 0;                 // the previous Execute: a gap is a fight, not a stall
     uint32 _stuckDead = 0;
     uint32 _stuckWindows = 0;        // stuck windows spent walking at the item before giving it up
+    uint32 _holdRefusedItem = UINT32_MAX;  // hold item whose every way in has been refused since _holdRefusedSinceMs
+    uint32 _holdRefusedSinceMs = 0;
     // The member being watched for "held, not fighting", its health when the watch started, and since when.
     mutable ObjectGuid _heldWatched;
     mutable uint32 _heldWatchedPct = 0;
