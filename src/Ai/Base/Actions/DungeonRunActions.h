@@ -101,6 +101,7 @@ private:
     static constexpr float CROSS_BACK_AT_START = 20.0f;   // this close to a crossed walkway's start, over again
     static constexpr float CROSS_BELOW = 2.0f;            // this far under a walkway is under it, not on it
     static constexpr uint32 CROSS_TIMEOUT_MS = 120000;    // a crossing not done by then is logged
+    static constexpr uint32 CROSS_GATHER_MS = 20000;      // waiting at its start for everyone this long at most
     static constexpr float FLY_ARRIVED = 5.0f;            // this close to a fly item's point, landed
     static constexpr float FLY_GATHER = 20.0f;            // the others' mounts this close to it before getting off
     static constexpr uint32 FLY_MOUNT_WAIT_MS = 30000;    // longest wait for the others to mount before flying
@@ -218,6 +219,8 @@ private:
     uint32 _crossTry = UINT32_MAX;   // walkway being crossed, from the leader's walk to its start on
     uint32 _crossSinceMs = 0;        // ...since
     uint32 _crossLastMs = 0;         // last tick crossing; a gap restarts the clock
+    uint32 _crossGatheredItem = UINT32_MAX;  // the crossing the wait at its start is over for
+    uint32 _crossGatherSinceMs = 0;          // ...which began then
     std::unordered_set<ObjectGuid> _held;  // members waiting at the hold point
     bool _returningToHold = false;         // members already sent, leader still on the way back
     bool _heldForPull = false;             // held by Pull(): until the pull is over, not a gathering
