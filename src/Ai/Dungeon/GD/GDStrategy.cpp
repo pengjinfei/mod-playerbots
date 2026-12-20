@@ -26,8 +26,6 @@ void WotlkDungeonGDStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Slad'ran
     triggers.push_back(new TriggerNode("poison nova",
         { NextAction("avoid poison nova", ACTION_RAID + 5) }));
-    triggers.push_back(new TriggerNode("slad'ran cleansing totem",
-        { NextAction("slad'ran cleansing totem", ACTION_RAID + 3) }));
     triggers.push_back(new TriggerNode("snake wrap",
         { NextAction("attack snake wrap", ACTION_RAID + 4) }));
     triggers.push_back(new TriggerNode("slad'ran focus boss",

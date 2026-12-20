@@ -19,13 +19,6 @@ public:
     bool Execute(Event event) override;
 };
 
-class SladranCleansingTotemAction : public Action
-{
-public:
-    SladranCleansingTotemAction(PlayerbotAI* botAI) : Action(botAI, "slad'ran cleansing totem") {}
-    bool Execute(Event event) override;
-};
-
 class AttackSnakeWrapAction : public AttackAction
 {
 public:

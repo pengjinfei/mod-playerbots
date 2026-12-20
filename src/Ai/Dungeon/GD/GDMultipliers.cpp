@@ -14,18 +14,12 @@
 #include "MovementActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
-#include "ShamanActions.h"
 #include "ThreatHelpers.h"
 
 float SladranMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "slad'ran");
     if (!boss) { return 1.0f; }
-
-    // The shaman's other water totems and Call of the Elements would put Mana Spring back over the Cleansing Totem.
-    if (dynamic_cast<CastManaSpringTotemAction*>(action) || dynamic_cast<CastHealingStreamTotemAction*>(action) ||
-        dynamic_cast<CastManaTideTotemAction*>(action) || dynamic_cast<CastCallOfTheElementsAction*>(action))
-        return bot->HasSpell(SPELL_GD_CLEANSING_TOTEM) ? 0.0f : 1.0f;
 
     if (boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA))
     {

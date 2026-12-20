@@ -20,7 +20,6 @@ enum GundrakIDs
     NPC_SNAKE_WRAP                  = 29742,
     NPC_SLADRAN_VIPER               = 29680,
     NPC_SLADRAN_CONSTRICTOR         = 29713,
-    SPELL_GD_CLEANSING_TOTEM        = 8170,
 
     // Gal'darah
     SPELL_WHIRLING_SLASH_N          = 55250,
@@ -60,16 +59,6 @@ class SladranSnakeWrapTrigger : public Trigger
 {
 public:
     SladranSnakeWrapTrigger(PlayerbotAI* botAI) : Trigger(botAI, "slad'ran snake wrap") {}
-    bool IsActive() override;
-};
-
-// Poison Nova leaves a poison of 2.4k a second on everyone it hits. With the priest, the shaman and a Snake-Wrapped
-// mage hit together, the one Cure Toxins went to the tank and the mage died in 5 s from 67% (heroic-unified-2026-12-16
-// wr3 realm 2). A Cleansing Totem takes a poison off every member in 30 yd every 3 s.
-class SladranCleansingTotemTrigger : public Trigger
-{
-public:
-    SladranCleansingTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "slad'ran cleansing totem") {}
     bool IsActive() override;
 };
 

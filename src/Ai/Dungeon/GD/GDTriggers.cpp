@@ -192,12 +192,6 @@ bool SladranPoisonNovaTrigger::IsActive()
     return bool(boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA));
 }
 
-bool SladranCleansingTotemTrigger::IsActive()
-{
-    return bot->getClass() == CLASS_SHAMAN && bot->HasSpell(SPELL_GD_CLEANSING_TOTEM) &&
-           FindThreatTarget(bot, "slad'ran") && !AI_VALUE2(bool, "has totem", "cleansing totem");
-}
-
 bool SladranSnakeWrapTrigger::IsActive()
 {
     return GundrakSladran::GetAssignedSnakeWrap(botAI) != nullptr;

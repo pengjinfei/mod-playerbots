@@ -24,15 +24,25 @@ bool AvoidPoisonNovaAction::Execute(Event /*event*/)
         // IsMovementPreventedByCasting): the avoid was accepted once and failed for the rest of the cast, 23 of 27
         // novas hit a non-tank (heroic-unified-2026-12-16, 25 runs). Like a player who runs: the cast is dropped.
         bot->InterruptNonMeleeSpells(true);
+        // The straight way out can end at a wall still inside the nova: three ran up the steps east of the platform
+        // and stood at 12.7 yd (heroic-unified-2026-12-16 ls1 realm 7). The first direction whose whole way out to
+        // the rim is clear; the heroic poison cannot be dispelled (Spell.dbc 59842, Dispel 0), so out is all there is.
+        float const away = boss->GetAngle(bot);
+        for (float const delta : {0.0f, 0.4f, -0.4f, 0.8f, -0.8f, 1.2f, -1.2f})
+        {
+            float x = boss->GetPositionX() + std::cos(away + delta) * (radius + distanceExtra);
+            float y = boss->GetPositionY() + std::sin(away + delta) * (radius + distanceExtra);
+            float z = bot->GetPositionZ();
+            if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                               bot->GetPositionZ(), x, y, z) &&
+                boss->GetExactDist2d(x, y) > radius + 1.0f &&
+                MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED))
+                return true;
+        }
         return MoveAway(boss, radius + distanceExtra - distance);
     }
 
     return false;
-}
-
-bool SladranCleansingTotemAction::Execute(Event /*event*/)
-{
-    return botAI->CanCastSpell("cleansing totem", bot) && botAI->CastSpell("cleansing totem", bot);
 }
 
 bool AttackSnakeWrapAction::Execute(Event /*event*/)
