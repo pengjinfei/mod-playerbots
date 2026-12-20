@@ -57,6 +57,11 @@ float UromMultiplier::GetValue(Action* action)
     if ((dynamic_cast<LootAction*>(action) || dynamic_cast<OpenLootAction*>(action)) && !bot->IsInCombat() &&
         !EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, SPELL_FROSTBOMB_UROM).empty())
         return 0.0f;
+    // Out of a patch before anything is cast: a cast stops the walk out, and "leave frostbomb" is then refused until
+    // the stopped walk's time is up. The priest and the shaman stood in them healing for 17 s (lv1 realm 6, hv1
+    // realm 5), the others were out in 4 s.
+    if (dynamic_cast<CastSpellAction*>(action) && !bot->IsInCombat() && bot->HasAura(SPELL_FROSTBOMB_UROM))
+        return 0.0f;
 
     if (GetPhaseByCurrentPosition(bot) < 3)
     {
