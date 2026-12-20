@@ -83,4 +83,11 @@ public:
     bool Execute(Event event) override;
 };
 
+class LeaveFrostbombAction : public MovementAction
+{
+public:
+    LeaveFrostbombAction(PlayerbotAI* botAI) : MovementAction(botAI, "leave frostbomb") {}
+    bool Execute(Event event) override;
+};
+
 #endif

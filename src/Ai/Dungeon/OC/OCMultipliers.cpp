@@ -7,8 +7,10 @@
 #include "OCMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "DungeonRunActions.h"
+#include "EncounterHelpers.h"
 #include "FollowActions.h"
 #include "GenericSpellActions.h"
+#include "LootAction.h"
 #include "MovementActions.h"
 #include "OCActions.h"
 #include "OCTriggers.h"
@@ -50,6 +52,12 @@ float OccFlyingMultiplier::GetValue(Action* action)
 
 float UromMultiplier::GetValue(Action* action)
 {
+    // His corpse lies in his Frostbomb patches: looting walks back in as often as "leave frostbomb" walks out. The
+    // patches are gone in a minute.
+    if ((dynamic_cast<LootAction*>(action) || dynamic_cast<OpenLootAction*>(action)) && !bot->IsInCombat() &&
+        !EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, SPELL_FROSTBOMB_UROM).empty())
+        return 0.0f;
+
     if (GetPhaseByCurrentPosition(bot) < 3)
     {
         Unit* target = action->GetTarget();

@@ -28,6 +28,9 @@ void WotlkDungeonOccStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("avoid arcane explosion", ACTION_MOVE + 5) }));
     triggers.push_back(new TriggerNode("time bomb",
         { NextAction("time bomb spread", ACTION_MOVE + 4) }));
+    // Over the shared "avoid aoe" (ACTION_EMERGENCY), which steps from one patch into the next.
+    triggers.push_back(new TriggerNode("urom frostbomb after fight",
+        { NextAction("leave frostbomb", ACTION_EMERGENCY + 5) }));
 
     // Ley-Guardian Eregos
     triggers.push_back(new TriggerNode("eregos planar anomaly",

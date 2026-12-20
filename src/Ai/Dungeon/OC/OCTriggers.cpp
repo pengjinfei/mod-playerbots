@@ -162,3 +162,8 @@ bool UromTimeBombTrigger::IsActive()
 {
     return bot->HasAura(SPELL_TIME_BOMB);
 }
+
+bool UromFrostbombAfterFightTrigger::IsActive()
+{
+    return !bot->IsInCombat() && bot->HasAura(SPELL_FROSTBOMB_UROM);
+}

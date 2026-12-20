@@ -5,6 +5,12 @@
  */
 
 #include "OCActions.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "EncounterHelpers.h"
 #include "InstanceScript.h"
 #include "LastSpellCastValue.h"
 #include "OCTriggers.h"
@@ -513,5 +519,46 @@ bool TimeBombSpreadAction::Execute(Event /*event*/)
             return MoveAway(unit, radius + distanceExtra - bot->GetExactDist2d(unit));
         }
     }
+    return false;
+}
+
+// Urom leaves a 15 yd patch a Frostbomb, each for a minute, side by side along the ring. The shared avoidance steps
+// out of one patch at a time, which is into the next, and its steps came before the priest's heals: the group stood
+// in them for the whole minute after the fight in 41 of 44 runs (77k damage a run), and the rogue died there with
+// the fight long over (heroic-unified-2026-12-16 ls2 realm 3). The nearest ground clear of every patch, as a player
+// walks out of the blue.
+bool LeaveFrostbombAction::Execute(Event /*event*/)
+{
+    static constexpr float PATCH_RADIUS = 15.0f;
+    // The group follows the leader to spots a few yards round him.
+    static constexpr float CLEAR_OF_PATCH = PATCH_RADIUS + 6.0f;
+    std::vector<Position> const patches = EncounterHelpers::GetDynamicObjectPositions(bot, 80.0f, SPELL_FROSTBOMB_UROM);
+    if (patches.empty())
+        return false;
+
+    auto const clear = [&patches](float x, float y)
+    {
+        return std::none_of(patches.begin(), patches.end(),
+                            [x, y](Position const& patch) { return patch.GetExactDist2d(x, y) < CLEAR_OF_PATCH; });
+    };
+    for (float distance = 5.0f; distance <= 50.0f; distance += 5.0f)
+        for (uint8 step = 0; step < 12; ++step)
+        {
+            float const angle = step * float(M_PI) / 6.0f;
+            float x = bot->GetPositionX() + std::cos(angle) * distance;
+            float y = bot->GetPositionY() + std::sin(angle) * distance;
+            float z = bot->GetPositionZ();
+            if (!clear(x, y))
+                continue;
+            // Off the ring is 100 yd of air.
+            float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, z + 2.0f, true, 6.0f);
+            if (ground <= INVALID_HEIGHT || std::fabs(ground - z) > 3.0f)
+                continue;
+            if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                               bot->GetPositionZ(), x, y, z) &&
+                clear(x, y) && MoveTo(bot->GetMapId(), x, y, z, false, false, false, true,
+                                      MovementPriority::MOVEMENT_FORCED))
+                return true;
+        }
     return false;
 }

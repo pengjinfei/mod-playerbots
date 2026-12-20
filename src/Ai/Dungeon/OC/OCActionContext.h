@@ -23,6 +23,7 @@ public:
         creators["occ drake attack"] = &WotlkDungeonOccActionContext::occ_drake_attack;
         creators["avoid arcane explosion"] = &WotlkDungeonOccActionContext::avoid_arcane_explosion;
         creators["time bomb spread"] = &WotlkDungeonOccActionContext::time_bomb_spread;
+        creators["leave frostbomb"] = &WotlkDungeonOccActionContext::leave_frostbomb;
     }
 private:
     static Action* avoid_unstable_sphere(PlayerbotAI* botAI) { return new AvoidUnstableSphereAction(botAI); }
@@ -33,6 +34,7 @@ private:
     static Action* occ_drake_attack(PlayerbotAI* botAI) { return new OccDrakeAttackAction(botAI); }
     static Action* avoid_arcane_explosion(PlayerbotAI* botAI) { return new AvoidArcaneExplosionAction(botAI); }
     static Action* time_bomb_spread(PlayerbotAI* botAI) { return new TimeBombSpreadAction(botAI); }
+    static Action* leave_frostbomb(PlayerbotAI* botAI) { return new LeaveFrostbombAction(botAI); }
 };
 
 #endif

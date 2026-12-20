@@ -24,6 +24,7 @@ public:
         creators["varos cloudstrider"] = &WotlkDungeonOccTriggerContext::varos_cloudstrider;
         creators["arcane explosion"] = &WotlkDungeonOccTriggerContext::arcane_explosion;
         creators["time bomb"] = &WotlkDungeonOccTriggerContext::time_bomb;
+        creators["urom frostbomb after fight"] = &WotlkDungeonOccTriggerContext::urom_frostbomb_after_fight;
     }
 private:
     static Trigger* unstable_sphere(PlayerbotAI* botAI) { return new DrakosUnstableSphereTrigger(botAI); }
@@ -35,6 +36,10 @@ private:
     static Trigger* varos_cloudstrider(PlayerbotAI* botAI) { return new VarosCloudstriderTrigger(botAI); }
     static Trigger* arcane_explosion(PlayerbotAI* botAI) { return new UromArcaneExplosionTrigger(botAI); }
     static Trigger* time_bomb(PlayerbotAI* botAI) { return new UromTimeBombTrigger(botAI); }
+    static Trigger* urom_frostbomb_after_fight(PlayerbotAI* botAI)
+    {
+        return new UromFrostbombAfterFightTrigger(botAI);
+    }
 };
 
 #endif

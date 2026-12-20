@@ -156,4 +156,11 @@ public:
     bool IsActive() override;
 };
 
+class UromFrostbombAfterFightTrigger : public Trigger
+{
+public:
+    UromFrostbombAfterFightTrigger(PlayerbotAI* botAI) : Trigger(botAI, "urom frostbomb after fight") {}
+    bool IsActive() override;
+};
+
 #endif
