@@ -5,6 +5,7 @@
 # boss <along_yd> <x> <y> <z> radius=<yd> entry=<entry,...> spawns=<guid,...> # names
 pack 0 1118.6 971.3 361.1 radius=15.7 side=1 elite=2 spawns=100400,100414,100846,100848,100851,100852,100853 # 1xAzure Spellbinder, 1xAzure Inquisitor, 5xAzure Ley-Whelp
 node 0 1055.9 986.9 361.1
+cross 20 977.0 1030.0 360.1 from=1042.7,994.1,361.3  # the bridge from the entrance island to Drakos's platform has neither a collision floor nor navmesh (the mesh ends at 1042.7,994.1 and starts again on the platform floor at 981,1027.6); the group flew a straight spline over the gap to the top of the platform's rim (992,1024.5,375), and a member that stopped on the way fell 260 yd (7 of 28 runs fell here, lw3 realm 4 and hw2 realm 2 aborted). Over it together, without a stop, to the platform floor
 node 63 1000.0 1015.0 360.6
 boss 109 947.8 1045.8 360.1 radius=0.0 entry=27654 spawns=100172 # 1xDrakos the Interrogator
 node 109 962.0 1042.0 360.1
