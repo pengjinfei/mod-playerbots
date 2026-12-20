@@ -20,10 +20,19 @@ bool AvoidPoisonNovaAction::Execute(Event /*event*/)
 
     if (distance < radius + distanceExtra)
     {
+        // A point move does not start under a cast bar and a new cast stops it (the core's point movement,
+        // IsMovementPreventedByCasting): the avoid was accepted once and failed for the rest of the cast, 23 of 27
+        // novas hit a non-tank (heroic-unified-2026-12-16, 25 runs). Like a player who runs: the cast is dropped.
+        bot->InterruptNonMeleeSpells(true);
         return MoveAway(boss, radius + distanceExtra - distance);
     }
 
     return false;
+}
+
+bool SladranCleansingTotemAction::Execute(Event /*event*/)
+{
+    return botAI->CanCastSpell("cleansing totem", bot) && botAI->CastSpell("cleansing totem", bot);
 }
 
 bool AttackSnakeWrapAction::Execute(Event /*event*/)
