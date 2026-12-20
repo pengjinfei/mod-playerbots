@@ -591,6 +591,23 @@ bool HasCcTargetTrigger::IsActive()
         rtiCcTarget = AI_VALUE(Unit*, "rti cc target");
         if (!rtiCcTarget)
             return false;
+
+        // The last one still fighting is killed, not controlled again (the marked cast has this guard in
+        // TrashCcCastTarget, this path had none): with the rest of its pack dead a moon-marked sheep was hit awake and
+        // sheeped again 48 times in 562 s, nobody had an attacker and the run was aborted in combat (Drak'Tharon,
+        // heroic-unified-2026-12-16 ww3 realm 1; 13 of 220 runs had such a stretch).
+        bool othersFighting = false;
+        for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        {
+            Unit* other = botAI->GetUnit(guid);
+            if (other && other != rtiCcTarget && other->IsAlive() && !TrashCcIncapacitated(other, bot))
+            {
+                othersFighting = true;
+                break;
+            }
+        }
+        if (!othersFighting)
+            return false;
     }
 
     return IsCcTargetFree(AI_VALUE2(Unit*, "cc target", getName()), rtiCcTarget);
