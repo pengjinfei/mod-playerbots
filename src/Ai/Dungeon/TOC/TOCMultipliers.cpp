@@ -58,33 +58,62 @@ bool ToCJoustMultiplier::SpareMountNearby()
     return spareMount;
 }
 
+// At 25% Paletress casts Holy Nova, summons the Memory and stuns the whole group for 5 s while her Smites go on
+// (boss_argent_challenge.cpp, ScheduleHealthCheckEvent(25)): nobody takes her there while a member is hurt. The rogue
+// went in at 52%, and the nova and the next Smite killed it under the stun (heroic-unified-2026-12-16 hs1 realm 5).
+static bool HurtBeforeConfess(Player* bot, Unit* boss)
+{
+    if (!boss->HealthBelowPct(32) || !boss->HealthAbovePct(25))
+        return false;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return bot->HealthBelowPct(70);
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource())
+            if (member->IsAlive() && member->GetMapId() == bot->GetMapId() && member->HealthBelowPct(70))
+                return true;
+
+    return false;
+}
+
 float PaletressShieldMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
-    if (!boss || !boss->HasAura(SPELL_PALETRESS_REFLECTIVE_SHIELD))
+    if (!boss)
         return 1.0f;
 
-    bool memoryAlive = false;
-    GuidVector targets = AI_VALUE(GuidVector, "possible targets");
-    for (ObjectGuid const& guid : targets)
+    if (!boss->HasAura(SPELL_PALETRESS_REFLECTIVE_SHIELD))
     {
-        Unit* unit = botAI->GetUnit(guid);
-        if (unit && unit != boss && unit->IsAlive() && unit->IsInCombat())
-        {
-            memoryAlive = true;
-            break;
-        }
+        if (!HurtBeforeConfess(bot, boss))
+            return 1.0f;
     }
-    if (!memoryAlive)
-        return 1.0f;
+    else
+    {
+        bool memoryAlive = false;
+        GuidVector targets = AI_VALUE(GuidVector, "possible targets");
+        for (ObjectGuid const& guid : targets)
+        {
+            Unit* unit = botAI->GetUnit(guid);
+            if (unit && unit != boss && unit->IsAlive() && unit->IsInCombat())
+            {
+                memoryAlive = true;
+                break;
+            }
+        }
+        if (!memoryAlive)
+            return 1.0f;
 
-    if (dynamic_cast<ToCPaletressShieldAction*>(action))
-        return 1.0f;
+        if (dynamic_cast<ToCPaletressShieldAction*>(action))
+            return 1.0f;
 
-    // The shaman's other earth totems and Call of the Elements would put Strength of Earth back over the Tremor Totem.
-    if (dynamic_cast<CastStrengthOfEarthTotemAction*>(action) || dynamic_cast<CastStoneskinTotemAction*>(action) ||
-        dynamic_cast<CastEarthbindTotemAction*>(action) || dynamic_cast<CastCallOfTheElementsAction*>(action))
-        return bot->HasSpell(SPELL_TOC_TREMOR_TOTEM) ? 0.0f : 1.0f;
+        // The shaman's other earth totems and Call of the Elements would put Strength of Earth back over the Tremor
+        // Totem.
+        if (dynamic_cast<CastStrengthOfEarthTotemAction*>(action) || dynamic_cast<CastStoneskinTotemAction*>(action) ||
+            dynamic_cast<CastEarthbindTotemAction*>(action) || dynamic_cast<CastCallOfTheElementsAction*>(action))
+            return bot->HasSpell(SPELL_TOC_TREMOR_TOTEM) ? 0.0f : 1.0f;
+    }
 
     Unit* current = AI_VALUE(Unit*, "current target");
     if (dynamic_cast<AttackAction*>(action) && (action->GetTarget() == boss || current == boss))
