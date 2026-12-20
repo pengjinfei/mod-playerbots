@@ -154,6 +154,17 @@ public:
     bool Execute(Event event) override;
 };
 
+// The marked member's own fastest heal on itself; no spell for a class without one.
+class ToCMarkedSelfHealAction : public CastSpellAction
+{
+public:
+    ToCMarkedSelfHealAction(PlayerbotAI* botAI);
+    std::string const getName() override { return "toc marked self heal"; }
+    std::string const GetTargetName() override { return "self target"; }
+    bool isUseful() override;
+    bool isPossible() override;
+};
+
 class ToCSacrificeMarkedAction : public CastSpellAction
 {
 public:

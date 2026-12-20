@@ -15,6 +15,9 @@ class PaletressShieldMultiplier : public Multiplier
 public:
     PaletressShieldMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "paletress shield") {}
     float GetValue(Action* action) override;
+
+private:
+    bool _memoryCalled = false;  // her shield has been seen this fight: the 25% stun is behind the group
 };
 
 // Heroism/Bloodlust only for Paletress's Memory or the Black Knight.

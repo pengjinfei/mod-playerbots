@@ -238,3 +238,9 @@ bool ToCMarkedTrigger::IsActive()
 {
     return bot->HasAura(SPELL_MARKED_FOR_DEATH_H) || bot->HasAura(SPELL_MARKED_FOR_DEATH);
 }
+
+// A Death's Bite on the marked was 8.9-11.6k (heroic-unified-2026-12-16 r6 realm 3, lt1 realm 2).
+bool ToCMarkedHurtTrigger::IsActive()
+{
+    return bot->GetHealth() < 15000 && (bot->HasAura(SPELL_MARKED_FOR_DEATH_H) || bot->HasAura(SPELL_MARKED_FOR_DEATH));
+}

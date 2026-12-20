@@ -23,6 +23,7 @@ public:
         creators["toc paletress shield"] = &WotlkDungeonToCActionContext::toc_paletress_shield;
         creators["toc memory tremor totem"] = &WotlkDungeonToCActionContext::toc_memory_tremor_totem;
         creators["toc protect marked"] = &WotlkDungeonToCActionContext::toc_protect_marked;
+        creators["toc marked self heal"] = &WotlkDungeonToCActionContext::toc_marked_self_heal;
         creators["toc paletress range"] = &WotlkDungeonToCActionContext::toc_paletress_range;
         creators["toc champion spread"] = &WotlkDungeonToCActionContext::toc_champion_spread;
         creators["toc avoid bladestorm"] = &WotlkDungeonToCActionContext::toc_avoid_bladestorm;
@@ -38,6 +39,7 @@ private:
     static Action* toc_paletress_shield(PlayerbotAI* botAI) { return new ToCPaletressShieldAction(botAI); }
     static Action* toc_memory_tremor_totem(PlayerbotAI* botAI) { return new ToCMemoryTremorTotemAction(botAI); }
     static Action* toc_protect_marked(PlayerbotAI* botAI) { return new ToCProtectMarkedAction(botAI); }
+    static Action* toc_marked_self_heal(PlayerbotAI* botAI) { return new ToCMarkedSelfHealAction(botAI); }
     static Action* toc_paletress_range(PlayerbotAI* botAI) { return new ToCPaletressRangeAction(botAI); }
     static Action* toc_champion_spread(PlayerbotAI* botAI) { return new ToCChampionSpreadAction(botAI); }
     static Action* toc_avoid_bladestorm(PlayerbotAI* botAI) { return new ToCAvoidBladestormAction(botAI); }

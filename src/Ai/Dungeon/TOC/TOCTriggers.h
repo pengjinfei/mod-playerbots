@@ -203,6 +203,13 @@ public:
     bool IsActive() override;
 };
 
+class ToCMarkedHurtTrigger : public Trigger
+{
+public:
+    ToCMarkedHurtTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc marked hurt") {}
+    bool IsActive() override;
+};
+
 class ToCMarkedTrigger : public Trigger
 {
 public:

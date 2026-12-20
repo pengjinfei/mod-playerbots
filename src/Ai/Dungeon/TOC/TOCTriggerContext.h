@@ -27,6 +27,7 @@ public:
         creators["toc memory low"] = &WotlkDungeonToCTriggerContext::toc_memory_low;
         creators["toc memory tremor totem"] = &WotlkDungeonToCTriggerContext::toc_memory_tremor_totem;
         creators["toc marked"] = &WotlkDungeonToCTriggerContext::toc_marked;
+        creators["toc marked hurt"] = &WotlkDungeonToCTriggerContext::toc_marked_hurt;
         creators["toc party member marked"] = &WotlkDungeonToCTriggerContext::toc_party_member_marked;
     }
 private:
@@ -42,6 +43,7 @@ private:
     static Trigger* toc_memory_low(PlayerbotAI* botAI) { return new ToCMemoryLowTrigger(botAI); }
     static Trigger* toc_memory_tremor_totem(PlayerbotAI* botAI) { return new ToCMemoryTremorTotemTrigger(botAI); }
     static Trigger* toc_marked(PlayerbotAI* botAI) { return new ToCMarkedTrigger(botAI); }
+    static Trigger* toc_marked_hurt(PlayerbotAI* botAI) { return new ToCMarkedHurtTrigger(botAI); }
     static Trigger* toc_party_member_marked(PlayerbotAI* botAI) { return new ToCPartyMemberMarkedTrigger(botAI); }
 };
 

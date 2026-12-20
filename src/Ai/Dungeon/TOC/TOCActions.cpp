@@ -796,6 +796,41 @@ bool ToCProtectMarkedAction::isUseful()
     return target && !botAI->HasAura("pain suppression", target) && CastSpellAction::isUseful();
 }
 
+static char const* MarkedSelfHeal(Player* bot)
+{
+    switch (bot->getClass())
+    {
+        case CLASS_SHAMAN:
+            return "lesser healing wave";
+        case CLASS_PRIEST:
+            return "flash heal";
+        case CLASS_PALADIN:
+            return "flash of light";
+        case CLASS_DRUID:
+            return "regrowth";
+        default:
+            return "";
+    }
+}
+
+ToCMarkedSelfHealAction::ToCMarkedSelfHealAction(PlayerbotAI* botAI)
+    : CastSpellAction(botAI, MarkedSelfHeal(botAI->GetBot()))
+{
+}
+
+bool ToCMarkedSelfHealAction::isUseful() { return !spell.empty() && CastSpellAction::isUseful(); }
+
+// Marked twice running, the shaman's shield, sacrifice and Pain Suppression were all spent on the first mark; it
+// finished a bolt at 53% and the bite 1.9 s after the mark took it, the priest's heal a third of a second behind
+// (heroic-unified-2026-12-16 lt1 realm 2). A player drops the cast under way and heals himself at once.
+bool ToCMarkedSelfHealAction::isPossible()
+{
+    Spell* current = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (current && current->m_spellInfo->Id != AI_VALUE2(uint32, "spell id", spell))
+        bot->InterruptNonMeleeSpells(false);
+    return CastSpellAction::isPossible();
+}
+
 Unit* ToCSacrificeMarkedAction::GetTarget() { return FindUnprotectedMarkedMember(bot); }
 
 bool ToCSacrificeMarkedAction::isUseful()

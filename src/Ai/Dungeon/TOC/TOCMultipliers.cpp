@@ -63,7 +63,8 @@ bool ToCJoustMultiplier::SpareMountNearby()
 // went in at 52%, and the nova and the next Smite killed it under the stun (heroic-unified-2026-12-16 hs1 realm 5).
 static bool HurtBeforeConfess(Player* bot, Unit* boss)
 {
-    if (!boss->HealthBelowPct(32) || !boss->HealthAbovePct(25))
+    // The group took her from 44% to 25% in 3 s (lt1 realm 2): a band it crosses in a second holds nobody.
+    if (!boss->HealthBelowPct(40) || !boss->HealthAbovePct(25))
         return false;
 
     Group* group = bot->GetGroup();
@@ -82,15 +83,20 @@ float PaletressShieldMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "argent confessor paletress");
     if (!boss)
+    {
+        _memoryCalled = false;
         return 1.0f;
+    }
 
     if (!boss->HasAura(SPELL_PALETRESS_REFLECTIVE_SHIELD))
     {
-        if (!HurtBeforeConfess(bot, boss))
+        // She heals herself back over 25% behind the shield; the stun does not come twice.
+        if (_memoryCalled || !HurtBeforeConfess(bot, boss))
             return 1.0f;
     }
     else
     {
+        _memoryCalled = true;
         bool memoryAlive = false;
         GuidVector targets = AI_VALUE(GuidVector, "possible targets");
         for (ObjectGuid const& guid : targets)

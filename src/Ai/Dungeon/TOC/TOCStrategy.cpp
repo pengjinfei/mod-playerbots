@@ -38,6 +38,7 @@ void WotlkDungeonToCStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // the whole 10 s mark, Cloak of Shadows resists the bites for 5, Pain Suppression takes 40% off for 8.
     triggers.push_back(new TriggerNode("toc marked",
         { NextAction("ice block", ACTION_EMERGENCY + 6), NextAction("cloak of shadows", ACTION_EMERGENCY + 6) }));
+    triggers.push_back(new TriggerNode("toc marked hurt", {NextAction("toc marked self heal", ACTION_EMERGENCY + 5)}));
     triggers.push_back(new TriggerNode("toc party member marked",
         { NextAction("toc protect marked", ACTION_EMERGENCY + 6),
           NextAction("toc sacrifice marked", ACTION_EMERGENCY + 6),
