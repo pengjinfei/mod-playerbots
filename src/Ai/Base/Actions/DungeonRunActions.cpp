@@ -23,6 +23,21 @@
 #include "ScriptMgr.h"
 #include "SpellDefines.h"
 
+// Mana the group waits for. Not that of a tank bot with nothing left to drink: standing does not bring it back, the
+// blows of the next fight do. A paladin out of water stayed at 20-46% and the leader - itself - waited on its own
+// mana until the run was aborted (Nexus, heroic-unified-2026-12-16 hw3 realm 5). One that can drink is still waited
+// for: it only sits down on a tick the leader does not walk.
+static bool WaitsForMana(Player* member, float pct)
+{
+    if (member->getPowerType() != POWER_MANA || !member->GetMaxPower(POWER_MANA) ||
+        member->GetPowerPct(POWER_MANA) >= pct)
+        return false;
+
+    PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+    return !memberAI || !PlayerbotAI::IsTank(member) || memberAI->HasCheat(BotCheatMask::food) ||
+           memberAI->GetAiObjectContext()->GetValue<uint32>("item count", "drink")->Get() > 0;
+}
+
 // The stop short of a pack on the way the leader walks to it: back from the pack along the path to `target`, the
 // first path point `shortOf` away from every one of `members`. Only for a whole path; false leaves `stop` alone.
 // The stop used to be a point on the straight line from the pack to the leader at the pack's height. Under Utgarde
@@ -319,9 +334,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 canRegroup = canRegroup && !member->IsInCombat();
                 if ((member->IsSitState() && (member->GetInterruptMask() & AURA_INTERRUPT_FLAG_NOT_SEATED) &&
                      (member->HasAuraType(SPELL_AURA_MOD_POWER_REGEN) || member->HasAuraType(SPELL_AURA_MOD_REGEN))) ||
-                    member->GetHealthPct() < READY_HEALTH_PCT ||
-                    (member->getPowerType() == POWER_MANA && member->GetMaxPower(POWER_MANA) > 0 &&
-                     member->GetPowerPct(POWER_MANA) < READY_MANA_PCT))
+                    member->GetHealthPct() < READY_HEALTH_PCT || WaitsForMana(member, READY_MANA_PCT))
                     resourcesReady = false;
                 float const distance = bot->GetDistance(member);
                 bool const offFloor = std::fabs(member->GetPositionZ() - bot->GetPositionZ()) > NODE_AHEAD_FLOOR;
@@ -2341,8 +2354,7 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
             why = Acore::StringFormat("{} {:.0f} yd away", member->GetName(), bot->GetDistance(member));
         else if (member->GetHealthPct() < READY_HEALTH_PCT)
             why = Acore::StringFormat("{} health {:.0f}%", member->GetName(), member->GetHealthPct());
-        else if (member->getPowerType() == POWER_MANA && member->GetMaxPower(POWER_MANA) > 0 &&
-                 100.0f * member->GetPower(POWER_MANA) / member->GetMaxPower(POWER_MANA) < READY_MANA_PCT)
+        else if (WaitsForMana(member, READY_MANA_PCT))
             why = Acore::StringFormat("{} mana low", member->GetName());
         // Every member is looked at before the reason is given, the dead and the fought first: a member far off listed
         // before one under attack hid the fight, and the leader stood out of combat in the middle while a Portal
