@@ -607,7 +607,14 @@ bool HasCcTargetTrigger::IsActive()
             }
         }
         if (!othersFighting)
+        {
+            // Diagnostic: why the skull was not moved onto it by then (to be removed once explained).
+            Unit* skull = TrashCcIconUnit(botAI, TRASH_CC_ICON_SKULL);
+            LOG_DEBUG("playerbots", "cc last: {} leaves {} ({}) alone, skull on {} ({}) combat={}", bot->GetName(),
+                      rtiCcTarget->GetName(), rtiCcTarget->GetGUID().GetCounter(), skull ? skull->GetName() : "none",
+                      skull ? skull->GetGUID().GetCounter() : 0, skull && skull->IsInCombat());
             return false;
+        }
     }
 
     return IsCcTargetFree(AI_VALUE2(Unit*, "cc target", getName()), rtiCcTarget);
