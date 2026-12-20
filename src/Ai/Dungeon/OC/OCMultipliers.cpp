@@ -17,9 +17,26 @@
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
+#include "UseItemAction.h"
+
+// The bridge from the entrance to Drakos's platform has no floor in the server's data: the group is charged over it
+// (route item "cross"), and one that stops on it is dropped 250 yd by the gravity check.
+static bool OnEntranceBridge(Player const* bot)
+{
+    float const ax = 1042.7f, ay = 994.1f, dx = 977.0f - ax, dy = 1030.0f - ay;
+    float const t = ((bot->GetPositionX() - ax) * dx + (bot->GetPositionY() - ay) * dy) / (dx * dx + dy * dy);
+    return t > 0.03f && t < 0.97f && std::fabs(bot->GetPositionZ() - 360.6f) < 6.0f &&
+           bot->GetExactDist2d(ax + t * dx, ay + t * dy) < 6.0f;
+}
 
 float MountingDrakeMultiplier::GetValue(Action* action)
 {
+    // Nothing that stops the run over the entrance bridge: the mage stopped 9 yd out to conjure water and fell
+    // (heroic-unified-2026-12-16 hx1 realm 4; 1 of 6 runs with the bridge as a crossing).
+    if (bot->GetMapId() == OCULUS_MAP_ID && !bot->GetVehicleBase() &&
+        (dynamic_cast<CastSpellAction*>(action) || dynamic_cast<UseItemAction*>(action)) && OnEntranceBridge(bot))
+        return 0.0f;
+
     // P.I.T.A bug where the bots will somehow interrupt their item spell use,
     // even though the 0.5 sec cast goes off, it puts the drake essence on 15 sec cd
     // and no drake comes down.
