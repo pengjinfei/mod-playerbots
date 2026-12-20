@@ -19,7 +19,7 @@ pack 403 1099.8 1131.0 361.1 radius=12.3 side=1 elite=4 spawns=100404,100409,100
 node 403 1101.6 1109.2 432.5
 node 427 1078.3 1103.8 432.9
 pack 431 1054.2 1110.6 361.2 radius=5.4 side=1 elite=3 spawns=100412,100413,100420 # 2xAzure Inquisitor, 1xAzure Spellbinder
-pack 431 1074.5 1102.7 432.9 radius=14.7 side=0 elite=4 spawns=101897,101898,101909,101918 # 2xRing-Lord Sorceress, 1xRing-Lord Conjurer, 1xCentrifuge Construct
+pack 431 1074.5 1102.7 432.9 radius=14.7 side=0 elite=4 spawns=101897,101898,101909,101918 hold=1112.6,1099.3,433.1 # 2xRing-Lord Sorceress, 1xRing-Lord Conjurer, 1xCentrifuge Construct
 pack 443 1073.8 1130.0 361.1 radius=0.0 side=1 elite=0 spawns=100463 # 1xAzure Ley-Whelp
 node 443 1086.0 1106.0 432.5
 node 467 1109.6 1109.0 432.5

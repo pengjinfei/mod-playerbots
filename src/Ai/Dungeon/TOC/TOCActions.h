@@ -105,6 +105,13 @@ public:
     bool isUseful() override;
 };
 
+class ToCMemoryTremorTotemAction : public Action
+{
+public:
+    ToCMemoryTremorTotemAction(PlayerbotAI* botAI) : Action(botAI, "toc memory tremor totem") {}
+    bool Execute(Event event) override;
+};
+
 // Pain Suppression on the member Marked For Death. The generic "protect party member" never picks it: it wants raw
 // health under 30% and a melee attacker, and the mark's damage is the Black Knight's area Death's Bite.
 class ToCProtectMarkedAction : public CastSpellAction

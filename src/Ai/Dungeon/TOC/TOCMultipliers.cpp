@@ -9,6 +9,7 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ShamanActions.h"
 #include "TOCActions.h"
 #include "TOCTriggers.h"
 #include "Timer.h"
@@ -79,6 +80,11 @@ float PaletressShieldMultiplier::GetValue(Action* action)
 
     if (dynamic_cast<ToCPaletressShieldAction*>(action))
         return 1.0f;
+
+    // The shaman's other earth totems and Call of the Elements would put Strength of Earth back over the Tremor Totem.
+    if (dynamic_cast<CastStrengthOfEarthTotemAction*>(action) || dynamic_cast<CastStoneskinTotemAction*>(action) ||
+        dynamic_cast<CastEarthbindTotemAction*>(action) || dynamic_cast<CastCallOfTheElementsAction*>(action))
+        return bot->HasSpell(SPELL_TOC_TREMOR_TOTEM) ? 0.0f : 1.0f;
 
     Unit* current = AI_VALUE(Unit*, "current target");
     if (dynamic_cast<AttackAction*>(action) && (action->GetTarget() == boss || current == boss))

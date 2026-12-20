@@ -22,6 +22,8 @@ void WotlkDungeonToCStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("toc paletress shield",
         { NextAction("toc paletress shield", ACTION_RAID + 2), NextAction("heroism", ACTION_RAID + 3),
           NextAction("bloodlust", ACTION_RAID + 3) }));
+    triggers.push_back(new TriggerNode("toc memory tremor totem",
+        { NextAction("toc memory tremor totem", ACTION_RAID + 4) }));
     triggers.push_back(new TriggerNode("toc paletress range",
         { NextAction("toc paletress range", ACTION_RAID + 1) }));
     triggers.push_back(new TriggerNode("toc champion spread",

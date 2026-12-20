@@ -22,6 +22,7 @@ enum TocC_IDs
     //Eadric
     SPELL_RADIANCE                  = 66935,
     SPELL_PALETRESS_REFLECTIVE_SHIELD = 66515,
+    SPELL_TOC_TREMOR_TOTEM          = 8143,
 
     // The Black Knight, phase 3
     SPELL_MARKED_FOR_DEATH          = 67823,
@@ -189,6 +190,16 @@ class ToCMemoryLowTrigger : public Trigger
 {
 public:
     ToCMemoryLowTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc memory low") {}
+    bool IsActive() override;
+};
+
+// The Memory's Waking Nightmare fears all five for 4 s, the healer too, 20-30 s after it appears. A Holy Fire (15.5k
+// over 8 s, Paletress cannot be interrupted) on someone then runs undispelled: two dead from 14k health or more in 18
+// runs (heroic-unified-2026-12-16 f1 realm 6, wr2 realm 5). Tremor Totem pulses the fear off every 3 s.
+class ToCMemoryTremorTotemTrigger : public Trigger
+{
+public:
+    ToCMemoryTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc memory tremor totem") {}
     bool IsActive() override;
 };
 

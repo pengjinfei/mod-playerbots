@@ -751,6 +751,11 @@ bool ToCEadricAction::Execute(Event /*event*/)
     return false;
 }
 
+bool ToCMemoryTremorTotemAction::Execute(Event /*event*/)
+{
+    return botAI->CanCastSpell("tremor totem", bot) && botAI->CastSpell("tremor totem", bot);
+}
+
 bool ToCPaletressShieldAction::isUseful()
 {
     Unit* boss = FindThreatTarget(bot, "argent confessor paletress");

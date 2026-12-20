@@ -228,6 +228,12 @@ bool ToCMemoryLowTrigger::IsActive()
     return (bleeding || bot->GetHealthPct() < 50.0f) && IsPaletressMemoryPhase(botAI, bot);
 }
 
+bool ToCMemoryTremorTotemTrigger::IsActive()
+{
+    return bot->getClass() == CLASS_SHAMAN && bot->HasSpell(SPELL_TOC_TREMOR_TOTEM) &&
+           IsPaletressMemoryPhase(botAI, bot) && !AI_VALUE2(bool, "has totem", "tremor totem");
+}
+
 bool ToCMarkedTrigger::IsActive()
 {
     return bot->HasAura(SPELL_MARKED_FOR_DEATH_H) || bot->HasAura(SPELL_MARKED_FOR_DEATH);

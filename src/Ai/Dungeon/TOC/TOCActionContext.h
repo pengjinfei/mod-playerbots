@@ -21,6 +21,7 @@ public:
         creators["toc mounted"] = &WotlkDungeonToCActionContext::toc_mounted;
         creators["toc eadric"] = &WotlkDungeonToCActionContext::toc_eadric;
         creators["toc paletress shield"] = &WotlkDungeonToCActionContext::toc_paletress_shield;
+        creators["toc memory tremor totem"] = &WotlkDungeonToCActionContext::toc_memory_tremor_totem;
         creators["toc protect marked"] = &WotlkDungeonToCActionContext::toc_protect_marked;
         creators["toc paletress range"] = &WotlkDungeonToCActionContext::toc_paletress_range;
         creators["toc champion spread"] = &WotlkDungeonToCActionContext::toc_champion_spread;
@@ -35,6 +36,7 @@ private:
     static Action* toc_mounted(PlayerbotAI* botAI) { return new ToCMountedAction(botAI); }
     static Action* toc_eadric(PlayerbotAI* botAI) { return new ToCEadricAction(botAI); }
     static Action* toc_paletress_shield(PlayerbotAI* botAI) { return new ToCPaletressShieldAction(botAI); }
+    static Action* toc_memory_tremor_totem(PlayerbotAI* botAI) { return new ToCMemoryTremorTotemAction(botAI); }
     static Action* toc_protect_marked(PlayerbotAI* botAI) { return new ToCProtectMarkedAction(botAI); }
     static Action* toc_paletress_range(PlayerbotAI* botAI) { return new ToCPaletressRangeAction(botAI); }
     static Action* toc_champion_spread(PlayerbotAI* botAI) { return new ToCChampionSpreadAction(botAI); }

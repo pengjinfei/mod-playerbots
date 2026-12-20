@@ -25,6 +25,7 @@ public:
         creators["toc champion spread"] = &WotlkDungeonToCTriggerContext::toc_champion_spread;
         creators["toc bladestorm"] = &WotlkDungeonToCTriggerContext::toc_bladestorm;
         creators["toc memory low"] = &WotlkDungeonToCTriggerContext::toc_memory_low;
+        creators["toc memory tremor totem"] = &WotlkDungeonToCTriggerContext::toc_memory_tremor_totem;
         creators["toc marked"] = &WotlkDungeonToCTriggerContext::toc_marked;
         creators["toc party member marked"] = &WotlkDungeonToCTriggerContext::toc_party_member_marked;
     }
@@ -39,6 +40,7 @@ private:
     static Trigger* toc_champion_spread(PlayerbotAI* botAI) { return new ToCChampionSpreadTrigger(botAI); }
     static Trigger* toc_bladestorm(PlayerbotAI* botAI) { return new ToCBladestormTrigger(botAI); }
     static Trigger* toc_memory_low(PlayerbotAI* botAI) { return new ToCMemoryLowTrigger(botAI); }
+    static Trigger* toc_memory_tremor_totem(PlayerbotAI* botAI) { return new ToCMemoryTremorTotemTrigger(botAI); }
     static Trigger* toc_marked(PlayerbotAI* botAI) { return new ToCMarkedTrigger(botAI); }
     static Trigger* toc_party_member_marked(PlayerbotAI* botAI) { return new ToCPartyMemberMarkedTrigger(botAI); }
 };
