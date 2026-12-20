@@ -741,6 +741,15 @@ bool DeepFreezeAction::Execute(Event /*event*/)
 
     if (!botAI->IsHeal(bot) || deepFreeze->GetDuration() > 10000)
         return false;
+    // Diagnostic: a shaman took the burst unshielded with the priest half a yard away (hl1 realm 7); which test failed.
+    if (deepFreeze->GetDuration() <= 6000)
+    {
+        char const* const heal = DeepFreezeHeal(botAI, frozen, deepFreeze->GetDuration());
+        LOG_DEBUG("playerbots", "df-shield bot={} frozen={} left={} heal={} dist={:.1f} los={} weakened={} casting={}",
+                  bot->GetName(), frozen->GetName(), deepFreeze->GetDuration(), heal ? heal : "none",
+                  bot->GetExactDist(frozen), bot->IsWithinLOSInMap(frozen), frozen->HasAura(SPELL_WEAKENED_SOUL_POS),
+                  bot->IsNonMeleeSpellCast(false));
+    }
     if (frozen != bot && !HealerCanReach(bot, frozen))
         return MoveTo(frozen->GetMapId(), frozen->GetPositionX(), frozen->GetPositionY(), frozen->GetPositionZ(), false,
                       false, false, false, MovementPriority::MOVEMENT_COMBAT);

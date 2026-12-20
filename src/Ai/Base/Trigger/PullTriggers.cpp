@@ -21,6 +21,7 @@
 #include "PositionValue.h"
 #include "PullStrategy.h"
 #include "RtiTargetValue.h"
+#include "Spell.h"
 
 bool PullStartTrigger::IsActive()
 {
@@ -34,6 +35,29 @@ bool PullStartTrigger::IsActive()
 static float PullPositionReach(PlayerbotAI* botAI)
 {
     return std::max(botAI->GetRange("follow"), sPlayerbotAIConfig.FollowDistance);
+}
+
+// A mob standing or casting out of reach of its own spells is between casts, not fighting from its spot: it walks up
+// once the cast is over (SmartAI casters chase a victim beyond the spell's range or out of sight). A heroic Twilight
+// Worshipper threw one instant Fireball and stood 5 s, 45 yd off and a floor below the hold; the pull ended at 3 s, the
+// tank went down to its pack and took the fight into two more, the dps left at the hold (Ahn'kahet, 19 of 152 runs
+// went down, all 69 such ends at 40 yd or more; heroic-unified-2026-12-16 lj1 realm 8, tank dead after 188 s). Of 24
+// ends beyond 40 yd in 64 runs of all dungeons 21 mobs then came, 2 were Chaotic Rifts, which cannot move.
+static bool CanFightFromItsSpot(Player* bot, Unit* target)
+{
+    return bot->GetDistance(target) <= 40.0f || target->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE);
+}
+
+// Beyond 40 yd a cast still counts when the spell itself reaches that far: a Bound Water Elemental chain-casts its
+// 45 yd Water Bolt from 42 yd and never walks up (Ahn'kahet, heroic-unified-2026-12-16 lh1 realm 5, 20 s on its spot).
+static bool CastReaches(Player* bot, Unit* target)
+{
+    for (CurrentSpellTypes type : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
+        if (Spell const* spell = target->GetCurrentSpell(type))
+            if (bot->GetDistance(target) <= target->GetSpellMaxRangeForTarget(bot, spell->GetSpellInfo()))
+                return true;
+
+    return false;
 }
 
 // A group scan in a trigger, as an exception: group size bounds it, and it runs only while a pull is on.
@@ -108,7 +132,7 @@ bool PullEndTrigger::IsActive()
     // on the tick the shield landed, and the tank walked round the whole forge ring to meet it, into two more packs
     // (uk-run-2026-12-13 b2 realms 1 and 8).
     if (target->IsInCombat() && !target->isMoving() && !strategy->IsJustEngaged() &&
-        botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
+        CanFightFromItsSpot(bot, target) && botAI->HasStrategy("pull back", BOT_STATE_COMBAT))
     {
         PositionInfo pullPosition = AI_VALUE(PositionMap&, "position")["pull"];
         if (pullPosition.isSet() && pullPosition.mapId == bot->GetMapId() &&
@@ -119,8 +143,9 @@ bool PullEndTrigger::IsActive()
     float distanceToPullTarget = bot->GetDistance(target);
     // Casting counts only in a fight: Mage-Lord Urom channels Evocation on his platforms until engaged, and the pull ended
     // the tick it began, 20 yd off, every time for 90 s (oc_urom_smoke).
-    if (distanceToPullTarget > ATTACK_DISTANCE &&
-        !(target->IsInCombat() && target->IsNonMeleeSpellCast(false, false, true)) &&
+    bool const castsFromItsSpot = target->IsInCombat() && target->IsNonMeleeSpellCast(false, false, true) &&
+                                  (CanFightFromItsSpot(bot, target) || CastReaches(bot, target));
+    if (distanceToPullTarget > ATTACK_DISTANCE && !castsFromItsSpot &&
         (!PlayerbotAI::IsRanged(bot) || distanceToPullTarget > botAI->GetRange("spell")))
         return false;
 
