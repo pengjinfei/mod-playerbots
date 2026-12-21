@@ -42,31 +42,6 @@ int32 RtiTargetValue::GetRtiIndex(std::string const rti)
     return index;
 }
 
-// An opening Polymorph calls nearby mobs to the mage before the tank can pull (Gundrak, hn2 realm 6).
-// Let the tank start the fight. Sap is the only pre-pull control that does not engage the pack.
-static bool WaitForTankPull(PlayerbotAI* botAI, Unit* target, int32 icon)
-{
-    if (target->IsInCombat() ||
-        (icon != TRASH_CC_ICON_MOON && icon != TRASH_CC_ICON_SQUARE && icon != TRASH_CC_ICON_TRIANGLE))
-        return false;
-
-    Player* bot = botAI->GetBot();
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-
-    // The tank leading the route can be the party's master without owning the group.
-    auto runsRoute = [&](Player* leader)
-    {
-        if (!leader || leader->GetGroup() != group || !leader->IsAlive() || !leader->IsInMap(bot))
-            return false;
-        PlayerbotAI* leaderAI = GET_PLAYERBOT_AI(leader);
-        return leaderAI && (leaderAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT) ||
-                            leaderAI->HasStrategy("dungeon run", BOT_STATE_COMBAT));
-    };
-    return runsRoute(botAI->GetMaster()) || runsRoute(group->GetLeader());
-}
-
 Unit* RtiTargetValue::Calculate()
 {
     Group* group = bot->GetGroup();
@@ -97,9 +72,6 @@ Unit* RtiTargetValue::Calculate()
     if (!unit || unit->isDead() || !bot->IsWithinLOSInMap(unit) || !AttackersValue::IsValidTarget(unit, bot) ||
         ServerFacade::instance().IsDistanceGreaterThan(ServerFacade::instance().GetDistance2d(bot, unit),
                                              sPlayerbotAIConfig.SightDistance))
-        return nullptr;
-
-    if (type == "rti cc" && WaitForTankPull(botAI, unit, index))
         return nullptr;
 
     // Also prevent chasing raid icon targets that are too far away from the master,
@@ -426,7 +398,7 @@ Unit* TrashCcCastTarget(PlayerbotAI* botAI, Player* bot, TrashCcRole const& role
         return nullptr;
 
     Unit* unit = TrashCcIconUnit(botAI, role.icon);
-    if (!unit || !AttackersValue::IsValidTarget(unit, bot) || WaitForTankPull(botAI, unit, role.icon))
+    if (!unit || !AttackersValue::IsValidTarget(unit, bot))
         return nullptr;
 
     // 图标可能是上一场留下的或别处设的：真要施法前再确认这只控得住，别每 tick 空转。
