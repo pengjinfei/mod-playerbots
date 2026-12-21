@@ -59,6 +59,14 @@ bool CastStoneclawTotemAction::isUseful()
     return !bot->GetGroup();
 }
 
+static float EstimatedCritDamage(Player* bot, SpellInfo const* info)
+{
+    SpellEffectInfo const& hit = info->Effects[EFFECT_0];
+    SpellBonusEntry const* bonus = sSpellMgr->GetSpellBonusData(info->Id);
+    float const coeff = bonus ? bonus->direct_damage : hit.BonusMultiplier;
+    return 2.0f * (hit.BasePoints + hit.DieSides + coeff * bot->SpellBaseDamageBonusDone(info->GetSchoolMask()));
+}
+
 bool CastThunderstormAction::isUseful()
 {
     if (!CastSpellAction::isUseful())
@@ -78,13 +86,7 @@ bool CastThunderstormAction::isUseful()
     // The glyph removes knockback but still deals damage. Leave the tank room for a crit on every mob
     // it holds: three changed targets together with only 752 threat to spare (Drak'Tharon, hx2 realm 7).
     SpellEffectInfo const& hit = info->Effects[EFFECT_0];
-    float burst = 0.0f;
-    if (!knockback)
-    {
-        SpellBonusEntry const* bonus = sSpellMgr->GetSpellBonusData(spellId);
-        float const coeff = bonus ? bonus->direct_damage : hit.BonusMultiplier;
-        burst = 2.0f * (hit.BasePoints + hit.DieSides + coeff * bot->SpellBaseDamageBonusDone(info->GetSchoolMask()));
-    }
+    float const burst = knockback ? 0.0f : EstimatedCritDamage(bot, info);
     float const blastRadius = hit.CalcRadius(bot) + bot->GetLeewayBonusRadius();
     std::list<Unit*> units;
     Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, blastRadius);
@@ -126,8 +128,22 @@ bool CastLavaBurstAction::isUseful()
     ObjectGuid botGuid = bot->GetGUID();
     for (uint32 spellId : FLAME_SHOCK_SPELL_IDS)
     {
-        if (target->HasAura(spellId, botGuid))
-            return true;
+        if (!target->HasAura(spellId, botGuid))
+            continue;
+
+        // Flame Shock guarantees a crit. At the start of a pull even a low threat percentage can be too close.
+        if (bot->GetGroup() && bot->GetMap()->IsNonRaidDungeon())
+        {
+            Unit* tank = AI_VALUE(Unit*, "main tank");
+            if (tank && tank != bot && tank->IsAlive() && target->GetVictim() == tank)
+            {
+                SpellInfo const* info = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+                ThreatManager& threat = target->GetThreatMgr();
+                if (info && threat.GetThreat(tank) - threat.GetThreat(bot) < EstimatedCritDamage(bot, info))
+                    return false;
+            }
+        }
+        return true;
     }
 
     return false;
