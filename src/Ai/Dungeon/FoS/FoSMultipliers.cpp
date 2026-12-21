@@ -6,9 +6,11 @@
 
 #include "FoSMultipliers.h"
 #include "ChooseTargetActions.h"
+#include "CreatureAI.h"
 #include "FoSActions.h"
 #include "FoSTriggers.h"
 #include "GenericSpellActions.h"
+#include "InstanceScript.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
 #include "PriestActions.h"
@@ -18,6 +20,16 @@
 float BronjahmMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "bronjahm");
+    // The last trash fight can spend the healer's three-minute Fear Ward just before Soulstorm.
+    if (!boss && dynamic_cast<CastFearWardOnMainTankAction*>(action) && PlayerbotAI::IsHeal(bot))
+    {
+        constexpr uint32 bronjahm = 0;  // DATA_BRONJAHM in forge_of_souls.h
+        InstanceScript const* instance = bot->GetInstanceScript();
+        if (instance && instance->GetBossState(bronjahm) != DONE)
+            if (CreatureBoundary const* room = instance->GetBossBoundary(bronjahm))
+                if (!room->empty() && CreatureAI::IsInBounds(*room, bot))
+                    return 0.0f;
+    }
     if (!boss)
         return 1.0f;
 
