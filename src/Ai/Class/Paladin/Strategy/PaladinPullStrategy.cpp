@@ -6,6 +6,7 @@
 
 #include "PaladinPullStrategy.h"
 #include "PlayerbotAI.h"
+#include "PositionValue.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include "World.h"
@@ -38,6 +39,23 @@ std::string PaladinPullStrategy::GetPullActionName() const
         bool bystander = false;
         if (botAI->CanCastSpell("hand of reckoning", target))
         {
+            // A swimmer needs its full speed to reach the shore. The shield's 10 s daze left the cobra
+            // below the bank, out of sight in 71 of 76 pulls (Gundrak, hx2 realm 1).
+            Player* bot = botAI->GetBot();
+            if (target->IsInWater() && !bot->IsInWater() && bot->GetMap()->IsNonRaidDungeon() &&
+                botAI->HasStrategy("pull back", BOT_STATE_COMBAT) &&
+                (botAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT) ||
+                 botAI->HasStrategy("dungeon run", BOT_STATE_COMBAT)))
+            {
+                PositionInfo point = botAI->GetAiObjectContext()->GetValue<PositionMap&>("position")->Get()["pull"];
+                if (point.isSet() && point.mapId == bot->GetMapId())
+                {
+                    float const back = bot->GetDistance(point.x, point.y, point.z);
+                    if (back > sPlayerbotAIConfig.FollowDistance && back <= PULL_BACK_MAX_DISTANCE)
+                        return "hand of reckoning";
+                }
+            }
+
             float const assistance = sWorld->getFloatConfig(CONFIG_CREATURE_FAMILY_ASSISTANCE_RADIUS);
             Creature* const pulled = target->ToCreature();
             for (ObjectGuid const& guid :
