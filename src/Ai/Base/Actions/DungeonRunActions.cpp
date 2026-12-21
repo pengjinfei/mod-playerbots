@@ -1987,9 +1987,12 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
     // while the caster is still walking to the gathering point: all 11 gate timeouts of six Utgarde Keep runs had such
     // an icon or a sap with no way in (heroic-unified-2026-12-16 fix12). The rogue walks to its own.
     uint32 unreachable = 0;
+    uint32 deferred = 0;
     for (uint8 icon : TRASH_CC_ICONS)
         if (Unit* unit = TrashCcIconUnit(botAI, icon))
         {
+            if (icon != TRASH_CC_ICON_CROSS && std::find(pack.begin(), pack.end(), unit->ToCreature()) == pack.end())
+                continue;
             if (TrashCcIncapacitated(unit, bot))
             {
                 ++icons;
@@ -1998,7 +2001,13 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
             }
             TrashCcRole const* role = icon == TRASH_CC_ICON_CROSS ? nullptr : TrashCcRoleForIcon(icon);
             Player* caster = role ? TrashCcFindCaster(bot, *role) : nullptr;
-            if (caster && !caster->IsNonMeleeSpellCast(false) && !TrashCcCasterReaches(caster, *role, unit))
+            // Do not wait for a spell that WaitForTankPull holds until combat. Still wait for Sap.
+            PlayerbotAI* casterAI = caster ? GET_PLAYERBOT_AI(caster) : nullptr;
+            if (icon != TRASH_CC_ICON_CROSS && !unit->IsInCombat() &&
+                ((bot->GetGroup() && bot->GetGroup()->IsLeader(bot->GetGUID())) ||
+                 (casterAI && casterAI->GetMaster() == bot)))
+                ++deferred;
+            else if (caster && !caster->IsNonMeleeSpellCast(false) && !TrashCcCasterReaches(caster, *role, unit))
                 ++unreachable;
             else
                 ++icons;
@@ -2010,7 +2019,9 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
 
     uint32 const waited = getMSTimeDiff(_ccGateSinceMs, now);
     char const* reason = nullptr;
-    if (icons && held == icons)
+    if (deferred && held == icons)
+        reason = "tank_first";
+    else if (icons && held == icons)
         reason = "cc_ready";
     else if (engaged)
         reason = "pack_engaged";
@@ -2020,8 +2031,9 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
         reason = "timeout";
     if (!reason)
         return false;
-    LOG_DEBUG("playerbots", "dungeon-run bot={} cc gate open: {} icons={} held={} waited={}ms unreachable={}",
-              bot->GetName(), reason, icons, held, waited, unreachable);
+    LOG_DEBUG("playerbots",
+              "dungeon-run bot={} cc gate open: {} icons={} held={} waited={}ms unreachable={} deferred={}",
+              bot->GetName(), reason, icons, held, waited, unreachable, deferred);
     return true;
 }
 
