@@ -170,6 +170,7 @@ private:
     std::unordered_map<uint32, uint32> _pullAttempts;  // route item index -> pulls issued
     mutable std::unordered_set<uint32> _summonedDone;  // summoned packs seen cleared
     mutable std::unordered_set<uint32> _summonedSeen;  // sent summoned packs seen alive at least once
+    std::unordered_set<uint32> _reachedHolds;          // first arrival per route item
     std::unordered_set<uint32> _crossesDone;           // walkways the group is over
     std::unordered_set<uint32> _fliesDone;             // fly items the group has landed at
     uint32 _flyItem = UINT32_MAX;                      // fly item under way, since when, and arrived since when

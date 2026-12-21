@@ -674,6 +674,14 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             return moved;
         }
         _returningToHold = false;
+        // Returning from a side boss can outlast the progress window. Count arrival once, never a loop.
+        if (bot->GetExactDist(item->holdX, item->holdY, item->holdZ) <= HOLD_ARRIVED &&
+            _reachedHolds.insert(index).second && _stuckItem == index && _stuckSinceMs)
+        {
+            LOG_DEBUG("playerbots", "dungeon-run bot={} reached hold item={} after {}ms", bot->GetName(), index,
+                      getMSTimeDiff(_stuckSinceMs, runMs));
+            _stuckSinceMs = runMs;
+        }
         if (!HoldGroupAt(*item))
         {
             // The group never gathers: stragglers left on the floor above the hold point sit there as long as the
