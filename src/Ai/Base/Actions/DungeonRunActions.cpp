@@ -1653,7 +1653,19 @@ bool DungeonRunAdvanceAction::CrossOver(DungeonRouteItem const& item, uint32 ind
             G3D::Vector3((member->GetPositionX() + item.x) / 2, (member->GetPositionY() + item.y) / 2,
                          (member->GetPositionZ() + item.z) / 2),
             G3D::Vector3(item.x, item.y, item.z)};
-        member->GetMotionMaster()->MoveCharge(item.x, item.y, item.z, member->GetSpeed(MOVE_RUN), 0, &path);
+        MotionMaster* motion = member->GetMotionMaster();
+        MovementGeneratorType const prior = motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED);
+        motion->MoveCharge(item.x, item.y, item.z, member->GetSpeed(MOVE_RUN), 0, &path);
+        // A cast can delay the spline start. Only a newly accepted crossing replaces the old follow intent.
+        if (prior == POINT_MOTION_TYPE || motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != POINT_MOTION_TYPE)
+            continue;
+
+        if (PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member))
+        {
+            LastMovement& move = memberAI->GetAiObjectContext()->GetValue<LastMovement&>("last movement")->Get();
+            move.intent = MovementIntent::TACTICAL;
+            move.issuer = "dungeon crossing";
+        }
     }
     return across;
 }
