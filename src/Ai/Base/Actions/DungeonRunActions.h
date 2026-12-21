@@ -120,7 +120,7 @@ private:
 
     void UpdateProgress(DungeonRoute const& route);
     bool Pull(DungeonRoute const& route, DungeonRouteItem const& item, Unit* target, float progress);
-    bool CcGateOpen(DungeonRouteItem const& item, Unit* nearest);
+    bool CcGateOpen(DungeonRouteItem const& item, Unit* nearest, bool& nearestDeferred);
     bool UseObject(DungeonRouteItem const& item, uint32 index, GameObject* object);
     // Send the group's bots still above the hole to it, and over the rim once they stand at it; true if any is above.
     bool PushOverDrop(DungeonRouteItem const& item);

@@ -25,8 +25,15 @@ std::string PaladinPullStrategy::GetPullActionName() const
     bool markedNear = false;
     for (uint8 icon : { TRASH_CC_ICON_TRIANGLE, TRASH_CC_ICON_MOON, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_CROSS })
         if (Unit* marked = TrashCcIconUnit(botAI, icon))
+        {
+            // The pull can precede this target's control. A bouncing shield may hit the rest of the pack.
+            if (marked == target && icon != TRASH_CC_ICON_CROSS &&
+                botAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT) &&
+                botAI->CanCastSpell("hand of reckoning", target))
+                return "hand of reckoning";
             markedNear = markedNear ||
                          (marked != target && marked->IsAlive() && botAI->GetBot()->GetDistance(marked) <= 45.0f);
+        }
     if (!markedNear && botAI->CanCastSpell("avenger's shield", target))
     {
         // Nor with a bystander in reach of the first bounce, while Hand of Reckoning can open instead: the shield jumps

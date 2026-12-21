@@ -22,6 +22,7 @@
 #include "RtiTargetValue.h"
 #include "ScriptMgr.h"
 #include "SpellDefines.h"
+#include "SpellMgr.h"
 
 // Mana the group waits for. Not that of a tank bot with nothing left to drink: standing does not bring it back, the
 // blows of the next fight do. A paladin out of water stayed at 20-46% and the leader - itself - waited on its own
@@ -1168,7 +1169,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // casters have it held (see CcGateOpen). One pull attempt is counted per gate, not per waiting tick.
         // Not where the sapper is seen first: the rogue walking up to Kolurg's escort was hit at 7 yd and the whole
         // group came while the tank stood at the doorway spot, so nothing was pulled back round the bend (run 1929).
-        if (!item->noCc && !CcGateOpen(*item, target))
+        bool nearestDeferred = false;
+        if (!item->noCc && !CcGateOpen(*item, target, nearestDeferred))
         {
             // Waiting for the casters is done standing. A stop still out of reach walks on at the pack itself, and
             // that walk went on through the wait, into the pack.
@@ -1202,7 +1204,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                     return true;
             return false;
         };
-        if (controlled(pullUnit))
+        // A skull is a kill priority, not proof that the tank can pull it from here.
+        if (controlled(pullUnit) || (pullUnit != target && !bot->IsWithinLOSInMap(pullUnit)))
         {
             Unit* best = nullptr;
             bool bestInReach = false;
@@ -1237,6 +1240,19 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 }
             if (best)
                 pullUnit = best;
+
+            // A mark waiting for combat can follow an instant single-target hit. Don't move or break active CC.
+            if (best && !bestInReach && nearestDeferred && !bot->IsWithinLOSInMap(best) &&
+                !bot->IsWithinMeleeRange(target) && bot->getClass() == CLASS_PALADIN &&
+                (botAI->HasStrategy("prot", BOT_STATE_COMBAT) || botAI->HasStrategy("prot", BOT_STATE_NON_COMBAT)))
+            {
+                uint32 const hand = AI_VALUE2(uint32, "spell id", "hand of reckoning");
+                SpellInfo const* spell = sSpellMgr->GetSpellInfo(hand);
+                if (spell &&
+                    bot->GetExactDist(target) <= bot->GetSpellMaxRangeForTarget(target, spell) - CONTACT_DISTANCE &&
+                    botAI->CanCastSpell(hand, target))
+                    pullUnit = target;
+            }
         }
         uint32& attempts = _pullAttempts[index];
         // Walking up to a boss this comes by every tick until it fights: one attempt, not one a tick.
@@ -1920,7 +1936,7 @@ bool DungeonRunAdvanceAction::Pull(DungeonRoute const& route, DungeonRouteItem c
 // shaman and rogue cast on their icons - then open when every crowd-control icon is held, when something loose in
 // the pack is already fighting, or when the wait runs out. Two elite packs pulled together wiped the group on
 // Utgarde Keep's upper floor (run 1798).
-bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nearest)
+bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nearest, bool& nearestDeferred)
 {
     // The trash-cc chain sees the pack as what stands within 15 yd of the pinned unit; pin the member nearest the
     // pack's centre, not the one nearest the leader, or a spread pack (four elites over 18 yd) never counts as one.
@@ -2006,7 +2022,11 @@ bool DungeonRunAdvanceAction::CcGateOpen(DungeonRouteItem const& item, Unit* nea
             if (icon != TRASH_CC_ICON_CROSS && !unit->IsInCombat() &&
                 ((bot->GetGroup() && bot->GetGroup()->IsLeader(bot->GetGUID())) ||
                  (casterAI && casterAI->GetMaster() == bot)))
+            {
                 ++deferred;
+                if (unit == nearest && casterAI && !caster->IsNonMeleeSpellCast(false))
+                    nearestDeferred = true;
+            }
             else if (caster && !caster->IsNonMeleeSpellCast(false) && !TrashCcCasterReaches(caster, *role, unit))
                 ++unreachable;
             else
