@@ -2686,6 +2686,46 @@ Position MovementAction::BestPositionForMeleeToFlee(Position pos, float radius)
 Position MovementAction::BestPositionForRangedToFlee(Position pos, float radius)
 {
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
+    // Step sideways out of the full damage radius without losing sight of the tank down a slope.
+    if (getName() == "avoid aoe" && bot->GetGroup() && !bot->GetVehicle() && bot->GetMap()->IsNonRaidDungeon() &&
+        PlayerbotAI::IsHeal(bot))
+    {
+        Aura* aura = AI_VALUE(Aura*, "area debuff");
+        DynamicObject* area =
+            aura && !aura->IsRemoved() && aura->GetType() == DYNOBJ_AURA_TYPE ? aura->GetDynobjOwner() : nullptr;
+        Unit* tank = AI_VALUE(Unit*, "main tank");
+        if (area && area->GetPosition() == pos && area->GetRadius() == radius && tank && tank != bot &&
+            tank->IsAlive() && bot->IsWithinLOSInMap(tank))
+        {
+            // Enemy dynamic objects include the target's size. Cap the extra step at one body size.
+            float const edge = radius + bot->GetObjectSize();
+            float const step = std::min(radius + 0.5f, sPlayerbotAIConfig.FleeDistance) + bot->GetObjectSize();
+            float const facing = bot->GetAngle(tank);
+            for (float angle : {facing + float(M_PI_2), facing - float(M_PI_2)})
+            {
+                if (!CheckLastFlee(angle, AI_VALUE(std::list<FleeInfo>&, "recently flee info")))
+                    continue;
+                float x = bot->GetPositionX() + cos(angle) * step;
+                float y = bot->GetPositionY() + sin(angle) * step;
+                float z = bot->GetPositionZ();
+                if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                    bot->GetPositionZ(), x, y, z))
+                    continue;
+                Position const side{x, y, z};
+                if (pos.GetExactDist2d(side) < edge + std::max(0.25f, area->GetObjectSize()) ||
+                    side.GetExactDist(tank) > botAI->GetRange("heal") ||
+                    (currentTarget && side.GetExactDist(currentTarget) - currentTarget->GetCombatReach() <
+                                          sPlayerbotAIConfig.TooCloseDistance))
+                    continue;
+                if (bot->GetMap()->isInLineOfSight(
+                        x, y, z + bot->GetCollisionHeight(), tank->GetPositionX(), tank->GetPositionY(),
+                        tank->GetPositionZ() + tank->GetCollisionHeight(), bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS,
+                        VMAP::ModelIgnoreFlags::Nothing))
+                    return side;
+            }
+        }
+    }
+
     std::vector<CheckAngle> possibleAngles;
     float angleToTarget = 0.0f;
     float angleFleeFromCenter = bot->GetAngle(&pos) - (float)M_PI;
