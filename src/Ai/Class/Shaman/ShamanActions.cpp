@@ -12,6 +12,8 @@
 #include "GridNotifiersImpl.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "SpellMgr.h"
+#include "ThreatManager.h"
 #include "TotemsShamanStrategy.h"
 #include <list>
 
@@ -61,22 +63,41 @@ bool CastThunderstormAction::isUseful()
     if (!CastSpellAction::isUseful())
         return false;
 
-    if (!IsBlocked(bot, SPELL_GLYPH_OF_THUNDERSTORM))
+    bool const knockback = IsBlocked(bot, SPELL_GLYPH_OF_THUNDERSTORM);
+    Unit* tank =
+        !knockback && bot->GetMap()->IsNonRaidDungeon() && bot->GetGroup() ? AI_VALUE(Unit*, "main tank") : nullptr;
+    if (!knockback && (!tank || tank == bot || !tank->IsAlive() || !tank->IsInMap(bot)))
         return true;
 
     uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
-    if (!spellId || bot->GetSpellHistory()->HasCooldown(spellId))
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    if (!info || bot->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
-    // With nothing in the 10 yard blast there is nothing to knock away, and the spell still gives its mana back.
-    constexpr float blastRadius = 10.0f;
+    // The glyph removes knockback but still deals damage. Leave the tank room for a crit on every mob
+    // it holds: three changed targets together with only 752 threat to spare (Drak'Tharon, hx2 realm 7).
+    SpellEffectInfo const& hit = info->Effects[EFFECT_0];
+    float burst = 0.0f;
+    if (!knockback)
+    {
+        SpellBonusEntry const* bonus = sSpellMgr->GetSpellBonusData(spellId);
+        float const coeff = bonus ? bonus->direct_damage : hit.BonusMultiplier;
+        burst = 2.0f * (hit.BasePoints + hit.DieSides + coeff * bot->SpellBaseDamageBonusDone(info->GetSchoolMask()));
+    }
+    float const blastRadius = hit.CalcRadius(bot) + bot->GetLeewayBonusRadius();
     std::list<Unit*> units;
     Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, blastRadius);
     Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, units, check);
     Cell::VisitObjects(bot, searcher, blastRadius);
     for (Unit* unit : units)
     {
-        if (AttackersValue::IsPossibleTarget(unit, bot, blastRadius))
+        if (unit->GetExactDist(bot) > blastRadius + (unit->IsControlledByPlayer() ? 0.0f : unit->GetCombatReach()) ||
+            !AttackersValue::IsPossibleTarget(unit, bot, blastRadius))
+            continue;
+        if (knockback)
+            return false;
+        if (unit->GetVictim() == tank &&
+            unit->GetThreatMgr().GetThreat(tank) - unit->GetThreatMgr().GetThreat(bot) < burst)
             return false;
     }
     return true;
