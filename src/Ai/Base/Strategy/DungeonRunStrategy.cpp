@@ -13,8 +13,6 @@
 #include "PullStrategy.h"
 #include "RtiTargetValue.h"
 
-#include <algorithm>
-
 void DungeonRunStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     triggers.push_back(new TriggerNode("dungeon run", { NextAction("dungeon run advance", ACTION_MOVE) }));
@@ -63,28 +61,18 @@ bool DungeonRunStrategy::CanAssistTarget(PlayerbotAI* botAI, Unit* target)
 
     if (target->IsInCombat())
         return !PullHoldsFire(bot, target);
+    // Only the opener is the tank's: once the group fights, targets that never enter combat themselves (Jedoga's
+    // volunteers walking to the altar) still have to be killed by the rest.
+    if (TrashCcGroupInCombat(bot))
+        return true;
+
     Group* group = bot->GetGroup();
     Player* leader = ObjectAccessor::GetPlayer(*bot, group->GetLeaderGUID());
     if (!leader || leader->GetGroup() != group)
         return true;
 
     PlayerbotAI* leaderAI = GET_PLAYERBOT_AI(leader);
-    if (!leaderAI || (!leaderAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT) &&
-                      !leaderAI->HasStrategy("dungeon run", BOT_STATE_COMBAT)))
-        return true;
-
-    // Polymorph puts the caster in combat before the tank pulls. The mage then opened the rest of
-    // the pack with Scorch (Gundrak, wx2 realm 2). Keep the opener with the tank through pre-pull CC.
-    // Once it fights, even passive targets such as Jedoga's volunteers must still be attacked.
-    if (!TrashCcGroupInCombat(bot))
-        return false;
-    if (!leader->IsAlive() || leader->IsInCombat() || !target->IsCreature() || !TrashCcPullInProgress(leaderAI))
-        return true;
-
-    // A previous pack's icon may still be up. Only hold fire on the leader's actual pre-pull pack.
-    Unit* pull = leaderAI->GetUnit(leaderAI->GetAiObjectContext()->GetValue<ObjectGuid>("pull target")->Get());
-    if (!pull || !pull->IsAlive())
-        return true;
-    std::vector<Creature*> const pack = TrashCcCollectPack(leaderAI, leader, pull);
-    return std::find(pack.begin(), pack.end(), target->ToCreature()) == pack.end();
+    // Assist must not start the next pack before the tank pulls (Ahn'kahet pack 262, run 2461).
+    return !leaderAI || (!leaderAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT) &&
+                         !leaderAI->HasStrategy("dungeon run", BOT_STATE_COMBAT));
 }
