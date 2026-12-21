@@ -2694,6 +2694,18 @@ bool DungeonRunAdvanceAction::HoldGroupAt(float x, float y, float z)
     return allThere;
 }
 
+bool DungeonRunAdvanceAction::ShouldReleaseGroup()
+{
+    if (_backtracking || _backtrackWaitSinceMs)
+        return true;
+    if (_held.empty())
+        return false;
+
+    // The combat flag can outlast the fight. Don't cancel the camp the non-combat engine just set.
+    return _heldForPull || botAI->GetState() != BOT_STATE_NON_COMBAT || bot->GetVictim() || GroupFighting() ||
+           !AI_VALUE_REF(GuidVector, "attackers").empty();
+}
+
 void DungeonRunAdvanceAction::ReleaseGroup()
 {
     // How the hold for a pull ended, in a fight: how far the tank fought from where the others waited.
@@ -2882,7 +2894,7 @@ bool DungeonRunAdvanceAction::AnySpawnAlive(DungeonRouteItem const& item) const
 bool DungeonRunReleaseGroupAction::Execute(Event /*event*/)
 {
     auto* advance = dynamic_cast<DungeonRunAdvanceAction*>(context->GetAction("dungeon run advance"));
-    if (!advance || !advance->HoldsGroup())
+    if (!advance || !advance->ShouldReleaseGroup())
         return false;
     advance->ReleaseGroup();
     return true;

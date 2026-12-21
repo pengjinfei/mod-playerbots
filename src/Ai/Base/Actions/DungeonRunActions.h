@@ -30,7 +30,7 @@ public:
     bool Execute(Event event) override;
     bool isUseful() override;
 
-    bool HoldsGroup() const { return !_held.empty() || _backtracking || _backtrackWaitSinceMs; }
+    bool ShouldReleaseGroup();
     // A fly item: the leader wants its flying mount (the dungeon strategy mounts it; the others mount after it)...
     bool WantsToFly() const { return _flyWanted; }
     // ...and is over the landing point: the others fly their mounts to it and get off.

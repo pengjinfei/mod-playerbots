@@ -27,5 +27,5 @@ bool DungeonRunGroupHeldTrigger::IsActive()
     if (!bot->IsInCombat())
         return false;
     auto* advance = dynamic_cast<DungeonRunAdvanceAction*>(context->GetAction("dungeon run advance"));
-    return advance && advance->HoldsGroup();
+    return advance && advance->ShouldReleaseGroup();
 }
