@@ -12,6 +12,7 @@
 #include "GridNotifiersImpl.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "Spell.h"
 #include "SpellMgr.h"
 #include "ThreatManager.h"
 #include "TotemsShamanStrategy.h"
@@ -89,6 +90,7 @@ bool CastThunderstormAction::isUseful()
     Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, blastRadius);
     Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, units, check);
     Cell::VisitObjects(bot, searcher, blastRadius);
+    Spell const* pending = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
     for (Unit* unit : units)
     {
         if (unit->GetExactDist(bot) > blastRadius + (unit->IsControlledByPlayer() ? 0.0f : unit->GetCombatReach()) ||
@@ -96,8 +98,16 @@ bool CastThunderstormAction::isUseful()
             continue;
         if (knockback)
             return false;
-        if (unit->GetVictim() == tank &&
-            unit->GetThreatMgr().GetThreat(tank) - unit->GetThreatMgr().GetThreat(bot) < burst)
+        if (unit->GetVictim() != tank)
+            continue;
+
+        // A missile already on its way hasn't added its threat yet.
+        if (pending && pending->getState() == SPELL_STATE_DELAYED &&
+            pending->m_targets.GetUnitTargetGUID() == unit->GetGUID() &&
+            pending->GetSpellInfo()->HasEffect(SPELL_EFFECT_SCHOOL_DAMAGE))
+            return false;
+
+        if (unit->GetThreatMgr().GetThreat(tank) - unit->GetThreatMgr().GetThreat(bot) < burst)
             return false;
     }
     return true;
