@@ -305,6 +305,13 @@ bool TrashCcMarkAction::AssignPrePull(Group* group)
         oldestIconMs = std::max(oldestIconMs, TrashCcIconAgeMs(botAI, icon));
     if (!allLanded && !engaged && oldestIconMs < kSkullDeadlineMs)
     {
+        // Combat can start before this gate opens. A skull from an earlier pack would block target changes.
+        if (Unit* skull = TrashCcIconUnit(botAI, TRASH_CC_ICON_SKULL);
+            changed && skull && !inPack(skull) && botAI->HasStrategy("dungeon run", BOT_STATE_NON_COMBAT))
+        {
+            SetIcon(group, TRASH_CC_ICON_SKULL, nullptr);
+            context->GetValue<GuidVector>("attackers")->Reset();
+        }
         context->GetValue<std::string>("rti")->Set("skull");
         return changed;
     }

@@ -377,6 +377,12 @@ std::vector<Creature*> TrashCcCollectPack(PlayerbotAI* botAI, Player* bot, Unit*
         if (!unit || unit == pull || !IsCcablePackMember(unit, bot) || unit->GetDistance(pull) > kTrashPackRadius)
             continue;
 
+        // A neutral bystander can be attacked but will not assist the pull (Gundrak's pit vipers).
+        if (!unit->IsInCombat() && unit->IsNeutralToAll() &&
+            (!pull->ToCreature()->GetFormation() ||
+             pull->ToCreature()->GetFormation() != unit->ToCreature()->GetFormation()))
+            continue;
+
         pack.push_back(unit->ToCreature());
     }
 
