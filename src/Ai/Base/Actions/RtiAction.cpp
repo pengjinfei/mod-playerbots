@@ -395,31 +395,29 @@ bool TrashCcMarkAction::AdvanceKillOrder(Group* group)
         return true;
     }
 
-    // 其次：有控制图标但**此刻没被控住**、而且在打我们的（控制没放出来/被打掉了还没补上）。
-    // 它本来就在战斗里，先杀它不破坏任何控制。
-    for (uint8 icon : { TRASH_CC_ICON_CROSS, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_MOON,
-                        TRASH_CC_ICON_TRIANGLE })
+    // Finish engaged enemies before starting a fresh fight with a sapped bystander.
+    for (uint8 icon : {TRASH_CC_ICON_CROSS, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_MOON, TRASH_CC_ICON_TRIANGLE})
     {
         Unit* unit = TrashCcIconUnit(botAI, icon);
-        if (unit && unit->IsInCombat() && !TrashCcIncapacitated(unit, bot))
+        if (!unit)
+            continue;
+
+        if (unit->IsInCombat() && !TrashCcIncapacitated(unit, bot))
         {
-            SetIcon(group, TRASH_CC_ICON_SKULL, unit);
-            return true;
+            best = unit;
+            break;
         }
+
+        // Keep the release order (Sap, Hex, Polymorph, Shackle) within each combat state.
+        if (!best || (unit->IsInCombat() && !best->IsInCombat()))
+            best = unit;
     }
 
-    // 只剩被控的：闷棍（只能用一次）→ 妖术（45 秒冷却）→ 变形术 / 束缚亡灵（都可反复）依次放出来打。
-    for (uint8 icon : { TRASH_CC_ICON_CROSS, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_MOON,
-                        TRASH_CC_ICON_TRIANGLE })
-    {
-        if (Unit* unit = TrashCcIconUnit(botAI, icon))
-        {
-            SetIcon(group, TRASH_CC_ICON_SKULL, unit);
-            return true;
-        }
-    }
+    if (!best)
+        return false;
 
-    return false;
+    SetIcon(group, TRASH_CC_ICON_SKULL, best);
+    return true;
 }
 
 bool TrashCcSapAction::isUseful()
