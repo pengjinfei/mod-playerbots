@@ -1268,7 +1268,71 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
             ++attempts;
         LOG_DEBUG("playerbots", "dungeon-run bot={} pull item={} along={:.0f} target={} attempt={} progress={:.0f}",
                   bot->GetName(), index, item->along, pullUnit->GetName(), attempts, progress);
-        return Pull(*route, *item, pullUnit, progress);
+        if (!Pull(*route, *item, pullUnit, progress))
+            return false;
+
+        // A sap can leave only a blocked shot. On a retry, keep the pull point and step sideways, never into the pack.
+        if (attempts > 1 && _heldForPull && !item->boss && !item->from && !item->hold && !item->clearSpawn &&
+            item->summonEntries.empty() && !bot->IsInCombat() && !bot->isMoving() && !bot->IsInWater() &&
+            !bot->IsFlying() && !bot->IsFalling() && !bot->GetVehicle() && !pullUnit->isMoving() &&
+            !pullUnit->IsInWater() && !pullUnit->IsInCombat() && !controlled(pullUnit) &&
+            !bot->IsWithinLOSInMap(pullUnit))
+        {
+            PullStrategy* strategy = PullStrategy::Get(botAI);
+            if (!strategy || strategy->GetTarget() != pullUnit)
+                return true;
+            float const range = strategy->GetRange();
+            if (bot->GetExactDist(pullUnit) > range)
+                return true;
+
+            float const angle = bot->GetRelativeAngle(pullUnit);
+            for (float side : {float(M_PI_2), -float(M_PI_2)})
+            {
+                Position const step = bot->GetFirstCollisionPosition(SMOOTH_PATH_STEP_SIZE, angle + side);
+                if (bot->GetExactDist2d(step) < bot->GetCombatReach() ||
+                    std::fabs(step.GetPositionZ() - bot->GetPositionZ()) > bot->GetCombatReach() ||
+                    step.GetExactDist(_holdX, _holdY, _holdZ) > PULL_BACK_MAX_DISTANCE ||
+                    pullUnit->GetExactDist(step) > range ||
+                    bot->GetMap()->IsInWater(bot->GetPhaseMask(), step.GetPositionX(), step.GetPositionY(),
+                                             step.GetPositionZ(), bot->GetCollisionHeight()))
+                    continue;
+
+                Position eye = step;
+                eye.m_positionZ += bot->GetCollisionHeight();
+                Position const hit = pullUnit->GetHitSpherePointFor(eye);
+                if (!bot->GetMap()->isInLineOfSight(eye.GetPositionX(), eye.GetPositionY(), eye.GetPositionZ(),
+                                                    hit.GetPositionX(), hit.GetPositionY(), hit.GetPositionZ(),
+                                                    bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS,
+                                                    VMAP::ModelIgnoreFlags::Nothing))
+                    continue;
+
+                auto const unsafe = [&](ObjectGuid const& guid)
+                {
+                    Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
+                    return mob && mob->IsAlive() && !TrashCcIncapacitated(mob, bot) &&
+                           mob->GetExactDist(step) <=
+                               mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE;
+                };
+                GuidVector const& nearby = context->GetValue<GuidVector>("possible targets no los")->Get();
+                if (std::any_of(nearby.begin(), nearby.end(), unsafe))
+                    continue;
+
+                PathGenerator path(bot);
+                if (path.CalculatePath(step.GetPositionX(), step.GetPositionY(), step.GetPositionZ(), false) &&
+                    path.GetPathType() == PATHFIND_NORMAL &&
+                    path.getPathLength() <= SMOOTH_PATH_STEP_SIZE + CONTACT_DISTANCE &&
+                    MoveTo(bot->GetMapId(), step.GetPositionX(), step.GetPositionY(), step.GetPositionZ(), false, false,
+                           false, false, MovementPriority::MOVEMENT_NORMAL))
+                {
+                    LOG_DEBUG("playerbots", "dungeon-run bot={} sidestep item={} target={} to=({:.2f},{:.2f},{:.2f})",
+                              bot->GetName(), index, pullUnit->GetName(), step.GetPositionX(), step.GetPositionY(),
+                              step.GetPositionZ());
+                    WaitForReach(path.getPathLength());
+                    break;
+                }
+            }
+        }
+        return true;
     }
 
     // Where the item is: the pack member, the object, or - an object not loaded yet - the route's position for it.
