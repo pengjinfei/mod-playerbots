@@ -144,6 +144,10 @@ void TrashCcMarkAction::SetIcon(Group* group, uint8 icon, Unit* target)
 
     // 核心的 SetTargetIcon 会顺手清掉同一目标上的其它图标，所以把骷髅挪到被控的怪上
     // 就等于解除了它的控制图标——控制职业随之停止补控，DPS 随之可以打它。
+    if (icon == TRASH_CC_ICON_SKULL && !sPlayerbotAIConfig.LogInGroupOnly)
+        LOG_DEBUG("playerbots", "cc skull: {} old={} new={} tankCombat={} targetCombat={}", bot->GetName(),
+                  group->GetTargetIcon(icon).ToString(), guid.ToString(), bot->IsInCombat(),
+                  target && target->IsInCombat());
     group->SetTargetIcon(icon, bot->GetGUID(), guid);
 }
 
