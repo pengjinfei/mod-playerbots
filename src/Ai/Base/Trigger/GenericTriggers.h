@@ -705,9 +705,15 @@ public:
 class IsNotBehindTargetTrigger : public Trigger
 {
 public:
-    IsNotBehindTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "is not behind target") {}
+    IsNotBehindTargetTrigger(PlayerbotAI* botAI, bool pack = false)
+        : Trigger(botAI, pack ? "check melee flank" : "is not behind target"), checkPack(pack)
+    {
+    }
 
     bool IsActive() override;
+
+private:
+    bool const checkPack;
 };
 
 class IsNotFacingTargetTrigger : public Trigger

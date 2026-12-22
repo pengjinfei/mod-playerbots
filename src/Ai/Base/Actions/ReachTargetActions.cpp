@@ -10,9 +10,13 @@
 #include "GroupReference.h"
 #include "Log.h"
 #include "Map.h"
+#include "MoveSpline.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "PositionValue.h"
+#include "PullStrategy.h"
 #include "ServerFacade.h"
+#include <ctime>
 
 bool ReachTargetAction::Execute(Event /*event*/) { return ReachCombatTo(AI_VALUE(Unit*, GetTargetName()), distance); }
 
@@ -202,11 +206,55 @@ bool ReachPartyMemberToHealAction::isUseful()
     return !bot->IsWithinCombatRange(target, distance);
 }
 
+// A healthy puller already running back to the healer will pass anyone chasing the old casting spot.
+static bool ReturningToHealer(PlayerbotAI* botAI, Unit* target)
+{
+    Player* bot = botAI->GetBot();
+    Player* tank = target->ToPlayer();
+    Group* group = bot->GetGroup();
+    if (!tank || !group || group->isRaidGroup() || !group->IsLeader(tank->GetGUID()) || !bot->IsInCombat() ||
+        !bot->GetMap()->IsNonRaidDungeon() || !tank->IsAlive() || !bot->IsInMap(tank) || !PlayerbotAI::IsHeal(bot) ||
+        !PlayerbotAI::IsTank(tank) || tank->GetHealthPct() < sPlayerbotAIConfig.AlmostFullHealth || !tank->isMoving() ||
+        tank->GetTransport() || tank->GetVehicle() || tank->HasUnitState(UNIT_STATE_LOST_CONTROL | UNIT_STATE_ROOT) ||
+        !tank->movespline || tank->movespline->Finalized())
+        return false;
+
+    PlayerbotAI* leaderAI = GET_PLAYERBOT_AI(tank);
+    PullStrategy const* pull = PullStrategy::Get(leaderAI);
+    if (!pull || !pull->HasPullStarted() || time(nullptr) - pull->GetPullStartTime() >= PullStrategy::GetMaxPullTime())
+        return false;
+
+    Unit* mob = pull->GetTarget();
+    if (!mob || !mob->IsInCombat() || tank->IsFalling() || bot->GetVehicle() || bot->GetTransport())
+        return false;
+
+    PositionMap const& positions = botAI->GetAiObjectContext()->GetValue<PositionMap&>("position")->Get();
+    auto const it = positions.find("stay");
+    if (it == positions.end())
+        return false;
+    PositionInfo stay = it->second;
+    if (!stay.isSet() || stay.mapId != bot->GetMapId())
+        return false;
+
+    G3D::Vector3 const end = tank->movespline->FinalDestination();
+    Position const camp(stay.x, stay.y, stay.z);
+    return bot->GetExactDist(camp) <= ATTACK_DISTANCE && camp.GetExactDist(end.x, end.y, end.z) <= ATTACK_DISTANCE &&
+           tank->GetExactDist(camp) > ATTACK_DISTANCE &&
+           bot->GetExactDist(end.x, end.y, end.z) < bot->GetExactDist(tank);
+}
+
 bool ReachPartyMemberToHealAction::Execute(Event /*event*/)
 {
     Unit* target = GetTarget();
     if (!target)
         return false;
+
+    if (ReturningToHealer(botAI, target))
+    {
+        LOG_DEBUG("playerbots", "heal reach bot={} waiting for returning tank hp={:.1f}", bot->GetName(),
+                  target->GetHealthPct());
+        return false;
+    }
 
     if (bot->IsWithinLOSInMap(target))
         return ReachCombatTo(target, distance);

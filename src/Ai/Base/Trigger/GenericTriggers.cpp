@@ -566,7 +566,17 @@ bool IsNotBehindTargetTrigger::IsActive()
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
-    return target && !AI_VALUE2(bool, "behind", "current target");
+    if (!target)
+        return false;
+    if (!AI_VALUE2(bool, "behind", "current target"))
+        return true;
+    if (!checkPack)
+        return false;
+
+    // Only positioning needs to check the pack. A rogue opening from behind still wants Ambush.
+    Unit* victim = target->GetVictim();
+    return victim && victim != bot && victim->IsPlayer() && bot->GetMap()->IsNonRaidDungeon() &&
+           victim->getAttackers().size() > 1 && bot->IsWithinMeleeRange(target);
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

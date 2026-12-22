@@ -153,6 +153,7 @@ public:
         creators["no food"] = &TriggerContext::no_food;
 
         creators["behind target"] = &TriggerContext::behind_target;
+        creators["check melee flank"] = &TriggerContext::check_melee_flank;
         creators["not behind target"] = &TriggerContext::not_behind_target;
         creators["not facing target"] = &TriggerContext::not_facing_target;
         creators["far from master"] = &TriggerContext::far_from_master;
@@ -323,6 +324,7 @@ private:
     static Trigger* far_from_loot_target(PlayerbotAI* botAI) { return new FarFromCurrentLootTrigger(botAI); }
     static Trigger* far_from_master(PlayerbotAI* botAI) { return new FarFromMasterTrigger(botAI); }
     static Trigger* behind_target(PlayerbotAI* botAI) { return new IsBehindTargetTrigger(botAI); }
+    static Trigger* check_melee_flank(PlayerbotAI* botAI) { return new IsNotBehindTargetTrigger(botAI, true); }
     static Trigger* not_behind_target(PlayerbotAI* botAI) { return new IsNotBehindTargetTrigger(botAI); }
     static Trigger* not_facing_target(PlayerbotAI* botAI) { return new IsNotFacingTargetTrigger(botAI); }
     static Trigger* no_drink(PlayerbotAI* botAI) { return new NoDrinkTrigger(botAI); }

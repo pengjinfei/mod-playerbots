@@ -19,6 +19,7 @@
 #include "MoveSpline.h"
 #include "MoveSplineInitArgs.h"
 #include "MovementGenerator.h"
+#include "ObjectAccessor.h"
 #include "ObjectDefines.h"
 #include "ObjectGuid.h"
 #include "PathGenerator.h"
@@ -3005,6 +3006,26 @@ Player* CombatFormationMoveAction::NearestGroupMember(float dis)
     return result;
 }
 
+static bool DungeonMeleeOnFoot(Player* bot, Unit* target)
+{
+    return bot->GetMap()->IsNonRaidDungeon() && bot->GetGroup() && !bot->GetGroup()->isRaidGroup() &&
+           !bot->GetVehicle() && !bot->GetTransport() && !bot->IsInWater() && !bot->IsFlying() && !bot->IsFalling() &&
+           target->IsCreature() && target->IsAlive() && bot->IsInMap(target) && !target->GetTransport();
+}
+
+// Mirror IsWithinLOSInMap from the proposed player position, including the target's scaled hit sphere.
+static bool CanMeleeFrom(Player* bot, Unit* target, Position eye)
+{
+    if (eye.GetExactDist(target) >= bot->GetMeleeRange(target))
+        return false;
+
+    eye.m_positionZ += bot->GetCollisionHeight();
+    Position const hit = target->GetHitSpherePointFor(eye);
+    return bot->GetMap()->isInLineOfSight(eye.GetPositionX(), eye.GetPositionY(), eye.GetPositionZ(),
+                                          hit.GetPositionX(), hit.GetPositionY(), hit.GetPositionZ(),
+                                          bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing);
+}
+
 bool TankFaceAction::Execute(Event /*event*/)
 {
     Unit* target = AI_VALUE(Unit*, "current target");
@@ -3034,38 +3055,28 @@ bool TankFaceAction::Execute(Event /*event*/)
     if (fabs(deltaAngle) > tolerable)
         return false;
 
-    float goodAngle1 = Position::NormalizeOrientation(averageAngle + M_PI * 3 / 5);
-    float goodAngle2 = Position::NormalizeOrientation(averageAngle - M_PI * 3 / 5);
-
-    // if dist < bot->GetMeleeRange(target) / 2, target will move backward
-    float dist = std::max(bot->GetExactDist(target), bot->GetMeleeRange(target) / 2) - bot->GetCombatReach() -
-                 target->GetCombatReach();
+    bool const checkContact = DungeonMeleeOnFoot(bot, target);
+    float const offset = float(M_PI) * 3 / 5;
+    float const dist = std::max(bot->GetExactDist(target), bot->GetMeleeRange(target) / 2) - bot->GetCombatReach() -
+                       target->GetCombatReach();
     std::vector<Position> availablePos;
-    float x, y, z;
-    target->GetNearPoint(bot, x, y, z, 0.0f, dist, goodAngle1);
-    if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                       bot->GetPositionZ(), x, y, z))
+    for (float angle : {averageAngle + offset, averageAngle - offset})
     {
-        /// @todo: movement control now is a mess, prepare to rewrite
-        std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
-        Position pos(x, y, z);
-        float angle = bot->GetAngle(&pos);
-        if (CheckLastFlee(angle, infoList))
+        float x, y, z;
+        target->GetNearPoint(bot, x, y, z, 0.0f, dist, Position::NormalizeOrientation(angle));
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                            bot->GetPositionZ(), x, y, z))
+            continue;
+        Position const pos(x, y, z);
+        if (!CheckLastFlee(bot->GetAngle(&pos), AI_VALUE(std::list<FleeInfo>&, "recently flee info")))
+            continue;
+        if (checkContact && !CanMeleeFrom(bot, target, pos))
         {
-            availablePos.push_back(Position(x, y, z));
+            LOG_DEBUG("playerbots", "tank face rejected contact bot={} entry={} point={:.2f},{:.2f},{:.2f}",
+                      bot->GetName(), target->GetEntry(), x, y, z);
+            continue;
         }
-    }
-    target->GetNearPoint(bot, x, y, z, 0.0f, dist, goodAngle2);
-    if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                       bot->GetPositionZ(), x, y, z))
-    {
-        std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
-        Position pos(x, y, z);
-        float angle = bot->GetAngle(&pos);
-        if (CheckLastFlee(angle, infoList))
-        {
-            availablePos.push_back(Position(x, y, z));
-        }
+        availablePos.push_back(pos);
     }
     if (availablePos.empty())
         return false;
@@ -3312,6 +3323,69 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
 
     if (!bot->IsWithinMeleeRange(target) || target->isMoving())
         return false;
+
+    Unit* tank = target->GetVictim();
+    if (tank && tank->IsPlayer() && tank->getAttackers().size() > 1 && DungeonMeleeOnFoot(bot, target) &&
+        bot->GetGroup()->IsMember(tank->GetGUID()) && PlayerbotAI::IsTank(tank->ToPlayer()) &&
+        !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
+    {
+        // A flank of the focus target can still be in front of the other melee hitting its tank.
+        auto const exposure = [&](Position const& point)
+        {
+            uint32 fronts = 0;
+            for (Unit* mob : tank->getAttackers())
+                if (mob && mob->IsCreature() && mob->IsAlive() && mob->GetVictim() == tank &&
+                    mob->IsWithinMeleeRange(tank) && mob->HasInArc(float(M_PI), &point))
+                    ++fronts;
+            return fronts;
+        };
+        uint32 const current = exposure(*bot);
+        if (!current || !IsMovingAllowed() || IsWaitingForLastMove(MovementPriority::MOVEMENT_COMBAT))
+            return false;
+
+        // GetNearPoint adds only the target's reach. Leave a body width to clear the pack.
+        lastMoveTimer = getMSTime();
+        float shortest = 0.0f;
+        Position chosen;
+        GuidVector const* nearby = nullptr;
+        for (float side : {0.6f, -0.6f, 1.0f})
+        {
+            float x, y, z;
+            float const angle = Position::NormalizeOrientation(target->GetOrientation() + side * float(M_PI));
+            target->GetNearPoint(bot, x, y, z, 0.0f, bot->GetCombatReach(), angle);
+            if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                bot->GetPositionZ(), x, y, z))
+                continue;
+            Position const pos(x, y, z);
+            float const step = bot->GetExactDist(pos);
+            if (step < CONTACT_DISTANCE || target->HasInArc(float(M_PI), &pos) || !IsSameFloorDestination(x, y, z) ||
+                IsDuplicateMove(x, y, z) ||
+                !CheckLastFlee(bot->GetAngle(&pos), AI_VALUE(std::list<FleeInfo>&, "recently flee info")))
+                continue;
+            if ((shortest && step >= shortest) || exposure(pos) || !CanMeleeFrom(bot, target, pos))
+                continue;
+            if (!nearby)
+                nearby = &AI_VALUE_REF(GuidVector, "possible targets no los");
+            auto const wouldPull = [&](ObjectGuid const& guid)
+            {
+                Creature* add = ObjectAccessor::GetCreature(*bot, guid);
+                return add && add->IsAlive() && !add->IsInCombat() &&
+                       add->GetExactDist(pos) <= add->GetAggroRange(bot) + add->m_CombatDistance + CONTACT_DISTANCE;
+            };
+            if (std::any_of(nearby->begin(), nearby->end(), wouldPull))
+                continue;
+            shortest = step;
+            chosen = pos;
+        }
+        if (!shortest)
+            return false;
+        bool const moved = MoveTo(bot->GetMapId(), chosen.GetPositionX(), chosen.GetPositionY(), chosen.GetPositionZ(),
+                                  false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+        if (moved)
+            LOG_DEBUG("playerbots", "melee flank bot={} entry={} fronts={} remaining=0", bot->GetName(),
+                      target->GetEntry(), current);
+        return moved;
+    }
 
     float deltaAngle = Position::NormalizeOrientation(target->GetOrientation() - target->GetAngle(bot));
     if (deltaAngle > M_PI)
