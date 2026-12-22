@@ -178,7 +178,7 @@ public:
 
     bool IsActive() override;
 };
-Unit* CastingNecrolyte(Player* bot);
+std::vector<Creature*> CastingNecrolytes(Player* bot);
 
 // Krick's Toxic Waste (69024, 70436 heroic): 4 yd pools, 5-6k a tick, every 3-5 s on a player. The general
 // avoid-aoe stepped radius + 1 yd from the bot, or failed: 90-107 ticks and 300-420k a batch of 8 heroic runs, the

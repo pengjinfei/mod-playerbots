@@ -411,8 +411,22 @@ bool OverlordsBrandAction::Execute(Event /*event*/)
 // Kick, Counterspell, Wind Shear and the like; no stuns (urgency 0).
 bool NecrolyteCastAction::Execute(Event /*event*/)
 {
-    Unit* necrolyte = CastingNecrolyte(bot);
-    return necrolyte && !MagistersTerrace::CastInterrupt(botAI, necrolyte, 0).empty();
+    auto casters = CastingNecrolytes(bot);
+    // Stop the cast aimed at a vulnerable party member first. A melee interrupt may only reach the other caster.
+    auto priority = [this](Creature* caster)
+    {
+        Spell* spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        Unit* target = spell ? spell->m_targets.GetUnitTarget() : nullptr;
+        Player* player = target ? target->ToPlayer() : nullptr;
+        bool const urgent = player && bot->IsInSameGroupWith(player) &&
+                            (!PlayerbotAI::IsTank(player) || player->GetHealthPct() < 40.0f);
+        return std::tuple(!urgent, spell ? spell->GetCastTimeRemaining() : 0, bot->GetExactDist(caster));
+    };
+    std::sort(casters.begin(), casters.end(), [&](Creature* a, Creature* b) { return priority(a) < priority(b); });
+    for (Creature* caster : casters)
+        if (!MagistersTerrace::CastInterrupt(botAI, caster, 0).empty())
+            return true;
+    return false;
 }
 
 bool CollapsingIcicleAction::Execute(Event /*event*/)

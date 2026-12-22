@@ -29,6 +29,8 @@
 #include "ScriptMgr.h"
 #include "ServerScript.h"
 #include "SessionScript.h"
+#include "SpellAuraEffects.h"
+#include "SpellMgr.h"
 #include "WorldScript.h"
 #include "cmath"
 
@@ -129,6 +131,7 @@ class PlayerbotsPlayerScript : public PlayerScript
 public:
     PlayerbotsPlayerScript() : PlayerScript("PlayerbotsPlayerScript", {
         PLAYERHOOK_ON_LOGIN,
+        PLAYERHOOK_ON_PLAYER_LEAVE_COMBAT,
         PLAYERHOOK_ON_BEFORE_LOGOUT,
         PLAYERHOOK_ON_AFTER_UPDATE,
         PLAYERHOOK_ON_CREATURE_KILL_CREDIT,
@@ -142,6 +145,46 @@ public:
         PLAYERHOOK_ON_GIVE_EXP,
         PLAYERHOOK_ON_BEFORE_TELEPORT
     }) {}
+
+    void OnPlayerLeaveCombat(Player* player) override
+    {
+        if (player->getClass() != CLASS_MAGE || !player->IsAlive() || !player->IsInWorld() ||
+            !player->GetMap()->IsNonRaidDungeon() || !player->GetGroup() || !player->GetSession() ||
+            !player->GetSession()->IsHeadless() || !GET_PLAYERBOT_AI(player) || !player->HasSpell(30449))
+            return;
+
+        // Spellsteal makes the mage the caster. Keep the damage for this fight, then stop it pulling the next pack.
+        std::vector<uint32> cancel;
+        for (AuraEffect const* aura : player->GetAuraEffectsByType(SPELL_AURA_PERIODIC_TRIGGER_SPELL))
+        {
+            SpellInfo const* info = aura->GetSpellInfo();
+            if (aura->GetCasterGUID() != player->GetGUID() || info->Dispel != DISPEL_MAGIC ||
+                player->HasSpell(info->Id) || !info->IsPositive() || info->IsPassive() || info->IsChanneled() ||
+                info->HasAttribute(SPELL_ATTR0_NO_AURA_CANCEL) || info->HasAttribute(SPELL_ATTR4_CANNOT_BE_STOLEN))
+                continue;
+
+            SpellInfo const* pulse = sSpellMgr->GetSpellInfo(info->Effects[aura->GetEffIndex()].TriggerSpell);
+            if (!pulse)
+                continue;
+            for (SpellEffectInfo const& effect : pulse->Effects)
+                if (effect.Effect == SPELL_EFFECT_SCHOOL_DAMAGE &&
+                    (effect.TargetA.GetTarget() == TARGET_UNIT_SRC_AREA_ENEMY ||
+                     effect.TargetB.GetTarget() == TARGET_UNIT_SRC_AREA_ENEMY))
+                {
+                    cancel.push_back(info->Id);
+                    break;
+                }
+        }
+
+        for (uint32 id : cancel)
+        {
+            WorldPacket packet(CMSG_CANCEL_AURA);
+            packet << id;
+            player->GetSession()->HandleCancelAuraOpcode(packet);
+            LOG_DEBUG("playerbots", "end combat pulse bot={} aura={} removed={}", player->GetName(), id,
+                      !player->HasAura(id));
+        }
+    }
 
     void OnPlayerLogin(Player* player) override
     {

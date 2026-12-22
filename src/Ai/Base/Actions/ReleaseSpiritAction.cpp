@@ -330,10 +330,45 @@ void RepopAction::PerformGraveyardTeleport(GraveyardStruct const* graveyard) con
     RESET_AI_VALUE(WorldPosition, "current position");
 }
 
+// Reincarnation returns the shaman at 20% health. Wait out nearby cleaves while the group can still recover.
+static bool UnsafeToReincarnate(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Group* group = bot->GetGroup();
+    if (!group || group->isRaidGroup() || !bot->GetMap()->IsNonRaidDungeon() ||
+        bot->GetUInt32Value(PLAYER_SELF_RES_SPELL) != 21169 || IsRealPlayer(botAI->GetMaster()) ||
+        PlayerbotAI::IsHeal(bot))
+        return false;
+
+    uint32 alive = 0;
+    bool backup = false;
+    uint32 nearby = 0;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !member->IsInWorld() || !bot->IsInMap(member) ||
+            bot->GetExactDist(member) > 40.0f)
+            continue;
+
+        ++alive;
+        backup = backup || (PlayerbotAI::IsHeal(member) && KnowsResurrectSpell(member));
+        for (Unit* attacker : member->getAttackers())
+            if (attacker && attacker->IsCreature() && attacker->IsAlive() && attacker->GetVictim() == member &&
+                attacker->GetExactDist(bot) <= 10.0f)
+                ++nearby;
+    }
+
+    if (nearby < 2 || !backup || alive < 2)
+        return false;
+
+    LOG_DEBUG("playerbots", "self resurrect waiting bot={} attackers={}", bot->GetName(), nearby);
+    return true;
+}
+
 // SelfResurrectAction implementation for Warlock's Soulstone Resurrection/Shaman's Reincarnation
 bool SelfResurrectAction::Execute(Event /*event*/)
 {
-    if (!bot->IsAlive() && bot->GetUInt32Value(PLAYER_SELF_RES_SPELL))
+    if (isUseful())
     {
         WorldPacket packet(CMSG_SELF_RES);
         bot->GetSession()->HandleSelfResOpcode(packet);
@@ -343,5 +378,5 @@ bool SelfResurrectAction::Execute(Event /*event*/)
 }
 bool SelfResurrectAction::isUseful()
 {
-    return !bot->IsAlive() && bot->GetUInt32Value(PLAYER_SELF_RES_SPELL);
+    return !bot->IsAlive() && bot->GetUInt32Value(PLAYER_SELF_RES_SPELL) && !UnsafeToReincarnate(botAI);
 }
