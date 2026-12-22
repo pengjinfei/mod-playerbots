@@ -5,7 +5,9 @@
  */
 
 #include "CureTriggers.h"
+
 #include "Playerbots.h"
+#include "SpellMgr.h"
 #include "WorldBuffAction.h"
 
 bool NeedCureTrigger::IsActive()
@@ -30,7 +32,24 @@ Value<Unit*>* PartyMemberNeedCureTrigger::GetTargetValue()
 bool PartyMemberNeedCureTrigger::IsActive()
 {
     Unit* target = GetTarget();
-    return target && target->IsInWorld();
+    if (!target || !target->IsInWorld())
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    SpellInfo const* info = spellId && bot->HasSpell(spellId) ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    uint32 const remaining = info ? bot->GetSpellHistory()->GetRemainingGlobalCooldown(info) : 0;
+    if (remaining)
+    {
+        // Check again as the global cooldown ends, before another spell takes the next free turn.
+        if (remaining < uint32(checkInterval))
+        {
+            lastCheckTime -= uint32(checkInterval) - remaining;
+            GetTargetValue()->Reset();  // The cached unit or its curse may be gone by then.
+        }
+        return false;
+    }
+
+    return true;
 }
 
 bool NeedWorldBuffTrigger::IsActive() { return !WorldBuffAction::NeedWorldBuffs(bot).empty(); }
