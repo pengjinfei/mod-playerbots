@@ -14,6 +14,9 @@
 #include "PullActions.h"
 #include "AttackersValue.h"
 #include "CreatureAI.h"
+#include "LastMovementValue.h"
+#include "Log.h"
+#include "MotionMaster.h"
 #include "MoveSpline.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -274,6 +277,20 @@ bool PullEndAction::Execute(Event /*event*/)
     if (pullTarget && context->GetValue<Unit*>("current target")->Get() == pullTarget)
         context->GetValue<Unit*>("current target")->Set(nullptr);
 
+    // A timed-out approach can otherwise run on into the next pack while the group waits behind.
+    if (!bot->IsInCombat() && (!pullTarget || !pullTarget->IsInCombat()) && !bot->movespline->Finalized() &&
+        strategy->OwnsApproach(bot->movespline->GetId()) &&
+        bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
+        bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
+    {
+        bot->StopMoving();
+        LastMovement& last = AI_VALUE(LastMovement&, "last movement");
+        last.lastdelayTime = 0;
+        last.lastMoveShort = WorldPosition();
+        LOG_DEBUG("playerbots", "pull approach cancelled bot={} target={}", bot->GetName(),
+                  pullTarget ? pullTarget->GetName() : "none");
+    }
+
     strategy->OnPullEnded();
     return true;
 }
@@ -310,7 +327,16 @@ bool ReachPullAction::Execute(Event /*event*/)
         return false;
 
     float const reachDistance = GetPullReachDistance(bot, target, strategy);
-    return ReachCombatTo(target, reachDistance);
+    LastMovement const& last = AI_VALUE(LastMovement&, "last movement");
+    uint32 const recorded = last.msTime;
+    uint32 const before = bot->movespline->GetId();
+    if (!ReachCombatTo(target, reachDistance))
+        return false;
+
+    // A step back onto the navmesh can also start a spline but does not record an approach.
+    if (last.msTime != recorded && last.issuer == getName() && bot->movespline->GetId() != before)
+        strategy->RememberApproach(bot->movespline->GetId());
+    return true;
 }
 
 bool ReachPullAction::isUseful()

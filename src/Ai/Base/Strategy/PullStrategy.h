@@ -20,6 +20,7 @@
 #include "Timer.h"
 
 #include <algorithm>
+#include <optional>
 
 class Action;
 class Multiplier;
@@ -70,6 +71,8 @@ public:
     void RequestPull(Unit* target, bool resetTime = true);
     void OnPullStarted();
     void OnPullEnded();
+    void RememberApproach(uint32 splineId) { approach = splineId; }
+    bool OwnsApproach(uint32 splineId) const { return approach == splineId; }
 
     ReactStates GetPetReactState() const { return petReactState; }
     void SetPetReactState(ReactStates reactState) { petReactState = reactState; }
@@ -83,6 +86,7 @@ private:
     bool pendingToStart = false;
     time_t pullStartTime = 0;
     uint32 engageMs = 0;
+    std::optional<uint32> approach;
     ReactStates petReactState = REACT_DEFENSIVE;
 };
 
