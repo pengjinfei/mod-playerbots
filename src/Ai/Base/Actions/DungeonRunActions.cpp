@@ -1133,6 +1133,9 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // after 60 s, beside the squad it passes, and both came (my-mac run 100259).
         if (getMSTimeDiff(_spotSinceMs, now) < (item->spotWaitMs ? item->spotWaitMs : SPOT_WAIT_MS))
         {
+            // Waiting for a patrol can outlast the stall window. Give the approach a chance once the wait ends.
+            if (_stuckItem == index && _stuckSinceMs)
+                _stuckSinceMs = now;
             if (TraceDue())
                 LOG_DEBUG("playerbots", "dungeon-run bot={} waiting at the pull spot of item={} for {} dist={:.1f}",
                           bot->GetName(), index, target->GetName(), bot->GetDistance(target));
