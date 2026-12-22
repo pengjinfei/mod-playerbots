@@ -148,7 +148,8 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
     // need contact answers it by range instead: leaving the 10 yd radius on its current
     // bearing is the shorter move and is safe at any angle, so ranged bots and healers
     // are no longer walked into the arc behind the boss.
-    bool const keepsRange = !botAI->IsTank(bot) && (botAI->IsRanged(bot) || botAI->IsHeal(bot));
+    bool const tank = botAI->IsTank(bot);
+    bool const keepsRange = !tank && (botAI->IsRanged(bot) || botAI->IsHeal(bot));
     // 近战落点改为 3.5 码：在 2.0 码 boundary 旁路之外、5.0 码近战射程之内。原来的
     // 7.0 码在射程之外，必然被 `reach melee` 再拉回来，这段往返正是近战反复越过
     // 旁路半径的来源。
@@ -165,12 +166,20 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
     float z = 0.0f;
     // Ranged: straight out on its bearing first; a wall behind clips that point back onto the bot (b5 realm 3: the
     // priest stood at 9.7 yd, destination = its own spot, 152 such refusals in b5, Dark Smash 33k). Then turn the
-    // bearing either way until a point clears the cone radius. Melee keeps its single rear point.
+    // bearing either way until a point clears the cone radius.
+    // At the platform edge a clipped rear point can leave melee standing in the cone.
+    bool const meleeDps = !tank && !keepsRange;
+    bool const lockedSmash =
+        meleeDps && priority == MovementPriority::MOVEMENT_FORCED && boss->HasUnitState(UNIT_STATE_ROOT) &&
+        (boss->FindCurrentSpellBySpellId(SPELL_SMASH) || boss->FindCurrentSpellBySpellId(SPELL_DARK_SMASH));
+    std::list<Creature*> axes;
+    if (meleeDps)
+        boss->GetCreatureListWithEntryInGrid(axes, NPC_THROW, bot->GetMeleeRange(boss) + kIngvarShadowAxeRadius);
     static constexpr float kTurns[] = {0.0f, 0.5236f, -0.5236f, 1.0472f, -1.0472f, 1.5708f, -1.5708f, 2.0944f, -2.0944f};
     bool found = false;
     for (float const turn : kTurns)
     {
-        if (!keepsRange && turn != 0.0f)
+        if (tank && turn != 0.0f)
             break;
         float const tryAngle = Position::NormalizeOrientation(angle + turn);
         boss->GetNearPoint(bot, x, y, z, 0.0f, distance, tryAngle);
@@ -179,6 +188,18 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
             continue;
         if (keepsRange && boss->GetExactDist2d(x, y) <= kIngvarSmashConeRadius + 0.5f)
             continue;
+        if (meleeDps)
+        {
+            Position const spot(x, y, z);
+            // If the rear is blocked during a locked cast, a sidestep outside the cone is enough.
+            float const forbiddenArc = lockedSmash && std::fabs(turn) >= float(M_PI_2) ? float(M_PI / 3) : float(M_PI);
+            if (std::fabs(z - bot->GetPositionZ()) > 4.0f || boss->GetExactDist2d(&spot) < kIngvarMeleeClearance ||
+                boss->GetExactDist(&spot) > bot->GetMeleeRange(boss) || boss->HasInArc(forbiddenArc, &spot))
+                continue;
+            if (std::any_of(axes.begin(), axes.end(), [&](Creature const* axe)
+                            { return axe && axe->IsAlive() && axe->GetExactDist2d(&spot) <= kIngvarShadowAxeRadius; }))
+                continue;
+        }
         found = true;
         break;
     }
