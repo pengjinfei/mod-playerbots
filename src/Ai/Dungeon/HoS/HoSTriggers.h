@@ -15,6 +15,7 @@
 
 class Creature;
 class Player;
+class Unit;
 
 enum HallsOfStoneIDs
 {
@@ -24,8 +25,8 @@ enum HallsOfStoneIDs
     DEBUFF_GROUND_SLAM              = 50833,
 
     // Sjonnir The Ironshaper
-    SPELL_LIGHTNING_RING_N          = 50840,
-    SPELL_LIGHTNING_RING_H          = 59848,
+    SPELL_LIGHTNING_RING_DAMAGE_N   = 50841,
+    SPELL_LIGHTNING_RING_DAMAGE_H   = 59849,
     SPELL_LIGHTNING_SHIELD_N        = 50831,
     SPELL_LIGHTNING_SHIELD_H        = 59845,
 
@@ -39,7 +40,7 @@ enum HallsOfStoneIDs
     SPELL_SHOCK_OF_SORROW_H         = 59726,
 };
 
-#define SPELL_LIGHTNING_RING        DUNGEON_MODE(bot, SPELL_LIGHTNING_RING_N, SPELL_LIGHTNING_RING_H)
+bool IsSjonnirCastingRing(Unit const* boss);
 
 Unit* FindTribunalLosReacquireTarget(PlayerbotAI* botAI);
 Unit* FindTribunalRangedLosRegainTarget(PlayerbotAI* botAI);

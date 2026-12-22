@@ -339,12 +339,23 @@ bool SjonnirLightningShieldTrigger::IsActive()
     return SjonnirShieldedMelee(botAI) && bot->GetVictim();
 }
 
+bool IsSjonnirCastingRing(Unit const* boss)
+{
+    // Both channels trigger the same damage spell, including the shorter ring below 20% health.
+    Spell const* channel = boss->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel)
+        return false;
+
+    uint32 const pulse = channel->GetSpellInfo()->Effects[EFFECT_0].TriggerSpell;
+    return pulse == SPELL_LIGHTNING_RING_DAMAGE_N || pulse == SPELL_LIGHTNING_RING_DAMAGE_H;
+}
+
 bool SjonnirLightningRingTrigger::IsActive()
 {
     Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");
     if (!boss) { return false; }
 
-    return boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_LIGHTNING_RING);
+    return IsSjonnirCastingRing(boss);
 }
 
 Unit* FindTribunalLosReacquireTarget(PlayerbotAI* botAI)

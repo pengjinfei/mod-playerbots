@@ -114,7 +114,7 @@ float SjonnirMultiplier::GetValue(Action* action)
                                         action->getThreatType() != Action::ActionThreatType::None))
         return 0.0f;
 
-    if (boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_LIGHTNING_RING))
+    if (IsSjonnirCastingRing(boss))
     {
         // Problematic since there's a lot of movement on this boss, will prevent players from positioning
         // well to deal with adds etc. during the channel period. Takes a bit of work to improve this though
