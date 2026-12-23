@@ -130,6 +130,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class MaidenTankIntoStormAction : public MovementAction
+{
+public:
+    MaidenTankIntoStormAction(PlayerbotAI* ai) : MovementAction(ai, "maiden tank into storm") {}
+    bool Execute(Event event) override;
+};
+
 class MaidenMeleeOutOfStormAction : public MovementAction
 {
 public:

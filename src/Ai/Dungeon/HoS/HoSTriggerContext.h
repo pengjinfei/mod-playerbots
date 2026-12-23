@@ -20,6 +20,7 @@ public:
         creators["krystallus reach healer"] = &WotlkDungeonHoSTriggerContext::krystallus_reach_healer;
         creators["maiden self heal"] = &WotlkDungeonHoSTriggerContext::maiden_self_heal;
         creators["maiden melee in storm"] = &WotlkDungeonHoSTriggerContext::maiden_melee_in_storm;
+        creators["maiden tank shock"] = &WotlkDungeonHoSTriggerContext::maiden_tank_shock;
         creators["theurgist cone"] = &WotlkDungeonHoSTriggerContext::theurgist_cone;
         creators["tribunal interrupt stormcaller"] = &WotlkDungeonHoSTriggerContext::tribunal_interrupt_stormcaller;
         creators["construct short circuit"] = &WotlkDungeonHoSTriggerContext::construct_short_circuit;
@@ -68,6 +69,7 @@ private:
     static Trigger* tribunal_searing_gaze(PlayerbotAI* botAI) { return new TribunalSearingGazeTrigger(botAI); }
     static Trigger* tribunal_melee_front(PlayerbotAI* botAI) { return new TribunalMeleeFrontTrigger(botAI); }
     static Trigger* maiden_melee_in_storm(PlayerbotAI* botAI) { return new MaidenMeleeInStormTrigger(botAI); }
+    static Trigger* maiden_tank_shock(PlayerbotAI* botAI) { return new MaidenTankShockTrigger(botAI); }
     static Trigger* theurgist_cone(PlayerbotAI* botAI) { return new TheurgistConeTrigger(botAI); }
     static Trigger* construct_short_circuit(PlayerbotAI* botAI) { return new ConstructShortCircuitTrigger(botAI); }
     static Trigger* tribunal_interrupt_stormcaller(PlayerbotAI* botAI)

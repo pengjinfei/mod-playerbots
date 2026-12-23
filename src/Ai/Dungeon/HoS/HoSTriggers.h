@@ -172,6 +172,7 @@ namespace HoSMaiden
 struct Storm
 {
     float x, y, r;
+    int32 left;  // ms
 };
 std::vector<Storm> Storms(Player* bot);
 bool InStorm(std::vector<Storm> const& storms, float x, float y, float margin);
@@ -179,6 +180,10 @@ bool InStorm(std::vector<Storm> const& storms, float x, float y, float margin);
 Unit* MeleeMaiden(PlayerbotAI* botAI, Player* bot);
 // The nearest spot in melee reach of her outside every storm, on the bot's floor; false if there is none.
 bool MeleeSpotOutOfStorm(Player* bot, Unit* maiden, std::vector<Storm> const& storms, float& x, float& y, float& z);
+// Her Shock of Sorrow stuns everyone for 10 s and breaks on damage: whoever a Pillar of Woe freed first was the only one
+// she could hit (lpass69b realm 1, shaman dead; 6 of 54 shocks). Players' tanks stand in a storm as it lands and are
+// free within a second. True for the tank from the moment it has to set off until the cast ends, (x, y) in the storm.
+bool StormForShock(PlayerbotAI* botAI, Player* bot, float& x, float& y);
 }  // namespace HoSMaiden
 
 // Dark Rune Theurgists cast Forked Lightning (59152, ~7k heroic) at their victim every 9-12 s: 2 s cast, not
@@ -215,6 +220,13 @@ class ConstructShortCircuitTrigger : public Trigger
 {
 public:
     ConstructShortCircuitTrigger(PlayerbotAI* ai) : Trigger(ai, "construct short circuit") {}
+    bool IsActive() override;
+};
+
+class MaidenTankShockTrigger : public Trigger
+{
+public:
+    MaidenTankShockTrigger(PlayerbotAI* ai) : Trigger(ai, "maiden tank shock") {}
     bool IsActive() override;
 };
 

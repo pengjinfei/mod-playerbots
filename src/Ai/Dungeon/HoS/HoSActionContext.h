@@ -24,6 +24,7 @@ public:
         creators["tribunal step out of cleave"] = &WotlkDungeonHoSActionContext::tribunal_step_out_of_cleave;
         creators["tribunal melee out of cleave"] = &WotlkDungeonHoSActionContext::tribunal_melee_out_of_cleave;
         creators["maiden melee out of storm"] = &WotlkDungeonHoSActionContext::maiden_melee_out_of_storm;
+        creators["maiden tank into storm"] = &WotlkDungeonHoSActionContext::maiden_tank_into_storm;
         creators["theurgist cone step aside"] = &WotlkDungeonHoSActionContext::theurgist_cone_step_aside;
         creators["tribunal interrupt stormcaller"] = &WotlkDungeonHoSActionContext::tribunal_interrupt_stormcaller;
         creators["construct short circuit step"] = &WotlkDungeonHoSActionContext::construct_short_circuit_step;
@@ -53,6 +54,7 @@ private:
         return new TribunalStepOutOfCleaveAction(botAI);
     }
     static Action* maiden_melee_out_of_storm(PlayerbotAI* botAI) { return new MaidenMeleeOutOfStormAction(botAI); }
+    static Action* maiden_tank_into_storm(PlayerbotAI* botAI) { return new MaidenTankIntoStormAction(botAI); }
     static Action* theurgist_cone_step_aside(PlayerbotAI* botAI) { return new TheurgistConeStepAsideAction(botAI); }
     static Action* construct_short_circuit_step(PlayerbotAI* botAI)
     {

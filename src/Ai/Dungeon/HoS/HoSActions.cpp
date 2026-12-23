@@ -1170,6 +1170,20 @@ bool ConstructShortCircuitStepAction::Execute(Event /*event*/)
     return true;
 }
 
+bool MaidenTankIntoStormAction::Execute(Event /*event*/)
+{
+    float x, y;
+    if (!HoSMaiden::StormForShock(botAI, bot, x, y))
+        return false;
+    float const move = bot->GetExactDist2d(x, y);
+    if (move >= 0.5f && MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
+                               MovementPriority::MOVEMENT_FORCED))
+        LOG_INFO("playerbots", "maiden-tank-into-storm app_ms={} bot={} move={:.1f}", getMSTime(), bot->GetName(),
+                 move);
+    // Until it lands nothing else moves the tank: "avoid aoe" would take it straight out again.
+    return true;
+}
+
 bool MaidenMeleeOutOfStormAction::Execute(Event /*event*/)
 {
     Unit* maiden = HoSMaiden::MeleeMaiden(botAI, bot);

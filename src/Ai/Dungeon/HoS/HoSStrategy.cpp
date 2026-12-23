@@ -28,6 +28,9 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("maiden self heal", { NextAction("lesser healing wave", ACTION_CRITICAL_HEAL + 5) }));
     triggers.push_back(new TriggerNode("maiden self heal", { NextAction("evasion", ACTION_EMERGENCY + 1) }));
+    // Over "avoid aoe" (ACTION_EMERGENCY).
+    triggers.push_back(
+        new TriggerNode("maiden tank shock", { NextAction("maiden tank into storm", ACTION_EMERGENCY + 2) }));
     // Dark Rune Theurgists: off the line of a Forked Lightning being cast. Over the healing and damage rotations.
     triggers.push_back(
         new TriggerNode("theurgist cone", { NextAction("theurgist cone step aside", ACTION_RAID + 3) }));

@@ -221,7 +221,8 @@ std::vector<HoSMaiden::Storm> HoSMaiden::Storms(Player* bot)
     for (WorldObject* object : objects)
         if (DynamicObject* storm = object->ToDynObject())
             if (storm->GetSpellId() == SPELL_STORM_OF_GRIEF || storm->GetSpellId() == SPELL_STORM_OF_GRIEF_H)
-                storms.push_back({storm->GetPositionX(), storm->GetPositionY(), storm->GetRadius()});
+                storms.push_back(
+                    {storm->GetPositionX(), storm->GetPositionY(), storm->GetRadius(), storm->GetDuration()});
     return storms;
 }
 
@@ -231,6 +232,37 @@ bool HoSMaiden::InStorm(std::vector<Storm> const& storms, float x, float y, floa
         if (std::hypot(x - storm.x, y - storm.y) < storm.r + margin)
             return true;
     return false;
+}
+
+bool HoSMaiden::StormForShock(PlayerbotAI* botAI, Player* bot, float& x, float& y)
+{
+    constexpr float INSIDE = 2.0f;        // this far in from its edge
+    constexpr int32 AHEAD_MS = 1000;      // there this long before the shock: one tick of the storm
+    constexpr int32 LASTS_MS = 2000;      // and the storm still ticks after it
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !PlayerbotAI::IsTank(bot))
+        return false;
+    Unit* maiden = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!maiden || !maiden->IsAlive() ||
+        (maiden->GetEntry() != NPC_MAIDEN_OF_GRIEF && maiden->GetEntry() != NPC_MAIDEN_OF_GRIEF_H))
+        return false;
+    Spell* cast = maiden->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (!cast || (cast->GetSpellInfo()->Id != SPELL_SHOCK_OF_SORROW_N &&
+                  cast->GetSpellInfo()->Id != SPELL_SHOCK_OF_SORROW_H))
+        return false;
+    int32 const left = cast->GetCastTimeRemaining();
+    float best = -1.0f;
+    for (Storm const& storm : Storms(bot))
+    {
+        float const away = std::hypot(bot->GetPositionX() - storm.x, bot->GetPositionY() - storm.y);
+        float const walk = std::max(0.0f, away - (storm.r - INSIDE));
+        if (storm.left < left + LASTS_MS || (best >= 0.0f && walk >= best))
+            continue;
+        best = walk;
+        float const keep = away > 0.0f ? (away - walk) / away : 0.0f;
+        x = storm.x + (bot->GetPositionX() - storm.x) * keep;
+        y = storm.y + (bot->GetPositionY() - storm.y) * keep;
+    }
+    return best >= 0.0f && left <= int32(best / bot->GetSpeed(MOVE_RUN) * 1000.0f) + AHEAD_MS;
 }
 
 Unit* HoSMaiden::MeleeMaiden(PlayerbotAI* botAI, Player* bot)
@@ -326,6 +358,12 @@ bool TheurgistConeTrigger::IsActive()
     // Not the tank: the cone is aimed at it.
     return bot->GetMapId() == MAP_HALLS_OF_STONE && bot->IsAlive() && !PlayerbotAI::IsTank(bot) &&
            HoSTheurgist::ConeCastLeft(bot, bot->GetPositionX(), bot->GetPositionY(), 3.0f, 2.0f) >= 0;
+}
+
+bool MaidenTankShockTrigger::IsActive()
+{
+    float x, y;
+    return HoSMaiden::StormForShock(botAI, bot, x, y);
 }
 
 bool MaidenMeleeInStormTrigger::IsActive()
