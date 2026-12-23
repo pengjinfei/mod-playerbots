@@ -52,6 +52,9 @@ class HoRAbominationBehindAction : public MovementAction
 public:
     HoRAbominationBehindAction(PlayerbotAI* ai) : MovementAction(ai, "hor abomination behind") {}
     bool Execute(Event event) override;
+
+private:
+    bool MeleeToBack();
 };
 
 class HoRWaveStackAction : public MovementAction

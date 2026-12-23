@@ -140,20 +140,45 @@ Creature* GetHoRAbominationFacing(Player* bot)
     return best;
 }
 
-bool HoRInCleaveJump(Player* bot, Position const& point, Unit const* except)
+std::vector<HoRCleave> GetHoRCleaves(Player* bot)
 {
+    std::vector<HoRCleave> cleaves;
     std::list<Creature*> abominations;
     bot->GetCreatureListWithEntryInGrid(abominations, NPC_LUMBERING_ABOMINATION, 40.0f);
     for (Creature* abomination : abominations)
     {
         Unit* victim = abomination->GetVictim();
-        if (abomination == except || !abomination->IsAlive() || !abomination->IsInCombat() || !victim ||
-            victim == bot)
+        if (!abomination->IsAlive() || !abomination->IsInCombat() || !victim || victim == bot)
             continue;
-        if (point.GetExactDist2d(victim) < HOR_CLEAVE_JUMP_CLEAR && abomination->HasInArc(float(M_PI), &point))
-            return true;
+        Position stance = abomination->GetPosition();
+        if (!abomination->IsWithinMeleeRange(victim))
+        {
+            float const facing = abomination->GetAngle(victim);
+            float const contact = abomination->GetCombatReach() + victim->GetCombatReach();
+            stance.Relocate(victim->GetPositionX() - contact * std::cos(facing),
+                            victim->GetPositionY() - contact * std::sin(facing), victim->GetPositionZ(), facing);
+        }
+        cleaves.push_back({ abomination, victim, stance });
     }
+    return cleaves;
+}
+
+bool HoRInCleaveJump(std::vector<HoRCleave> const& cleaves, Position const& point)
+{
+    for (HoRCleave const& cleave : cleaves)
+        if (point.GetExactDist2d(cleave.victim) < HOR_CLEAVE_JUMP_CLEAR &&
+            cleave.stance.HasInArc(float(M_PI), &point))
+            return true;
     return false;
+}
+
+bool HoRMeleeMustReposition(Player* bot, Unit* target, std::vector<HoRCleave> const& cleaves)
+{
+    if (HoRInCleaveJump(cleaves, *bot))
+        return true;
+    return target && !bot->IsWithinMeleeRange(target) &&
+           std::any_of(cleaves.begin(), cleaves.end(),
+                       [&](HoRCleave const& cleave) { return cleave.abomination == target; });
 }
 
 Player* GetHoRMeleedRangedTank(Player* bot)
@@ -225,7 +250,13 @@ Creature* GetHoRCasterToMark(Player* bot)
 
 bool HoRCasterUnmarkedTrigger::IsActive() { return GetHoRCasterToMark(bot) != nullptr; }
 
-bool HoRAbominationFrontTrigger::IsActive() { return GetHoRAbominationFacing(bot) != nullptr; }
+bool HoRAbominationFrontTrigger::IsActive()
+{
+    if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))
+        return GetHoRAbominationFacing(bot) != nullptr;
+    return bot->IsInCombat() && GetHoREscape(bot).leader &&
+           HoRMeleeMustReposition(bot, AI_VALUE(Unit*, "current target"), GetHoRCleaves(bot));
+}
 
 bool HoREscapeFormationTrigger::IsActive()
 {
@@ -260,7 +291,8 @@ bool HoREscapeKeepUpTrigger::IsActive()
     // Fight each wall's summons at the leader's wall, as players do: they follow whoever they fight. Meeting them on
     // the way left the group 40-135 yd behind her, split, and in the Lich King's Remorseless Winter (hor f219 realms
     // 1, 6).
-    if (leaderDist > 25.0f)
+    bool const melee = !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot);
+    if (leaderDist > (melee && HoRWallSummonsEngaged(bot) ? HOR_ESCAPE_MELEE_LEASH : 25.0f))
         return true;
 
     // Summons of the current wall still up nearby: fight them here.

@@ -111,5 +111,10 @@ float HoRMeleeKeepOutOfCleaveMultiplier::GetValue(Action* action)
     if (!target || !GetHoREscape(bot).leader || !HoRWallSummonsEngaged(bot))
         return 1.0f;
 
-    return HoRInCleaveJump(bot, *target, target) ? 0.0f : 1.0f;
+    // An abomination on somebody else: "hor abomination behind" walks to its back, round the fronts.
+    std::vector<HoRCleave> const cleaves = GetHoRCleaves(bot);
+    for (HoRCleave const& cleave : cleaves)
+        if (cleave.abomination == target)
+            return 0.0f;
+    return HoRInCleaveJump(cleaves, *target) ? 0.0f : 1.0f;
 }

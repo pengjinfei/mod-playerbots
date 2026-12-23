@@ -127,9 +127,31 @@ bool HoRWallSummonsEngaged(Player* bot);
 constexpr float HOR_CLEAVE_JUMP_CLEAR = 12.5f;  // 10 yd jump, plus their size and the 1 s samples
 constexpr float HOR_CLEAVE_JUMP_STEP = 14.0f;   // where they step to, from its victim
 Creature* GetHoRAbominationFacing(Player* bot);
-// Whether a point near the bot is where some abomination's Cleave would jump to (its victim within
-// HOR_CLEAVE_JUMP_CLEAR, the point in its front half); except is left out (the bot's own target).
-bool HoRInCleaveJump(Player* bot, Position const& point, Unit const* except);
+// Where an abomination in combat within 40 yd stands and faces to swing at its victim: now, or once it has run there.
+struct HoRCleave
+{
+    Creature* abomination;
+    Unit* victim;
+    Position stance;
+};
+// Those on somebody else than the bot.
+std::vector<HoRCleave> GetHoRCleaves(Player* bot);
+// Whether a point is where some abomination's Cleave would jump to (its victim within HOR_CLEAVE_JUMP_CLEAR, the
+// point in its front half).
+bool HoRInCleaveJump(std::vector<HoRCleave> const& cleaves, Position const& point);
+// Escape: a melee non-tank stands in some abomination's front, or its target is an abomination it cannot reach yet.
+// It then picks its own way to a back: judged by where the abominations stood, the rogue was sent to the back of one
+// still running in, across its front, and could not turn round for 2 s (hor lpass66 realm 8).
+bool HoRMeleeMustReposition(Player* bot, Unit* target, std::vector<HoRCleave> const& cleaves);
+constexpr float HOR_FRONT_YARD_COST = 4.0f;      // a yard walked through a front, in yards of detour
+constexpr float HOR_OTHER_BACK_COST = 5.0f;     // the back of an abomination that is not the bot's target
+constexpr float HOR_OPEN_GROUND_COST = 10.0f;   // a safe spot at nobody's back
+constexpr float HOR_FRONT_YARDS_MAX = 2.0f;     // from safe ground it goes round rather than through more than this
+constexpr float HOR_ROUND_RADIUS = 13.5f;       // the way round the victim, its 30 degree chords 13 yd off him
+constexpr float HOR_REPOSITION_RANGE = 25.0f;   // from the bot
+// The melee's leash to the leader in a wall fight. The tank's is 25, and a back is up to 9 yd beyond him: at 25 for
+// both no back was allowed 8.5 s a run (65 runs), at 32 0.7 s.
+constexpr float HOR_ESCAPE_MELEE_LEASH = 32.0f;
 
 // A ranged or healer meleed by a wave add walks to the tank so it follows into his reach (the user's call):
 // in the waves a Phantom Footman stood on the mage 7 s while both taunts went elsewhere (hor aa219 realms 2, 6).
