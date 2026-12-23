@@ -60,6 +60,30 @@ bool InCleaveJump(std::vector<Cleave> const& cleaves, Position const& point)
     return false;
 }
 
+std::vector<Position> GetBackSpots(Player* bot, Cleave const& cleave)
+{
+    std::vector<Position> spots;
+    float const contact = cleave.attacker->GetCombatReach() + bot->GetCombatReach();
+    for (float side : { 0.75f, 1.0f, 1.25f })
+    {
+        float const angle = cleave.stance.GetOrientation() + side * float(M_PI);
+        spots.emplace_back(cleave.stance.GetPositionX() + contact * std::cos(angle),
+                           cleave.stance.GetPositionY() + contact * std::sin(angle), cleave.stance.GetPositionZ());
+    }
+    return spots;
+}
+
+std::vector<Position> GetSideSpots(Player* bot, Unit* target)
+{
+    std::vector<Position> spots;
+    float const contact = bot->GetMeleeRange(target) - 1.0f;
+    for (uint32 i = 0; i < 12; ++i)
+        spots.emplace_back(target->GetPositionX() + contact * std::cos(i * float(M_PI) / 6.0f),
+                           target->GetPositionY() + contact * std::sin(i * float(M_PI) / 6.0f),
+                           target->GetPositionZ());
+    return spots;
+}
+
 bool MeleeMustReposition(Player* bot, Unit* target, std::vector<Cleave> const& cleaves)
 {
     if (InCleaveJump(cleaves, *bot))
@@ -159,14 +183,9 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
         // Out of the fronts it only moves to reach its own target.
         else if (!inFront)
             continue;
-        float const contact = cleave.attacker->GetCombatReach() + bot->GetCombatReach();
-        for (float side : { 0.75f, 1.0f, 1.25f })
-        {
-            float const angle = cleave.stance.GetOrientation() + side * float(M_PI);
-            add(cleave.stance.GetPositionX() + contact * std::cos(angle),
-                cleave.stance.GetPositionY() + contact * std::sin(angle), cleave.stance.GetPositionZ(),
+        for (Position const& spot : GetBackSpots(bot, cleave))
+            add(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(),
                 cleave.attacker == target ? 0.0f : OTHER_BACK_COST);
-        }
     }
     // It has no front of its own but stands in another's: any side of it out of them, from the edge of melee range. Up
     // against a ghoul at an abomination's feet is inside the abomination (hor lpass74).
@@ -176,10 +195,8 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
         for (Cleave const& cleave : cleaves)
             if (!victim || target->GetExactDist2d(cleave.victim) < target->GetExactDist2d(victim))
                 victim = cleave.victim;
-        float const contact = bot->GetMeleeRange(target) - 1.0f;
-        for (uint32 i = 0; i < 12; ++i)
-            add(target->GetPositionX() + contact * std::cos(i * float(M_PI) / 6.0f),
-                target->GetPositionY() + contact * std::sin(i * float(M_PI) / 6.0f), target->GetPositionZ(), 0.0f);
+        for (Position const& spot : GetSideSpots(bot, target))
+            add(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), 0.0f);
     }
     if (inFront)
         for (float radius : { 4.0f, 8.0f, 12.0f })

@@ -5,7 +5,13 @@
  */
 
 #include "HoRStrategy.h"
+
+#include <algorithm>
+#include <utility>
+
 #include "HoRMultipliers.h"
+#include "HoRTriggers.h"
+#include "Playerbots.h"
 
 void WotlkDungeonHoRStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -31,6 +37,66 @@ void WotlkDungeonHoRStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("hor mark caster", ACTION_INTERRUPT + 4) }));
     triggers.push_back(new TriggerNode("hor witch doctor volley",
         { NextAction("hor interrupt volley", ACTION_INTERRUPT + 5) }));
+}
+
+// Escape walls: a melee whose target has no side out of the abominations' fronts takes one of them from behind instead,
+// as players do. Waiting for a side to open up it stood idle some 38 s a run, with a back free 85% of that (hor lpass75).
+void WotlkDungeonHoRStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
+{
+    Player* bot = botAI->GetBot();
+    if (type != TargetValueExclusionType::DpsTarget || !bot->IsInCombat() || PlayerbotAI::IsTank(bot) ||
+        PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))
+        return;
+    // Given up only after a second without a side: a third of the waits were over by then, and a switch costs the combo
+    // points.
+    constexpr uint32 GIVE_UP_MS = 1000;
+    ObjectGuid const blocked = std::exchange(_blocked, ObjectGuid::Empty);
+    HoREscape const escape = GetHoREscape(bot);
+    if (!escape.leader)
+        return;
+
+    std::vector<Cleave> const cleaves = GetHoRCleaves(bot);
+    auto const anyFree = [&](std::vector<Position> const& spots)
+    {
+        return std::any_of(spots.begin(), spots.end(), [&](Position const& spot)
+                           { return !InCleaveJump(cleaves, spot) && InHoRMeleeBounds(escape, cleaves, spot); });
+    };
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    GuidVector const attackers = context->GetValue<GuidVector>("attackers")->Get();
+    GuidSet backs;
+    for (Cleave const& cleave : cleaves)
+        if (std::find(attackers.begin(), attackers.end(), cleave.attacker->GetGUID()) != attackers.end() &&
+            anyFree(GetBackSpots(bot, cleave)))
+            backs.insert(cleave.attacker->GetGUID());
+    if (backs.empty())
+        return;
+
+    Unit* current = context->GetValue<Unit*>("current target")->Get();
+    bool const safe = !InCleaveJump(cleaves, *bot);
+    // Once at a back it stays there: the sides of the others open and close with every step they take.
+    bool const atBack = current && safe && backs.count(current->GetGUID()) && bot->IsWithinMeleeRange(current);
+    for (ObjectGuid const& guid : attackers)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || backs.count(guid) || (safe && bot->IsWithinMeleeRange(unit)))
+            continue;
+        bool const cleaving = std::any_of(cleaves.begin(), cleaves.end(),
+                                          [&](Cleave const& cleave) { return cleave.attacker == unit; });
+        if (!cleaving && (!InCleaveJump(cleaves, *unit) || (!atBack && anyFree(GetSideSpots(bot, unit)))))
+            continue;
+        if (unit == current)
+        {
+            _blocked = guid;
+            if (blocked != guid)
+                _blockedSince = getMSTime();
+            if (getMSTimeDiff(_blockedSince, getMSTime()) < GIVE_UP_MS)
+                continue;
+            if (!sPlayerbotAIConfig.LogInGroupOnly)
+                LOG_DEBUG("playerbots", "hor-melee-retarget bot={} from={} backs={}", bot->GetName(),
+                          unit->GetEntry(), backs.size());
+        }
+        exclusions.insert(guid);
+    }
 }
 
 void WotlkDungeonHoRStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)

@@ -83,17 +83,9 @@ bool HoRAbominationBehindAction::Execute(Event /*event*/)
     if (!PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
     {
         HoREscape const escape = GetHoREscape(bot);
-        // Where the keep-up would not fetch it back from at once.
         std::vector<Cleave> const cleaves = GetHoRCleaves(bot);
         return escape.leader && MeleeToBack(cleaves, [&](Position const& spot)
-        {
-            for (Cleave const& cleave : cleaves)
-                if (spot.GetExactDist2d(&cleave.stance) < HOR_SPRAY_ALL_ROUND)
-                    return false;
-            return escape.leader->GetExactDist2d(&spot) <= HOR_ESCAPE_MELEE_LEASH - 1.0f &&
-                   (spot.GetPositionX() - escape.lichKing->GetPositionX()) +
-                           (spot.GetPositionY() - escape.lichKing->GetPositionY()) <= HOR_ESCAPE_ZAP_BEHIND - 8.0f;
-        });
+                                            { return InHoRMeleeBounds(escape, cleaves, spot); });
     }
 
     // Ranged and healers: straight away from its victim, out of the jump.

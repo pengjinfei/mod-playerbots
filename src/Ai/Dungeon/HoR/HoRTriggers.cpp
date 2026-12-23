@@ -142,6 +142,17 @@ Creature* GetHoRAbominationFacing(Player* bot)
 
 std::vector<Cleave> GetHoRCleaves(Player* bot) { return GetCleaves(bot, { NPC_LUMBERING_ABOMINATION }); }
 
+bool InHoRMeleeBounds(HoREscape const& escape, std::vector<Cleave> const& cleaves, Position const& spot)
+{
+    for (Cleave const& cleave : cleaves)
+        if (spot.GetExactDist2d(&cleave.stance) < HOR_SPRAY_ALL_ROUND)
+            return false;
+    // Where the keep-up would not fetch it back from at once.
+    return escape.leader->GetExactDist2d(&spot) <= HOR_ESCAPE_MELEE_LEASH - 1.0f &&
+           (spot.GetPositionX() - escape.lichKing->GetPositionX()) +
+                   (spot.GetPositionY() - escape.lichKing->GetPositionY()) <= HOR_ESCAPE_ZAP_BEHIND - 8.0f;
+}
+
 std::vector<Creature*> GetHoRAbominationsOn(Player* tank)
 {
     std::list<Creature*> nearby;

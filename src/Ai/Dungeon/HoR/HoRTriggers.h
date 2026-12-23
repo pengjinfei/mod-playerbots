@@ -136,6 +136,9 @@ constexpr float HOR_ESCAPE_MELEE_LEASH = 32.0f;
 // (WorldObjectSpellConeTargetCheck). Sent beside a ghoul at its feet, the rogue took 2.6 a run from behind (hor
 // lpass74).
 constexpr float HOR_SPRAY_ALL_ROUND = 3.0f;
+// Where a melee may stand in a wall fight: out of that, on its leash, ahead of the Lich King's zap. Not whether it is
+// out of the fronts.
+bool InHoRMeleeBounds(HoREscape const& escape, std::vector<Cleave> const& cleaves, Position const& spot);
 
 // Escape: the tank steps out from between his abominations, so that they all face one way and have their backs free.
 // With them on both sides of him each one's back was in the other's front, and the rogue stood outside for up to 28 s
