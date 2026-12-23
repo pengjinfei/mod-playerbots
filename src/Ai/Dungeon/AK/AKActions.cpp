@@ -10,6 +10,7 @@
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
+#include <algorithm>
 #include <cmath>
 
 bool AttackNadoxGuardianAction::Execute(Event /*event*/)
@@ -80,6 +81,11 @@ bool AvoidFlameSphereAction::Execute(Event /*event*/)
               bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), x, y, victim ? victim->GetName() : "-",
               bot->IsWithinLOS(x, y, z + 2.0f));
     bot->GetMotionMaster()->MovePoint(0, x, y, z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
+    // In place of the walk it cut off. Left on record, that one held off the next for its 5 s: a mage called back out
+    // of a follow by a sphere had 40 follows refused and stood 43 yd off the group when Taldaram came to drain it.
+    float const delay = std::min(IN_MILLISECONDS * MoveDelay(bot->GetExactDist2d(x, y)),
+                                 static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
+    RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_NORMAL);
     return true;
 }
 

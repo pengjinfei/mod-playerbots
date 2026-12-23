@@ -263,7 +263,11 @@ bool TaldaramFlameSphereTrigger::IsActive()
     if (!moving)
         return true;
     // The tank takes Taldaram there and melee go with him; casters only step out of a sphere's way and go on.
-    return botAI->IsTank(bot) || botAI->IsMelee(bot) || OnFlameSpherePath(bot);
+    // While he drains someone there is no boss to hold out of the way: they go to him, and only a sphere coming at them
+    // stops them. Called back to the safe side at every step out of it, the tank would reach him seconds late.
+    if (!TaldaramEmbracing(bot) && (botAI->IsTank(bot) || botAI->IsMelee(bot)))
+        return true;
+    return OnFlameSpherePath(bot);
 }
 
 // Taldaram while he drains someone with the Embrace of the Vampyr (55959, heroic 59513): it breaks after 40k damage on

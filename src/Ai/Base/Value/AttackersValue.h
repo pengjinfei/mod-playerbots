@@ -23,6 +23,8 @@ public:
     GuidVector Calculate();
     static bool IsPossibleTarget(Unit* attacker, Player* bot, float range = sPlayerbotAIConfig.SightDistance);
     static bool IsValidTarget(Unit* attacker, Player* bot);
+    static Unit* ChannelerOn(Player const* player);
+    static bool IsUnderAttack(Player const* player);
 
 private:
     void AddAttackersOf(Group* group, std::unordered_set<Unit*>& targets);

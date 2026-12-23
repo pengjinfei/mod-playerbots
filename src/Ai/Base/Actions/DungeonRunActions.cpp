@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "AttackersValue.h"
 #include "ConditionMgr.h"
 #include "DetourNavMeshQuery.h"
 #include "DungeonRouteMgr.h"
@@ -263,7 +264,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref; ref = ref->next())
             if (Player* member = ref->GetSource())
                 if (member->IsInWorld() && member->GetMapId() == bot->GetMapId() &&
-                    (!member->IsAlive() || (member->IsInCombat() && !member->getAttackers().empty())))
+                    (!member->IsAlive() || (member->IsInCombat() && AttackersValue::IsUnderAttack(member))))
                     return true;
         return false;
     };
@@ -290,7 +291,7 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         for (GroupReference* ref = bot->GetGroup()->GetFirstMember(); ref && !held; ref = ref->next())
             if (Player* member = ref->GetSource())
                 held = member->IsInWorld() && member->GetMapId() == bot->GetMapId() &&
-                       (member->IsAlive() ? member->IsInCombat() && !member->getAttackers().empty()
+                       (member->IsAlive() ? member->IsInCombat() && AttackersValue::IsUnderAttack(member)
                                           : !encounterInProgress);
         if (!held)
         {
@@ -494,8 +495,28 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // Go to a member something is fighting out of the leader's sight: the Azure Magus caught the priest 16 yd off
         // the entrance corridor while the others had walked on 40 yd round the corner, and the leader waited there
         // for eight minutes while the priest fought him alone (run 1936).
-        if (!dead && fighting && fighting != bot &&
-            (bot->GetDistance(fighting) > 10.0f || !bot->IsWithinLOSInMap(fighting)))
+        // One only channelled on, nothing swinging at it, is freed at the channeler: straight on where the path stops
+        // short of its sight, as Taldaram's platform is an object the navmesh does not have (Ahn'kahet, hu7 realm 4).
+        Unit* const channeler = !dead && fighting && fighting != bot && fighting->getAttackers().empty()
+                                    ? AttackersValue::ChannelerOn(fighting)
+                                    : nullptr;
+        if (channeler)
+        {
+            bool const walked = MoveTo(channeler->GetMapId(), channeler->GetPositionX(), channeler->GetPositionY(),
+                                       channeler->GetPositionZ(), false, false, false, false,
+                                       MovementPriority::MOVEMENT_NORMAL);
+            bool const stepped = !walked && botAI->CanMove() && bot->movespline->Finalized() &&
+                                 !IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL) &&
+                                 !bot->IsWithinLOSInMap(channeler) &&
+                                 bot->GetDistance(channeler) < CHANNELER_STEP_RANGE &&
+                                 StepTowards(channeler->GetPositionX(), channeler->GetPositionY());
+            if (walked || stepped || TraceDue())
+                LOG_DEBUG("playerbots", "dungeon-run bot={} to {} channelling on {} dist={:.1f} los={} walked={} "
+                          "stepped={}", bot->GetName(), channeler->GetName(), fighting->GetName(),
+                          bot->GetDistance(channeler), bot->IsWithinLOSInMap(channeler), walked, stepped);
+        }
+        else if (!dead && fighting && fighting != bot &&
+                 (bot->GetDistance(fighting) > 10.0f || !bot->IsWithinLOSInMap(fighting)))
             MoveTo(fighting->GetMapId(), fighting->GetPositionX(), fighting->GetPositionY(), fighting->GetPositionZ(),
                    false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
         // To what holds a member in combat for long: a Mindless Servant off the walkway, out of everyone's sight,
@@ -1852,8 +1873,8 @@ void DungeonRunAdvanceAction::FetchStillStragglers()
         if (!member || member == bot)
             continue;
         if (!member->IsInWorld() || member->GetMapId() != bot->GetMapId() || !member->IsAlive() ||
-            !GET_PLAYERBOT_AI(member) || bot->GetDistance(member) <= GROUP_RANGE || !member->getAttackers().empty() ||
-            member->IsSitState() || member->IsNonMeleeSpellCast(false))
+            !GET_PLAYERBOT_AI(member) || bot->GetDistance(member) <= GROUP_RANGE ||
+            AttackersValue::IsUnderAttack(member) || member->IsSitState() || member->IsNonMeleeSpellCast(false))
         {
             _stillSince.erase(member->GetGUID());
             continue;
@@ -2419,7 +2440,7 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
                 // member in combat, so "yd away" held the leader 43 yd off for 45 s while Slags (immune to nature) beat
                 // the elemental shaman to death (Halls of Lightning, hol_final realm 5). As "in combat" the leader
                 // walks over below and the tank takes them.
-                if (member->IsInCombat() && !member->getAttackers().empty())
+                if (member->IsInCombat() && AttackersValue::IsUnderAttack(member))
                 {
                     reason = Acore::StringFormat("{} in combat {:.0f} yd away", member->GetName(),
                                                  bot->GetDistance(member));
@@ -2434,7 +2455,7 @@ bool DungeonRunAdvanceAction::GroupReady(std::string& reason, Player*& dead, Pla
         }
         // "In combat" only counts while something actually attacks the member: a combat flag that lingers with no
         // attacker kept the leader waiting for five minutes on Utgarde Keep's stairs (run 1806).
-        if (!member->IsAlive() || (member->IsInCombat() && !member->getAttackers().empty()))
+        if (!member->IsAlive() || (member->IsInCombat() && AttackersValue::IsUnderAttack(member)))
         {
             if (member->IsAlive() && MemberHeldNotFighting(member))
                 continue;  // held, not fighting (see MemberHeldNotFighting): walked past, not waited for
@@ -2757,7 +2778,8 @@ bool DungeonRunAdvanceAction::GroupFighting() const
         return false;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         if (Player* member = ref->GetSource())
-            if (member->IsAlive() && member->IsInCombat() && !member->getAttackers().empty())
+            if (member->IsInWorld() && member->GetMapId() == bot->GetMapId() && member->IsAlive() &&
+                member->IsInCombat() && AttackersValue::IsUnderAttack(member))
                 return true;
     return false;
 }

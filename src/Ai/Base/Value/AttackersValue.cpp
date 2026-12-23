@@ -255,6 +255,23 @@ bool AttackersValue::IsValidTarget(Unit* attacker, Player* bot)
     return IsPossibleTarget(attacker, bot) && bot->IsWithinLOSInMap(attacker);
 }
 
+// Prince Taldaram stops attacking and has no victim while he drains someone with the Embrace of the Vampyr: nobody took
+// the mage 43 yd off for a teammate under attack, the tank waited for it to come and it was drained to death in 18 s
+// (Ahn'kahet, heroic-unified-2026-12-16 wfull653 realm 6).
+Unit* AttackersValue::ChannelerOn(Player const* player)
+{
+    for (auto const& [guid, ref] : player->GetThreatMgr().GetThreatenedByMeList())
+        if (Unit* enemy = ref->GetOwner())
+            if (enemy->IsAlive() && enemy->GetGuidValue(UNIT_FIELD_CHANNEL_OBJECT) == player->GetGUID())
+                return enemy;
+    return nullptr;
+}
+
+bool AttackersValue::IsUnderAttack(Player const* player)
+{
+    return !player->getAttackers().empty() || ChannelerOn(player);
+}
+
 bool PossibleAddsValue::Calculate()
 {
     GuidVector possible = botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get();

@@ -79,6 +79,7 @@ private:
     static constexpr float NODE_AHEAD_RANGE = 60.0f;      // all moves refused: a node this far ahead on the leader's
     static constexpr float NODE_AHEAD_FLOOR = 8.0f;       // ... own floor, within this height, is walked at instead
                                                           // (Taldaram's room is 55 yd from the way down to the Twilight hall)
+    static constexpr float CHANNELER_STEP_RANGE = 15.0f;  // straight at a channeler out of sight only this near
     static constexpr float STRAIGHT_STEP = 6.0f;          // no path starts: step this far straight on and re-path
     static constexpr float HOLD_ARRIVED = 8.0f;           // a member this close to the hold point is there
     static constexpr float AWAIT_ARRIVED = 4.0f;          // close enough to what a wave is awaited by

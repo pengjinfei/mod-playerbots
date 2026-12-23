@@ -5,6 +5,7 @@
  */
 
 #include "ReachTargetActions.h"
+#include "AttackersValue.h"
 #include "Event.h"
 #include "Group.h"
 #include "GroupReference.h"
@@ -162,7 +163,7 @@ Unit* ReachPartyMemberToHealAction::FightOutOfReach(PlayerbotAI* botAI)
         // Under attack, not merely flagged: a boss puts the whole zone in combat, the teammate at the healer's side
         // too.
         if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) || !member->IsInCombat() ||
-            member->getAttackers().empty())
+            !AttackersValue::IsUnderAttack(member))
             continue;
 
         float const distance = bot->GetDistance2d(member);
