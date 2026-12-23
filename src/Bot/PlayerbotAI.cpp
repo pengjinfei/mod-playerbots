@@ -374,6 +374,13 @@ bool PlayerbotAI::UpdateRouteDrop()
                                                                    bot->GetCollisionHeight(), {});
             float const land =
                 liquid.Status != LIQUID_MAP_NO_WATER && liquid.Level > ground ? liquid.Level : ground;
+            // A speed change during the fall can restart the old walk to the rim from the pool.
+            if (mm->GetMotionSlotType(MOTION_SLOT_ACTIVE) == POINT_MOTION_TYPE &&
+                !bot->HasUnitState(UNIT_STATE_CHARGING))
+            {
+                mm->MovementExpiredOnSlot(MOTION_SLOT_ACTIVE, false);
+                LOG_DEBUG("playerbots", "route-drop bot={} retired point before fall", bot->GetName());
+            }
             LOG_DEBUG("playerbots", "route-drop bot={} falls from z={:.1f} to z={:.1f} at ({:.1f},{:.1f})",
                       bot->GetName(), bot->GetPositionZ(), land, item.x, item.y);
             mm->MoveJump(item.x, item.y, land, FALL_SPEED, 0.1f);
