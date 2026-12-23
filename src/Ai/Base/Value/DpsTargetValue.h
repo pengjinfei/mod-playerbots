@@ -7,6 +7,9 @@
 #ifndef PLAYERBOTS_DPSTARGETVALUE_H
 #define PLAYERBOTS_DPSTARGETVALUE_H
 
+#include <unordered_map>
+
+#include "ObjectGuid.h"
 #include "RtiTargetValue.h"
 
 class PlayerbotAI;
@@ -20,6 +23,12 @@ public:
     }
 
     Unit* Calculate() override;
+
+private:
+    void TimeAttackers();
+    void HoldForTank(GuidSet& exclusions);
+
+    std::unordered_map<ObjectGuid, uint32> _firstSeen;
 };
 
 class DpsAoeTargetValue : public RtiTargetValue

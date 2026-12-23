@@ -5,6 +5,9 @@
  */
 
 #include "DpsTargetValue.h"
+
+#include <algorithm>
+
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "Strategy.h"
@@ -270,12 +273,70 @@ protected:
     float targetExpectedLifeTime;
 };
 
+// Timed on every calculation, also while an icon decides, and kept while the mob is out of sight: the hold runs once.
+void DpsTargetValue::TimeAttackers()
+{
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+        _firstSeen.try_emplace(guid, getMSTime());
+
+    std::erase_if(_firstSeen, [this](auto const& seen)
+    {
+        Unit* unit = botAI->GetUnit(seen.first);
+        return !unit || !unit->IsAlive() || !unit->IsInCombat();
+    });
+}
+
+// A mob that has just joined is the tank's to hit first: a damage dealer stays on what the tank already holds. Only a
+// preference, and only for a moment - mobs the tank never goes to must still be killed.
+void DpsTargetValue::HoldForTank(GuidSet& exclusions)
+{
+    constexpr uint32 HOLD_MS = 3000;
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    Group* group = bot->GetGroup();
+    if (!group || !tank || tank == bot || !tank->IsAlive() || !bot->GetMap()->IsNonRaidDungeon())
+        return;
+
+    float const reach =
+        (PlayerbotAI::IsRanged(bot) ? sPlayerbotAIConfig.SpellDistance : sPlayerbotAIConfig.MeleeDistance) + 5.0f;
+    ObjectGuid const moon = group->GetTargetIcon(4);
+    Unit* current = AI_VALUE(Unit*, "current target");
+    GuidVector const prioritized = AI_VALUE(GuidVector, "prioritized targets");
+    GuidVector fresh;
+    bool alternative = false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || exclusions.count(guid))
+            continue;
+
+        if (unit->GetThreatMgr().GetThreat(tank) > 0.0f)
+        {
+            alternative = alternative || (guid != moon && unit->GetDistance(bot) < reach &&
+                                          !unit->HasBreakableByDamageCrowdControlAura());
+            continue;
+        }
+        // Not one this bot is already on, nor one whose victim is stunned: that member cannot wait for the tank.
+        Unit* victim = unit->GetThreatMgr().GetLastVictim();
+        auto const seen = _firstSeen.find(guid);
+        if (unit != current && unit->GetThreatMgr().GetThreat(bot) <= 0.0f && seen != _firstSeen.end() &&
+            getMSTimeDiff(seen->second, getMSTime()) < HOLD_MS &&
+            !(victim && victim != tank && victim->HasUnitState(UNIT_STATE_STUNNED)) &&
+            std::find(prioritized.begin(), prioritized.end(), guid) == prioritized.end())
+            fresh.push_back(guid);
+    }
+    if (alternative)
+        exclusions.insert(fresh.begin(), fresh.end());
+}
+
 Unit* DpsTargetValue::Calculate()
 {
-    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    TimeAttackers();
+    GuidSet exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
+
+    HoldForTank(exclusions);
 
     float dps = AI_VALUE(float, "estimated group dps");
 
