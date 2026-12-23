@@ -72,7 +72,7 @@ node 638 1616.4 795.3 144.8
 pack 646 1646.0 826.7 121.2 radius=0.0 side=1 elite=0 spawns=127099 # 1xDrakkari Frenzy
 node 654 1607.2 808.4 146.1
 node 670 1601.2 813.3 147.2
-pack 678 1592.8 817.3 149.8 radius=0.0 side=0 elite=1 spawns=127069 # 1xDrakkari Earthshaker
+pack 678 1592.8 817.3 149.8 radius=0.0 side=0 elite=1 spawns=127069 hold=1629.2,766.1,143.4 from=1616.4,795.3,144.8 pull=21 # wait for the Earthshaker before the next pack
 pack 687 1622.6 845.2 121.3 radius=0.0 side=1 elite=0 spawns=127095 # 1xDrakkari Frenzy
 node 687 1595.3 828.2 151.6
 pack 699 1575.4 833.4 153.2 radius=6.0 side=0 elite=4 spawns=127052,127053,127057,127063 # 2xDrakkari Lancer, 1xDrakkari God Hunter, 1xDrakkari Fire Weaver

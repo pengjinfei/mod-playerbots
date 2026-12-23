@@ -111,11 +111,24 @@ bool DungeonRunAdvanceAction::isUseful()
 // A boss the route gives no hold for is fought where it stands, as a party does. Pulled like trash it is brought to the
 // pull position, where the others wait on one point: once the leader's stop lay outside his aggro radius Ingvar was
 // pulled every time, his Cleave hit the party in 14 of 15 pulls and his Smash killed the healer (Utgarde Keep, q13
-// realm 3, wipe); walked up to, 0 of 30. Only the boss itself: trash listed with it is still pulled.
+// realm 3, wipe); walked up to, 0 of 30. Trash listed with the boss is still pulled.
 static bool BossFoughtWhereItStands(DungeonRouteItem const& item, Unit const* target)
 {
-    return item.boss && !item.hold && !item.fight && !item.stay &&
-           std::find(item.bossEntries.begin(), item.bossEntries.end(), target->GetEntry()) != item.bossEntries.end();
+    if (!item.boss || item.hold || item.fight || item.stay)
+        return false;
+
+    auto const isBoss = [&item](uint32 entry)
+    { return std::find(item.bossEntries.begin(), item.bossEntries.end(), entry) != item.bossEntries.end(); };
+    if (isBoss(target->GetEntry()))
+        return true;
+
+    // BossSummon starts the encounter itself. Pulling its trigger back takes the boss out of the arena.
+    if (TempSummon const* summon = target->ToTempSummon())
+    {
+        ObjectGuid const owner = summon->GetSummonerGUID();
+        return owner.IsCreature() && isBoss(owner.GetEntry());
+    }
+    return false;
 }
 
 bool DungeonRunAdvanceAction::Execute(Event /*event*/)
