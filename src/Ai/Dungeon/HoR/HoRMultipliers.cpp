@@ -40,7 +40,7 @@ float HoRTankKeepOffRangedMultiplier::GetValue(Action* action)
         Player* member = ref->GetSource();
         if (member && member != bot && member->IsAlive() &&
             (PlayerbotAI::IsRanged(member) || PlayerbotAI::IsHeal(member)) &&
-            member->GetExactDist2d(target) < HOR_CLEAVE_JUMP_CLEAR)
+            member->GetExactDist2d(target) < CLEAVE_JUMP_REACH)
             return 0.0f;
     }
     return 1.0f;
@@ -112,9 +112,9 @@ float HoRMeleeKeepOutOfCleaveMultiplier::GetValue(Action* action)
         return 1.0f;
 
     // An abomination on somebody else: "hor abomination behind" walks to its back, round the fronts.
-    std::vector<HoRCleave> const cleaves = GetHoRCleaves(bot);
-    for (HoRCleave const& cleave : cleaves)
-        if (cleave.abomination == target)
+    std::vector<Cleave> const cleaves = GetHoRCleaves(bot);
+    for (Cleave const& cleave : cleaves)
+        if (cleave.attacker == target)
             return 0.0f;
-    return HoRInCleaveJump(cleaves, *target) ? 0.0f : 1.0f;
+    return InCleaveJump(cleaves, *target) ? 0.0f : 1.0f;
 }

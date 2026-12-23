@@ -13,6 +13,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
+#include "CleaveSpots.h"
 #include "MovementActions.h"
 
 class TribunalPickupProtectorAction : public CastHandOfReckoningAction
@@ -144,10 +145,10 @@ public:
     bool Execute(Event event) override;
 };
 
-class TribunalMeleeOutOfCleaveAction : public MovementAction
+class TribunalMeleeOutOfCleaveAction : public MeleeToBackAction
 {
 public:
-    TribunalMeleeOutOfCleaveAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal melee out of cleave") {}
+    TribunalMeleeOutOfCleaveAction(PlayerbotAI* ai) : MeleeToBackAction(ai, "tribunal melee out of cleave") {}
     bool Execute(Event event) override;
 };
 

@@ -81,7 +81,16 @@ bool HoRMarkCasterAction::Execute(Event /*event*/)
 bool HoRAbominationBehindAction::Execute(Event /*event*/)
 {
     if (!PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
-        return MeleeToBack();
+    {
+        HoREscape const escape = GetHoREscape(bot);
+        // Where the keep-up would not fetch it back from at once.
+        return escape.leader && MeleeToBack(GetHoRCleaves(bot), [&](Position const& spot)
+        {
+            return escape.leader->GetExactDist2d(&spot) <= HOR_ESCAPE_MELEE_LEASH - 1.0f &&
+                   (spot.GetPositionX() - escape.lichKing->GetPositionX()) +
+                           (spot.GetPositionY() - escape.lichKing->GetPositionY()) <= HOR_ESCAPE_ZAP_BEHIND - 8.0f;
+        });
+    }
 
     // Ranged and healers: straight away from its victim, out of the jump.
     Creature* abomination = GetHoRAbominationFacing(bot);
@@ -113,163 +122,6 @@ bool HoRAbominationBehindAction::Execute(Event /*event*/)
     return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_FORCED);
 }
 
-bool HoRAbominationBehindAction::MeleeToBack()
-{
-    HoREscape const escape = GetHoREscape(bot);
-    Unit* target = AI_VALUE(Unit*, "current target");
-    std::vector<HoRCleave> const cleaves = GetHoRCleaves(bot);
-    if (!escape.leader || !HoRMeleeMustReposition(bot, target, cleaves))
-        return false;
-
-    LastMovement& last = AI_VALUE(LastMovement&, "last movement");
-    bool const underway = last.issuer == getName() && IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED);
-    if (underway && !HoRInCleaveJump(cleaves, Position(last.lastMoveToX, last.lastMoveToY, last.lastMoveToZ)))
-        return false;
-
-    // Yards of the straight way inside a front.
-    auto const frontYards = [&](Position const& from, Position const& to)
-    {
-        float yards = 0.0f;
-        float const length = from.GetExactDist2d(&to);
-        for (float yard = 1.0f; yard < length; yard += 1.0f)
-        {
-            float const part = yard / length;
-            Position const step(from.GetPositionX() + (to.GetPositionX() - from.GetPositionX()) * part,
-                                from.GetPositionY() + (to.GetPositionY() - from.GetPositionY()) * part,
-                                from.GetPositionZ());
-            if (HoRInCleaveJump(cleaves, step))
-                yards += 1.0f;
-        }
-        return yards;
-    };
-    // Reached by a straight walk; its height is set to the ground there.
-    auto const walkable = [&](Position const& from, Position& to)
-    {
-        float x = to.GetPositionX();
-        float y = to.GetPositionY();
-        float z = to.GetPositionZ();
-        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, from.GetPositionX(), from.GetPositionY(),
-                                                            from.GetPositionZ(), x, y, z) ||
-            to.GetExactDist2d(x, y) > 1.0f)
-            return false;
-        to.Relocate(x, y, z);
-        return true;
-    };
-    auto const go = [&](Position const& to, char const* how)
-    {
-        if (!sPlayerbotAIConfig.LogInGroupOnly)
-            LOG_DEBUG("playerbots", "hor-melee-back bot={} dist={:.1f} how={} redirect={}", bot->GetName(),
-                      bot->GetExactDist2d(&to), how, underway);
-        // Its spot went bad on the way: a forced move would wait out the old one.
-        if (underway)
-            last.clear();
-        return MoveTo(bot->GetMapId(), to.GetPositionX(), to.GetPositionY(), to.GetPositionZ(), false, false, false,
-                      true, MovementPriority::MOVEMENT_FORCED);
-    };
-
-    struct Spot
-    {
-        float cost;
-        Position position;
-    };
-    std::vector<Spot> spots;
-    // Where the keep-up would not fetch it back from at once, and no Cleave jumps.
-    auto const allowed = [&](Position const& spot)
-    {
-        return escape.leader->GetExactDist2d(&spot) <= HOR_ESCAPE_MELEE_LEASH - 1.0f &&
-               (spot.GetPositionX() - escape.lichKing->GetPositionX()) +
-                       (spot.GetPositionY() - escape.lichKing->GetPositionY()) <= HOR_ESCAPE_ZAP_BEHIND - 8.0f &&
-               !HoRInCleaveJump(cleaves, spot);
-    };
-    auto const add = [&](float x, float y, float z, float cost)
-    {
-        Position const spot(x, y, z);
-        if (bot->GetExactDist2d(x, y) <= HOR_REPOSITION_RANGE && allowed(spot))
-            spots.push_back({ cost + bot->GetExactDist2d(x, y) + HOR_FRONT_YARD_COST * frontYards(*bot, spot), spot });
-    };
-
-    bool const inFront = HoRInCleaveJump(cleaves, *bot);
-    Unit* victim = nullptr;
-    for (HoRCleave const& cleave : cleaves)
-    {
-        if (cleave.abomination == target)
-            victim = cleave.victim;
-        // Out of the fronts it only moves to reach its own target.
-        else if (!inFront)
-            continue;
-        float const contact = cleave.abomination->GetCombatReach() + bot->GetCombatReach();
-        for (float side : { 0.75f, 1.0f, 1.25f })
-        {
-            float const angle = cleave.stance.GetOrientation() + side * float(M_PI);
-            add(cleave.stance.GetPositionX() + contact * std::cos(angle),
-                cleave.stance.GetPositionY() + contact * std::sin(angle), cleave.stance.GetPositionZ(),
-                cleave.abomination == target ? 0.0f : HOR_OTHER_BACK_COST);
-        }
-    }
-    if (inFront)
-        for (float radius : { 4.0f, 8.0f, 12.0f })
-            for (uint32 i = 0; i < 12; ++i)
-                add(bot->GetPositionX() + radius * std::cos(i * float(M_PI) / 6.0f),
-                    bot->GetPositionY() + radius * std::sin(i * float(M_PI) / 6.0f), bot->GetPositionZ(),
-                    HOR_OPEN_GROUND_COST);
-    std::sort(spots.begin(), spots.end(), [](Spot const& a, Spot const& b) { return a.cost < b.cost; });
-
-    for (Spot& spot : spots)
-    {
-        // Waiting at the back of one still running in.
-        if (!inFront && bot->GetExactDist2d(&spot.position) < 1.0f)
-            return false;
-        if ((inFront || frontYards(*bot, spot.position) <= HOR_FRONT_YARDS_MAX) && walkable(*bot, spot.position))
-            return go(spot.position, inFront ? "out" : "back");
-    }
-
-    // Its target's back is across a front: round the victim, the shorter way, one leg at a time.
-    float shortest = 0.0f;
-    Position first;
-    for (float turn : { float(M_PI) / 6.0f, -float(M_PI) / 6.0f })
-    {
-        if (inFront || spots.empty())
-            break;
-        float const start = victim->GetAngle(bot);
-        Position at = bot->GetPosition();
-        Position leg;
-        float length = 0.0f;
-        bool arrives = false;
-        for (uint32 i = 1; i <= 6 && !arrives; ++i)
-        {
-            Position next(victim->GetPositionX() + HOR_ROUND_RADIUS * std::cos(start + i * turn),
-                          victim->GetPositionY() + HOR_ROUND_RADIUS * std::sin(start + i * turn), at.GetPositionZ());
-            if (!allowed(next) || frontYards(at, next) > HOR_FRONT_YARDS_MAX || !walkable(at, next))
-                break;
-            length += at.GetExactDist2d(&next);
-            if (i == 1)
-                leg = next;
-            at = next;
-            arrives = std::any_of(spots.begin(), spots.end(), [&](Spot const& spot)
-            {
-                Position back = spot.position;
-                return frontYards(at, back) <= HOR_FRONT_YARDS_MAX && walkable(at, back);
-            });
-        }
-        if (arrives && (shortest == 0.0f || length < shortest))
-        {
-            shortest = length;
-            first = leg;
-        }
-    }
-    if (shortest > 0.0f)
-        return go(first, "round");
-    // No way round, mostly for walls: straight through, 2 s in a front, not 20-30 s outside it (hor lpass67, wpass67).
-    if (!inFront && bot->GetHealthPct() > HOR_THROUGH_HEALTH)
-        for (Spot& spot : spots)
-            if (walkable(*bot, spot.position))
-                return go(spot.position, "through");
-    // Too hurt for that, or its target's every back is in another's front until the tank has gathered them.
-    if (!sPlayerbotAIConfig.LogInGroupOnly)
-        LOG_DEBUG("playerbots", "hor-melee-back bot={} waits front={} spots={}", bot->GetName(), inFront, spots.size());
-    return false;
-}
-
 bool HoRTankGatherAction::Execute(Event /*event*/)
 {
     HoREscape const escape = GetHoREscape(bot);
@@ -289,8 +141,8 @@ bool HoRTankGatherAction::Execute(Event /*event*/)
         float y = bot->GetPositionY() + HOR_GATHER_STEP * std::sin(angle);
         float z = bot->GetPositionZ();
         Position spot(x, y, z);
-        float const arc = GetHoRArc(spot, abominations);
-        if (arc > HOR_GATHERED_ARC || escape.leader->GetExactDist2d(x, y) > HOR_ESCAPE_LEASH - 1.0f ||
+        float const arc = GetStandingArc(spot, abominations);
+        if (arc > GATHERED_ARC || escape.leader->GetExactDist2d(x, y) > HOR_ESCAPE_LEASH - 1.0f ||
             (x - escape.lichKing->GetPositionX()) + (y - escape.lichKing->GetPositionY()) >
                 HOR_ESCAPE_ZAP_BEHIND - 8.0f)
             continue;
@@ -310,7 +162,7 @@ bool HoRTankGatherAction::Execute(Event /*event*/)
         uint32 hit = 0;
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             if (Player* member = ref->GetSource(); member && member != bot && member->IsAlive() &&
-                member->IsInMap(bot) && spot.GetExactDist2d(member) < HOR_CLEAVE_JUMP_CLEAR &&
+                member->IsInMap(bot) && spot.GetExactDist2d(member) < CLEAVE_JUMP_REACH &&
                 std::any_of(stances.begin(), stances.end(),
                             [&](Position const& stance) { return stance.HasInArc(float(M_PI), member); }))
                 ++hit;
@@ -322,7 +174,7 @@ bool HoRTankGatherAction::Execute(Event /*event*/)
             to = spot;
         }
     }
-    float const arc = GetHoRArc(*bot, abominations);
+    float const arc = GetStandingArc(*bot, abominations);
     bool const moved = found && MoveTo(bot->GetMapId(), to.GetPositionX(), to.GetPositionY(), to.GetPositionZ(), false,
                                        false, false, true, MovementPriority::MOVEMENT_FORCED);
     if (!sPlayerbotAIConfig.LogInGroupOnly)

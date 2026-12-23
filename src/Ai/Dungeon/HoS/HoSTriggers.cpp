@@ -777,34 +777,15 @@ bool TribunalDarkMatterTrigger::IsActive()
                (PlayerbotAI::IsTank(bot) ? HoSTribunal::DARK_MATTER_TANK_CLEAR : HoSTribunal::DARK_MATTER_DANGER);
 }
 
+std::vector<Cleave> HoSTribunal::TribunalCleaves(Player* bot)
+{
+    return InTribunalFight(bot) ? GetCleaves(bot, { 27983 }) : std::vector<Cleave>();
+}
+
 bool TribunalMeleeFrontTrigger::IsActive()
 {
-    // Players stand behind what they hit; the bots stood in front of the protectors (52 of 79 Cleaves on the rogue
-    // within 60 degrees of the protector's facing, 2.8 yd off) and a rogue at full health died to one triple Cleave
-    // (hos-run-2026-12-14 h2 realm 5). Protectors cleave, custodians smash ahead of them; stormcallers cast.
-    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot))
-        return false;
-    Unit* target = AI_VALUE(Unit*, "current target");
-    if (!target || !target->IsAlive())
-        return false;
-    uint32 const entry = target->GetEntry();
-    bool const cleaves = entry == 27983 || entry == HoSTribunal::NPC_CUSTODIAN;
-    // A stormcaller among the protectors on the tank: the rogue on one stood 2 yd from three of them and died to their
-    // Cleaves (h39b realm 7); its own facing does not matter, the others' chains do.
-    if (!cleaves && entry != 27984)
-        return false;
-    Unit* victim = target->GetVictim();
-    if (!victim || victim == bot || !bot->IsWithinMeleeRange(target))
-        return false;
-    if (cleaves && target->HasInArc(float(M_PI), bot))
-        return true;
-    // Behind its own target the rogue stood in front of another protector on the tank: 56 of 72 Cleave splashes on it
-    // came from a protector it was not hitting (h23-h24).
-    for (Creature* add : HoSTribunal::CleavingAdds(bot, 15.0f, true))
-        if (add != target && HoSTribunal::InCleaveChain(add, bot->GetPositionX(), bot->GetPositionY(),
-                                                        HoSTribunal::CLEAVE_JUMP_EXPOSED))
-            return true;
-    return false;
+    return !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot) && !PlayerbotAI::IsHeal(bot) &&
+           MeleeMustReposition(bot, AI_VALUE(Unit*, "current target"), HoSTribunal::TribunalCleaves(bot));
 }
 
 Unit* HoSTribunal::StormcallerToInterrupt(PlayerbotAI* botAI, Player* bot, std::string& spell)

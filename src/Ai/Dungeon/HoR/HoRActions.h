@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_HORACTIONS_H
 #define PLAYERBOTS_HORACTIONS_H
 
+#include "CleaveSpots.h"
 #include "MovementActions.h"
 
 class HoREscapeKeepUpAction : public MovementAction
@@ -47,14 +48,11 @@ public:
     bool Execute(Event event) override;
 };
 
-class HoRAbominationBehindAction : public MovementAction
+class HoRAbominationBehindAction : public MeleeToBackAction
 {
 public:
-    HoRAbominationBehindAction(PlayerbotAI* ai) : MovementAction(ai, "hor abomination behind") {}
+    HoRAbominationBehindAction(PlayerbotAI* ai) : MeleeToBackAction(ai, "hor abomination behind") {}
     bool Execute(Event event) override;
-
-private:
-    bool MeleeToBack();
 };
 
 class HoRTankGatherAction : public MovementAction

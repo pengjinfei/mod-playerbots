@@ -65,8 +65,9 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("tribunal searing gaze",
         { NextAction("tribunal flee searing gaze", ACTION_EMERGENCY + 10) }));
 
+    // Over "set behind" (ACTION_MOVE + 7), which took the rogue back into the front of the next one.
     triggers.push_back(
-        new TriggerNode("tribunal melee front", { NextAction("tribunal melee out of cleave", ACTION_MOVE + 5) }));
+        new TriggerNode("tribunal melee front", { NextAction("tribunal melee out of cleave", ACTION_RAID + 2) }));
     triggers.push_back(
         new TriggerNode("tribunal tank anchor", { NextAction("tribunal return to hold", ACTION_MOVE + 6) }));
     // Over damage spells (Flamestrike 23), under a critical heal (30): a healer just past the leash heals first.

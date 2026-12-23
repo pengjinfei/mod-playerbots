@@ -117,9 +117,9 @@ Creature* GetHoRAbominationFacing(Player* bot)
     if (PlayerbotAI::IsTank(bot))
         return nullptr;
     std::list<Creature*> abominations;
-    // Its victim within HOR_CLEAVE_JUMP_CLEAR, and the victim within its melee reach. Melee used "within 10 yd of
+    // Its victim within CLEAVE_JUMP_REACH, and the victim within its melee reach. Melee used "within 10 yd of
     // the abomination" and ran 7-16 yd round one into the next one's front every second (hor z219 realm 1).
-    bot->GetCreatureListWithEntryInGrid(abominations, NPC_LUMBERING_ABOMINATION, HOR_CLEAVE_JUMP_CLEAR + 10.0f);
+    bot->GetCreatureListWithEntryInGrid(abominations, NPC_LUMBERING_ABOMINATION, CLEAVE_JUMP_REACH + 10.0f);
     Creature* best = nullptr;
     float bestDist = 0.0f;
     for (Creature* abomination : abominations)
@@ -129,7 +129,7 @@ Creature* GetHoRAbominationFacing(Player* bot)
             !abomination->HasInArc(float(M_PI), bot))
             continue;
         float const dist = bot->GetExactDist2d(victim);
-        if (dist > HOR_CLEAVE_JUMP_CLEAR)
+        if (dist > CLEAVE_JUMP_REACH)
             continue;
         if (!best || dist < bestDist)
         {
@@ -140,46 +140,7 @@ Creature* GetHoRAbominationFacing(Player* bot)
     return best;
 }
 
-std::vector<HoRCleave> GetHoRCleaves(Player* bot)
-{
-    std::vector<HoRCleave> cleaves;
-    std::list<Creature*> abominations;
-    bot->GetCreatureListWithEntryInGrid(abominations, NPC_LUMBERING_ABOMINATION, 40.0f);
-    for (Creature* abomination : abominations)
-    {
-        Unit* victim = abomination->GetVictim();
-        if (!abomination->IsAlive() || !abomination->IsInCombat() || !victim || victim == bot)
-            continue;
-        Position stance = abomination->GetPosition();
-        if (!abomination->IsWithinMeleeRange(victim))
-        {
-            float const facing = abomination->GetAngle(victim);
-            float const contact = abomination->GetCombatReach() + victim->GetCombatReach();
-            stance.Relocate(victim->GetPositionX() - contact * std::cos(facing),
-                            victim->GetPositionY() - contact * std::sin(facing), victim->GetPositionZ(), facing);
-        }
-        cleaves.push_back({ abomination, victim, stance });
-    }
-    return cleaves;
-}
-
-bool HoRInCleaveJump(std::vector<HoRCleave> const& cleaves, Position const& point)
-{
-    for (HoRCleave const& cleave : cleaves)
-        if (point.GetExactDist2d(cleave.victim) < HOR_CLEAVE_JUMP_CLEAR &&
-            cleave.stance.HasInArc(float(M_PI), &point))
-            return true;
-    return false;
-}
-
-bool HoRMeleeMustReposition(Player* bot, Unit* target, std::vector<HoRCleave> const& cleaves)
-{
-    if (HoRInCleaveJump(cleaves, *bot))
-        return true;
-    return target && !bot->IsWithinMeleeRange(target) &&
-           std::any_of(cleaves.begin(), cleaves.end(),
-                       [&](HoRCleave const& cleave) { return cleave.abomination == target; });
-}
+std::vector<Cleave> GetHoRCleaves(Player* bot) { return GetCleaves(bot, { NPC_LUMBERING_ABOMINATION }); }
 
 std::vector<Creature*> GetHoRAbominationsOn(Player* tank)
 {
@@ -192,19 +153,6 @@ std::vector<Creature*> GetHoRAbominationsOn(Player* tank)
     return abominations;
 }
 
-float GetHoRArc(Position const& at, std::vector<Creature*> const& abominations)
-{
-    std::vector<float> angles;
-    for (Creature* abomination : abominations)
-        angles.push_back(at.GetAngle(abomination));
-    std::sort(angles.begin(), angles.end());
-    // All round but for the widest gap between two neighbours.
-    float gap = 0.0f;
-    for (size_t i = 0; i < angles.size(); ++i)
-        gap = std::max(gap, i ? angles[i] - angles[i - 1] : angles.front() + 2.0f * float(M_PI) - angles.back());
-    return 2.0f * float(M_PI) - gap;
-}
-
 bool HoRTankSurroundedTrigger::IsActive()
 {
     if (!PlayerbotAI::IsTank(bot) || !bot->IsInCombat() || !GetHoREscape(bot).leader)
@@ -212,7 +160,7 @@ bool HoRTankSurroundedTrigger::IsActive()
     std::vector<Creature*> standing = GetHoRAbominationsOn(bot);
     std::erase_if(standing, [&](Creature* abomination)
                   { return abomination->isMoving() || !abomination->IsWithinMeleeRange(bot); });
-    return standing.size() > 1 && GetHoRArc(*bot, standing) > HOR_GATHER_ARC;
+    return standing.size() > 1 && GetStandingArc(*bot, standing) > GATHER_ARC;
 }
 
 Player* GetHoRMeleedRangedTank(Player* bot)
@@ -289,7 +237,7 @@ bool HoRAbominationFrontTrigger::IsActive()
     if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))
         return GetHoRAbominationFacing(bot) != nullptr;
     return bot->IsInCombat() && GetHoREscape(bot).leader &&
-           HoRMeleeMustReposition(bot, AI_VALUE(Unit*, "current target"), GetHoRCleaves(bot));
+           MeleeMustReposition(bot, AI_VALUE(Unit*, "current target"), GetHoRCleaves(bot));
 }
 
 bool HoREscapeFormationTrigger::IsActive()

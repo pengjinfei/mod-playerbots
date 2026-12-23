@@ -74,6 +74,16 @@ float TribunalMultiplier::GetValue(Action* action)
         HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"), PlayerbotAI::IsTank(bot)
                                                                                 ? HoSTribunal::StairsFootForTank(botAI)
                                                                                 : HoSTribunal::STAIRS_FOOT);
+    // Not across a front, nor to one still running in: "tribunal melee out of cleave" walks to its back.
+    if (action->getName() == "reach melee" && !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot))
+        if (Unit* target = AI_VALUE(Unit*, "current target"))
+        {
+            std::vector<Cleave> const cleaves = HoSTribunal::TribunalCleaves(bot);
+            if (InCleaveJump(cleaves, *target) ||
+                std::any_of(cleaves.begin(), cleaves.end(),
+                            [&](Cleave const& cleave) { return cleave.attacker == target; }))
+                return 0.0f;
+        }
     if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs)
         return 1.0f;
     InstanceScript const* instance = bot->GetInstanceScript();

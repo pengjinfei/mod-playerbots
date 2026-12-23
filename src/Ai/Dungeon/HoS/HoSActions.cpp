@@ -1219,56 +1219,14 @@ bool MaidenMeleeOutOfStormAction::Execute(Event /*event*/)
 
 bool TribunalMeleeOutOfCleaveAction::Execute(Event /*event*/)
 {
-    // A spot in melee reach of its target, behind it and out of every other protector's Cleave chain, nearest first.
-    Unit* target = AI_VALUE(Unit*, "current target");
-    if (!target || !target->IsAlive())
-        return false;
-    std::vector<Creature*> const adds = HoSTribunal::CleavingAdds(bot, 25.0f, true);
-    float const reach = target->GetCombatReach() + 1.0f;
-    Map* map = bot->GetMap();
-    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, bestMove = -1.0f;
-    for (int k = 0; k < 16; ++k)
+    // Its forced move would hold up the flight from a Dark Matter: not towards one.
+    G3D::Vector3 landing;
+    bool const darkMatter = HoSTribunal::DarkMatterLanding(bot, landing);
+    return MeleeToBack(HoSTribunal::TribunalCleaves(bot), [&](Position const& spot)
     {
-        float const angle = float(k) * float(M_PI) / 8.0f;
-        float const x = target->GetPositionX() + reach * std::cos(angle);
-        float const y = target->GetPositionY() + reach * std::sin(angle);
-        Position const at(x, y, target->GetPositionZ());
-        if (target->HasInArc(float(M_PI), &at))
-            continue;
-        bool clear = true;
-        for (Creature* add : adds)
-            if (add != target && HoSTribunal::InCleaveChain(add, x, y, HoSTribunal::CLEAVE_JUMP_EXPOSED))
-                clear = false;
-        if (!clear)
-            continue;
-        float const z = map->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
-        if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 4.0f)
-            continue;
-        float const move = bot->GetExactDist2d(x, y);
-        if (bestMove < 0.0f || move < bestMove)
-        {
-            bestX = x;
-            bestY = y;
-            bestZ = z;
-            bestMove = move;
-        }
-    }
-    // No such spot (protectors on all sides of the tank): the rear, as before.
-    if (bestMove < 0.0f)
-    {
-        float const behind = target->GetOrientation() + float(M_PI);
-        bestX = target->GetPositionX() + reach * std::cos(behind);
-        bestY = target->GetPositionY() + reach * std::sin(behind);
-        bestZ = target->GetPositionZ();
-    }
-    // Already there: nothing better to do, leave the tick to the attacks (a move in place each tick starved them).
-    if (bot->GetExactDist2d(bestX, bestY) < 1.0f)
-        return false;
-    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
-        return false;
-    LOG_INFO("playerbots", "tribunal-melee-out-of-cleave app_ms={} bot={} adds={} move={:.1f} clear={}", getMSTime(),
-             bot->GetName(), adds.size(), bot->GetExactDist2d(bestX, bestY), bestMove >= 0.0f);
-    return true;
+        return spot.GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) <= HoSTribunal::MELEE_LEASH &&
+               (!darkMatter || spot.GetExactDist2d(landing.x, landing.y) >= HoSTribunal::DARK_MATTER_CLEAR);
+    });
 }
 
 bool TribunalFleeDarkMatterAction::Execute(Event /*event*/)

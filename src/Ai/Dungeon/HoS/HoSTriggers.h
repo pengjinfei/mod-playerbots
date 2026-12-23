@@ -11,6 +11,7 @@
 
 #include "DungeonStrategyUtils.h"
 #include "G3D/Vector3.h"
+#include "CleaveSpots.h"
 #include "Trigger.h"
 
 class Creature;
@@ -84,6 +85,7 @@ constexpr float TANK_SPOT_SLACK = 4.0f;
 constexpr float RANGED_SPOT_LEASH = 10.0f;
 // The bot's own spot: the stair's foot for the tank, a place behind the hold (4 yd apart by guid) for the others.
 void TribunalSpot(Player* bot, float& x, float& y);
+constexpr float MELEE_LEASH = 30.0f;  // the deaths up the stairs were at 32-44 yd
 constexpr float RANGED_LEASH = 25.0f;  // with a 30 yd spell, the whole room is in reach from here
 
 bool InTribunalFight(Player* bot);
@@ -110,6 +112,10 @@ constexpr float CLEAVE_JUMP_EXPOSED = 11.0f;
 constexpr float CLEAVE_JUMP_CLEAR = 13.0f;
 // Whether (x, y) is where a Cleave of `add` (a protector) on its current victim can chain to; `jump` from the victim.
 bool InCleaveChain(Creature const* add, float x, float y, float jump);
+// The fight's protectors on somebody else than the bot; a custodian's Ground Smash is all round it. Eight in ten of the Cleaves on the rogue caught it
+// on the move, half within a second of entering a front: it ran in with the wave, or across to its next target (n=191,
+// hos rounds 62-69).
+std::vector<Cleave> TribunalCleaves(Player* bot);
 // Where Marnak's Dark Matter orb, once on its way, will explode (its flight's end); false before it sets out.
 bool DarkMatterLanding(Player* bot, G3D::Vector3& landing);
 bool IsHealerActive(PlayerbotAI* botAI);
