@@ -57,6 +57,13 @@ private:
     bool MeleeToBack();
 };
 
+class HoRTankGatherAction : public MovementAction
+{
+public:
+    HoRTankGatherAction(PlayerbotAI* ai) : MovementAction(ai, "hor tank gather") {}
+    bool Execute(Event event) override;
+};
+
 class HoRWaveStackAction : public MovementAction
 {
 public:

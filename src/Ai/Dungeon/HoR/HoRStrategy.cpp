@@ -24,6 +24,8 @@ void WotlkDungeonHoRStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // engaged).
     triggers.push_back(new TriggerNode("hor abomination front",
         { NextAction("hor abomination behind", ACTION_RAID + 2) }));
+    triggers.push_back(new TriggerNode("hor tank surrounded",
+        { NextAction("hor tank gather", ACTION_RAID + 2) }));
     // Instant, no global cooldown: over the rotation, under the volley interrupt and every move.
     triggers.push_back(new TriggerNode("hor caster unmarked",
         { NextAction("hor mark caster", ACTION_INTERRUPT + 4) }));

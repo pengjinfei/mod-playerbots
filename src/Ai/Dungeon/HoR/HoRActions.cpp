@@ -259,10 +259,76 @@ bool HoRAbominationBehindAction::MeleeToBack()
     }
     if (shortest > 0.0f)
         return go(first, "round");
-    // No way: wait outside rather than walk through.
+    // No way round, mostly for walls: straight through, 2 s in a front, not 20-30 s outside it (hor lpass67, wpass67).
+    if (!inFront && bot->GetHealthPct() > HOR_THROUGH_HEALTH)
+        for (Spot& spot : spots)
+            if (walkable(*bot, spot.position))
+                return go(spot.position, "through");
+    // Too hurt for that, or its target's every back is in another's front until the tank has gathered them.
     if (!sPlayerbotAIConfig.LogInGroupOnly)
         LOG_DEBUG("playerbots", "hor-melee-back bot={} waits front={} spots={}", bot->GetName(), inFront, spots.size());
     return false;
+}
+
+bool HoRTankGatherAction::Execute(Event /*event*/)
+{
+    HoREscape const escape = GetHoREscape(bot);
+    Group* group = bot->GetGroup();
+    if (!escape.leader || !group || IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED))
+        return false;
+
+    std::vector<Creature*> const abominations = GetHoRAbominationsOn(bot);
+    // Fewest others in the fronts turned on him there, then the narrowest arc.
+    std::pair<uint32, float> best;
+    Position to;
+    bool found = false;
+    for (uint32 i = 0; i < 12; ++i)
+    {
+        float const angle = i * float(M_PI) / 6.0f;
+        float x = bot->GetPositionX() + HOR_GATHER_STEP * std::cos(angle);
+        float y = bot->GetPositionY() + HOR_GATHER_STEP * std::sin(angle);
+        float z = bot->GetPositionZ();
+        Position spot(x, y, z);
+        float const arc = GetHoRArc(spot, abominations);
+        if (arc > HOR_GATHERED_ARC || escape.leader->GetExactDist2d(x, y) > HOR_ESCAPE_LEASH - 1.0f ||
+            (x - escape.lichKing->GetPositionX()) + (y - escape.lichKing->GetPositionY()) >
+                HOR_ESCAPE_ZAP_BEHIND - 8.0f)
+            continue;
+        if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                            bot->GetPositionZ(), x, y, z) ||
+            spot.GetExactDist2d(x, y) > 1.0f)
+            continue;
+        spot.Relocate(x, y, z);
+
+        std::vector<Position> stances;
+        for (Creature* abomination : abominations)
+        {
+            float const facing = abomination->GetAngle(&spot);
+            float const contact = abomination->GetCombatReach() + bot->GetCombatReach();
+            stances.emplace_back(x - contact * std::cos(facing), y - contact * std::sin(facing), z, facing);
+        }
+        uint32 hit = 0;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource(); member && member != bot && member->IsAlive() &&
+                member->IsInMap(bot) && spot.GetExactDist2d(member) < HOR_CLEAVE_JUMP_CLEAR &&
+                std::any_of(stances.begin(), stances.end(),
+                            [&](Position const& stance) { return stance.HasInArc(float(M_PI), member); }))
+                ++hit;
+        std::pair<uint32, float> const cost{ hit, arc };
+        if (!found || cost < best)
+        {
+            found = true;
+            best = cost;
+            to = spot;
+        }
+    }
+    float const arc = GetHoRArc(*bot, abominations);
+    bool const moved = found && MoveTo(bot->GetMapId(), to.GetPositionX(), to.GetPositionY(), to.GetPositionZ(), false,
+                                       false, false, true, MovementPriority::MOVEMENT_FORCED);
+    if (!sPlayerbotAIConfig.LogInGroupOnly)
+        LOG_DEBUG("playerbots", "hor-tank-gather bot={} arc={:.2f} to={:.2f} hit={} found={} moved={}",
+                  bot->GetName(), arc, best.second, best.first, found, moved);
+    return moved;
 }
 
 bool HoRWaveStackAction::Execute(Event /*event*/)

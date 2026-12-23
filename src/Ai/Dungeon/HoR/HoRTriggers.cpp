@@ -181,6 +181,40 @@ bool HoRMeleeMustReposition(Player* bot, Unit* target, std::vector<HoRCleave> co
                        [&](HoRCleave const& cleave) { return cleave.abomination == target; });
 }
 
+std::vector<Creature*> GetHoRAbominationsOn(Player* tank)
+{
+    std::list<Creature*> nearby;
+    tank->GetCreatureListWithEntryInGrid(nearby, NPC_LUMBERING_ABOMINATION, 40.0f);
+    std::vector<Creature*> abominations;
+    for (Creature* abomination : nearby)
+        if (abomination->IsAlive() && abomination->IsInCombat() && abomination->GetVictim() == tank)
+            abominations.push_back(abomination);
+    return abominations;
+}
+
+float GetHoRArc(Position const& at, std::vector<Creature*> const& abominations)
+{
+    std::vector<float> angles;
+    for (Creature* abomination : abominations)
+        angles.push_back(at.GetAngle(abomination));
+    std::sort(angles.begin(), angles.end());
+    // All round but for the widest gap between two neighbours.
+    float gap = 0.0f;
+    for (size_t i = 0; i < angles.size(); ++i)
+        gap = std::max(gap, i ? angles[i] - angles[i - 1] : angles.front() + 2.0f * float(M_PI) - angles.back());
+    return 2.0f * float(M_PI) - gap;
+}
+
+bool HoRTankSurroundedTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsTank(bot) || !bot->IsInCombat() || !GetHoREscape(bot).leader)
+        return false;
+    std::vector<Creature*> standing = GetHoRAbominationsOn(bot);
+    std::erase_if(standing, [&](Creature* abomination)
+                  { return abomination->isMoving() || !abomination->IsWithinMeleeRange(bot); });
+    return standing.size() > 1 && GetHoRArc(*bot, standing) > HOR_GATHER_ARC;
+}
+
 Player* GetHoRMeleedRangedTank(Player* bot)
 {
     if ((!PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot)) || PlayerbotAI::IsTank(bot) || !bot->IsInCombat())
@@ -292,7 +326,7 @@ bool HoREscapeKeepUpTrigger::IsActive()
     // the way left the group 40-135 yd behind her, split, and in the Lich King's Remorseless Winter (hor f219 realms
     // 1, 6).
     bool const melee = !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot);
-    if (leaderDist > (melee && HoRWallSummonsEngaged(bot) ? HOR_ESCAPE_MELEE_LEASH : 25.0f))
+    if (leaderDist > (melee && HoRWallSummonsEngaged(bot) ? HOR_ESCAPE_MELEE_LEASH : HOR_ESCAPE_LEASH))
         return true;
 
     // Summons of the current wall still up nearby: fight them here.

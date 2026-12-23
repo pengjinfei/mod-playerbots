@@ -147,11 +147,23 @@ constexpr float HOR_FRONT_YARD_COST = 4.0f;      // a yard walked through a fron
 constexpr float HOR_OTHER_BACK_COST = 5.0f;     // the back of an abomination that is not the bot's target
 constexpr float HOR_OPEN_GROUND_COST = 10.0f;   // a safe spot at nobody's back
 constexpr float HOR_FRONT_YARDS_MAX = 2.0f;     // from safe ground it goes round rather than through more than this
+constexpr float HOR_THROUGH_HEALTH = 70.0f;     // a Cleave takes a fifth of the rogue, and up to three swing
 constexpr float HOR_ROUND_RADIUS = 13.5f;       // the way round the victim, its 30 degree chords 13 yd off him
 constexpr float HOR_REPOSITION_RANGE = 25.0f;   // from the bot
 // The melee's leash to the leader in a wall fight. The tank's is 25, and a back is up to 9 yd beyond him: at 25 for
 // both no back was allowed 8.5 s a run (65 runs), at 32 0.7 s.
 constexpr float HOR_ESCAPE_MELEE_LEASH = 32.0f;
+
+// Escape: the tank steps out from between his abominations, so that they all face one way and have their backs free.
+// With them on both sides of him each one's back was in the other's front, and the rogue stood outside for up to 28 s
+// (hor lpass67, wpass67: 8 s a run).
+std::vector<Creature*> GetHoRAbominationsOn(Player* tank);
+// The arc they take up as seen from a point.
+float GetHoRArc(Position const& at, std::vector<Creature*> const& abominations);
+constexpr float HOR_GATHER_ARC = 1.4f;         // two in contact leave no back free from here on
+constexpr float HOR_GATHERED_ARC = 1.2f;       // the most to settle for
+constexpr float HOR_GATHER_STEP = 8.0f;
+constexpr float HOR_ESCAPE_LEASH = 25.0f;      // to the leader, but for the melee in a wall fight
 
 // A ranged or healer meleed by a wave add walks to the tank so it follows into his reach (the user's call):
 // in the waves a Phantom Footman stood on the mage 7 s while both taunts went elsewhere (hor aa219 realms 2, 6).
@@ -186,6 +198,14 @@ class HoRAbominationFrontTrigger : public Trigger
 {
 public:
     HoRAbominationFrontTrigger(PlayerbotAI* ai) : Trigger(ai, "hor abomination front") {}
+
+    bool IsActive() override;
+};
+
+class HoRTankSurroundedTrigger : public Trigger
+{
+public:
+    HoRTankSurroundedTrigger(PlayerbotAI* ai) : Trigger(ai, "hor tank surrounded") {}
 
     bool IsActive() override;
 };
