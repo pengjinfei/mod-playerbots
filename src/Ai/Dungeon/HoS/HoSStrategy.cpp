@@ -38,6 +38,8 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Over set behind (ACTION_MOVE + 7), which took the rogue into the storm behind her.
     triggers.push_back(
         new TriggerNode("maiden melee in storm", { NextAction("maiden melee out of storm", ACTION_MOVE + 9) }));
+    triggers.push_back(
+        new TriggerNode("tribunal switch to protector", {NextAction("tank assist", ACTION_INTERRUPT + 4)}));
     triggers.push_back(new TriggerNode("tribunal pickup protector", {NextAction("tribunal pickup protector", 54.0f)}));
 
     triggers.push_back(new TriggerNode("tribunal healer avoid smash", {NextAction("flee", ACTION_MOVE + 9)}));
@@ -87,7 +89,7 @@ void WotlkDungeonHoSStrategy::AppendTargetExclusions(GuidSet& exclusions, Target
     if (type != TargetValueExclusionType::TankTarget || bot->GetMapId() != MAP_HALLS_OF_STONE ||
         !PlayerbotAI::IsTank(bot))
         return;
-    float const foot = HoSTribunal::StairsFootForTank(bot);
+    float const foot = HoSTribunal::StairsFootForTank(botAI);
     for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
         if (Unit* unit = botAI->GetUnit(guid))
             if (HoSTribunal::StormcallerUpStairs(unit, foot))

@@ -140,16 +140,26 @@ void TraceKrystallusSpreadTrigger(PlayerbotAI* botAI, Unit const* boss, bool act
 }
 }  // namespace
 
+bool IsShatterPending(Player const* bot, Unit const* boss)
+{
+    // Ice Block can prevent petrification, but Shatter still explodes on the mage.
+    Creature const* krystallus = boss ? boss->ToCreature() : nullptr;
+    if (!krystallus || !krystallus->IsInCombat())
+        return false;
+
+    Spell const* cast = krystallus->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    return bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM) ||
+           krystallus->HasReactState(REACT_PASSIVE) ||
+           (cast && (cast->GetSpellInfo()->Id == SPELL_KRYSTALLUS_SHATTER_N ||
+                     cast->GetSpellInfo()->Id == SPELL_KRYSTALLUS_SHATTER_H));
+}
+
 bool KrystallusGroundSlamTrigger::IsActive()
 {
     Unit* boss = FindThreatTarget(bot, "krystallus");
-
-    // Check both of these... the spell is applied first, debuff later.
-    // Neither is active for the full duration so we need to trigger off both
     bool const active =
-        boss &&
-        (bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM) ||
-         (boss->IsInCombat() && boss->GetVictim() != bot && (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))));
+        boss && (IsShatterPending(bot, boss) || (boss->IsInCombat() && boss->GetVictim() != bot &&
+                                                 (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))));
     if (bot->getClass() == CLASS_SHAMAN && bot->GetMapId() == MAP_HALLS_OF_STONE &&
         sLog->ShouldLog("playerbots.krystallus", LOG_LEVEL_TRACE) && PlayerbotAI::IsRangedDps(bot) &&
         !PlayerbotAI::IsHeal(bot))
@@ -160,8 +170,7 @@ bool KrystallusGroundSlamTrigger::IsActive()
 
 std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
 {
-    bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
-    if (slammed)
+    if (IsShatterPending(bot, FindThreatTarget(bot, "krystallus")))
         return {NextAction("shatter spread", ACTION_RAID + 5)};
 
     // A ranged DPS shaman between targets can use the preparation tick before routine totems.
@@ -174,13 +183,11 @@ std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
 
 bool KrystallusReachHealerTrigger::IsActive()
 {
-    // Stoned, the spread is what counts: the Shatter is due.
     if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || PlayerbotAI::IsHeal(bot) ||
-        PlayerbotAI::IsTank(bot) || bot->GetHealthPct() >= 60.0f || bot->HasAura(SPELL_GROUND_SLAM) ||
-        bot->HasAura(DEBUFF_GROUND_SLAM))
+        PlayerbotAI::IsTank(bot) || bot->GetHealthPct() >= 60.0f)
         return false;
     Unit* boss = FindThreatTarget(bot, "krystallus");
-    if (!boss || !boss->IsInCombat())
+    if (!boss || !boss->IsInCombat() || IsShatterPending(bot, boss))
         return false;
     Unit* healer = KrystallusReachHealerAction::FindHealer(botAI);
     return healer && (!bot->IsWithinCombatRange(healer, botAI->GetRange("heal")) || !bot->IsWithinLOSInMap(healer));
@@ -188,13 +195,13 @@ bool KrystallusReachHealerTrigger::IsActive()
 
 bool KrystallusHealerReachTankTrigger::IsActive()
 {
-    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsHeal(bot) ||
-        bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM))
+    if (bot->GetMapId() != MAP_HALLS_OF_STONE || !bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsHeal(bot))
         return false;
 
     Unit* boss = FindThreatTarget(bot, "krystallus");
     Unit* tank = AI_VALUE(Unit*, "main tank");
-    if (!boss || !boss->IsInCombat() || !tank || tank == bot || !tank->IsAlive() || !bot->IsInMap(tank))
+    if (!boss || !boss->IsInCombat() || IsShatterPending(bot, boss) || !tank || tank == bot || !tank->IsAlive() ||
+        !bot->IsInMap(tank))
         return false;
 
     return !bot->IsWithinCombatRange(tank, botAI->GetRange("heal")) || !bot->IsWithinLOSInMap(tank);
@@ -597,9 +604,39 @@ bool TribunalRangedAnchorTrigger::IsActive()
                                                                         HoSTribunal::STAIRS_FOOT);
 }
 
-float HoSTribunal::StairsFootForTank(Player* tank)
+namespace
 {
-    return tank->GetHealthPct() > 50.0f ? STAIRS_FOOT_TANK : STAIRS_FOOT;
+bool NeedsPickup(PlayerbotAI* botAI, Unit* add)
+{
+    constexpr uint32 NPC_PROTECTOR = 27983;
+    constexpr float PICKUP_RANGE = 12.0f;
+    Player* tank = botAI->GetBot();
+    return add && add->GetEntry() == NPC_PROTECTOR && add->IsAlive() && add->IsInCombat() && tank->IsInMap(add) &&
+           tank->GetExactDist2d(add) <= PICKUP_RANGE &&
+           (add->IsFullHealth() || add->GetVictim() != tank || botAI->IsThreatSlipping(add));
+}
+}  // namespace
+
+float HoSTribunal::StairsFootForTank(PlayerbotAI* botAI)
+{
+    Player* tank = botAI->GetBot();
+    if (tank->GetHealthPct() <= 50.0f)
+        return STAIRS_FOOT;
+
+    if (InTribunalFight(tank))
+        for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+            if (NeedsPickup(botAI, botAI->GetUnit(guid)))
+                return STAIRS_FOOT;
+
+    return STAIRS_FOOT_TANK;
+}
+
+bool TribunalSwitchToProtectorTrigger::IsActive()
+{
+    // Normal tank assist waits for aggro on the caster. A new melee wave cannot wait for that.
+    return PlayerbotAI::IsTank(bot) && HoSTribunal::InTribunalFight(bot) &&
+           HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"), HoSTribunal::STAIRS_FOOT) &&
+           NeedsPickup(botAI, AI_VALUE(Unit*, "tank target"));
 }
 
 bool HoSTribunal::StormcallerUpStairs(Unit const* target, float foot)

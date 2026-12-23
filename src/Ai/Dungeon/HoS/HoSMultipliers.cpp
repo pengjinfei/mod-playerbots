@@ -53,15 +53,10 @@ float KrystallusMultiplier::GetValue(Action* action)
     if (!boss)
         return 1.0f;
 
-    // Check both of these... the spell is applied first, debuff later.
-    // Neither is active for the full duration so we need to trigger off both
-    if (bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM))
-    {
-        if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<ShatterSpreadAction*>(action))
-        {
-            return 0.0f;
-        }
-    }
+    if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<ShatterSpreadAction*>(action) &&
+        IsShatterPending(bot, boss))
+        return 0.0f;
+
     return 1.0f;
 }
 
@@ -74,11 +69,11 @@ float TribunalMultiplier::GetValue(Action* action)
     // A healer does not walk up to wand: the priest went 30 yd from the room to where the waves come down for a
     // Shoot and three of them killed it in half a second (h12 realm 1); 18-37 such walks a batch (h8-h12).
     bool const healerWalksToWand = action->getName() == "reach spell" && PlayerbotAI::IsHeal(bot);
-    bool const upTheStairs = (action->getName() == "reach melee" || action->getName() == "reach spell") &&
-                             HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"),
-                                                              PlayerbotAI::IsTank(bot)
-                                                                  ? HoSTribunal::StairsFootForTank(bot)
-                                                                  : HoSTribunal::STAIRS_FOOT);
+    bool const upTheStairs =
+        (action->getName() == "reach melee" || action->getName() == "reach spell") &&
+        HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"), PlayerbotAI::IsTank(bot)
+                                                                                ? HoSTribunal::StairsFootForTank(botAI)
+                                                                                : HoSTribunal::STAIRS_FOOT);
     if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs)
         return 1.0f;
     InstanceScript const* instance = bot->GetInstanceScript();

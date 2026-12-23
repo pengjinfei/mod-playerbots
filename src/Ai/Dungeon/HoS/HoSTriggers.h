@@ -23,6 +23,8 @@ enum HallsOfStoneIDs
     NPC_KRYSTALLUS = 27977,
     SPELL_GROUND_SLAM               = 50827,
     DEBUFF_GROUND_SLAM              = 50833,
+    SPELL_KRYSTALLUS_SHATTER_N = 50810,
+    SPELL_KRYSTALLUS_SHATTER_H = 61546,
 
     // Sjonnir The Ironshaper
     SPELL_LIGHTNING_RING_DAMAGE_N   = 50841,
@@ -40,6 +42,7 @@ enum HallsOfStoneIDs
     SPELL_SHOCK_OF_SORROW_H         = 59726,
 };
 
+bool IsShatterPending(Player const* bot, Unit const* boss);
 bool IsSjonnirCastingRing(Unit const* boss);
 
 Unit* FindTribunalLosReacquireTarget(PlayerbotAI* botAI);
@@ -94,7 +97,7 @@ bool StormcallerUpStairs(Unit const* target, float foot);
 constexpr float STAIRS_FOOT = 20.0f;
 constexpr float STAIRS_FOOT_TANK = 35.0f;
 // Not at half health or less: it went there at 27%, 33 yd from the priest, and died with the waves on it (h38 realm 6).
-float StairsFootForTank(Player* tank);
+float StairsFootForTank(PlayerbotAI* botAI);
 // Protectors and custodians within `range` that are on the fight; `onOthers` keeps only those hitting someone else.
 std::vector<Creature*> CleavingAdds(Player* bot, float range, bool onOthers);
 // 10/12 yd (h17, h18) was tried: less on the mage and shaman, more on the priest and no fewer deaths; back at 8/10.
@@ -114,6 +117,13 @@ bool IsSmashSource(Player const* bot, Creature const* source);
 bool CalculateHealerSmashExposure(PlayerbotAI* botAI);
 Unit* FindPickupProtectorTarget(PlayerbotAI* botAI);
 }  // namespace HoSTribunal
+
+class TribunalSwitchToProtectorTrigger : public Trigger
+{
+public:
+    TribunalSwitchToProtectorTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal switch to protector") {}
+    bool IsActive() override;
+};
 
 class TribunalPickupProtectorTrigger : public Trigger
 {

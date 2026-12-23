@@ -24,6 +24,7 @@ public:
         creators["tribunal interrupt stormcaller"] = &WotlkDungeonHoSTriggerContext::tribunal_interrupt_stormcaller;
         creators["construct short circuit"] = &WotlkDungeonHoSTriggerContext::construct_short_circuit;
         creators["sjonnir lightning shield"] = &WotlkDungeonHoSTriggerContext::sjonnir_lightning_shield;
+        creators["tribunal switch to protector"] = &WotlkDungeonHoSTriggerContext::tribunal_switch_to_protector;
         creators["tribunal pickup protector"] = &WotlkDungeonHoSTriggerContext::tribunal_pickup_protector;
         creators["lightning ring"] = &WotlkDungeonHoSTriggerContext::lightning_ring;
         creators["tribunal los reacquire"] = &WotlkDungeonHoSTriggerContext::tribunal_los_reacquire;
@@ -39,6 +40,11 @@ public:
         creators["tribunal healer avoid smash"] = &WotlkDungeonHoSTriggerContext::tribunal_healer_avoid_smash;
     }
 private:
+    static Trigger* tribunal_switch_to_protector(PlayerbotAI* botAI)
+    {
+        return new TribunalSwitchToProtectorTrigger(botAI);
+    }
+
     static Trigger* tribunal_pickup_protector(PlayerbotAI* botAI)
     {
         return new TribunalPickupProtectorTrigger(botAI);

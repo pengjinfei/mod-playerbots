@@ -510,7 +510,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
         return false;
     }
 
-    bool const slammed = bot->HasAura(SPELL_GROUND_SLAM) || bot->HasAura(DEBUFF_GROUND_SLAM);
+    bool const slammed = IsShatterPending(bot, boss);
     if (!slammed && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
     float const radius = slammed ? 40.0f : 20.0f;
