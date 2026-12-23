@@ -275,12 +275,11 @@ bool HoSMaiden::MeleeSpotOutOfStorm(Player* bot, Unit* maiden, std::vector<Storm
 struct ForkedLightning
 {
     Unit* caster;
-    Unit* target;
     int32 left;
 };
 
-// Forked Lightnings being cast at someone else than the bot. The spell's own target, not the victim: a taunt during
-// the cast changes only the victim.
+// Forked Lightnings being cast at someone else than the bot: the caster keeps turning to its victim, who cannot step out.
+// Not the spell's target: a cone needs none, so the core has removed it (Spell::InitExplicitTargets).
 static std::vector<ForkedLightning> ForkedLightnings(Player* bot)
 {
     std::vector<ForkedLightning> casts;
@@ -295,10 +294,8 @@ static std::vector<ForkedLightning> ForkedLightnings(Player* bot)
         Spell* cast = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
         if (!cast || (cast->GetSpellInfo()->Id != 59152 && cast->GetSpellInfo()->Id != 53167))
             continue;
-        // By guid: the spell's cached pointer is refreshed only in its own update, after the bots' turn.
-        Unit* target = botAI->GetUnit(cast->m_targets.GetUnitTargetGUID());
-        if (target && target != bot)
-            casts.push_back({ unit, target, cast->GetCastTimeRemaining() });
+        if (unit->GetVictim() != bot)
+            casts.push_back({ unit, cast->GetCastTimeRemaining() });
     }
     return casts;
 }
@@ -313,9 +310,9 @@ int32 HoSTheurgist::ConeCastLeft(Player* bot, float x, float y, float marginDeg,
         float const distance = cast.caster->GetExactDist2d(x, y);
         if (distance > 30.0f + marginYards || (left >= 0 && cast.left >= left))
             continue;
-        // Along the line to its target, not its facing: Spell::_cast turns it to the target again as the cast lands.
+        // Its facing: none of 523 hits was more than 30 degrees off it (axis.py, round 69).
         float const off = std::fabs(std::remainder(
-            cast.caster->GetAngle(x, y) - cast.caster->GetAngle(cast.target), 2.0f * float(M_PI)));
+            cast.caster->GetAngle(x, y) - cast.caster->GetOrientation(), 2.0f * float(M_PI)));
         if (distance <= ALL_ROUND || off <= (27.0f + marginDeg) * float(M_PI) / 180.0f)
             left = cast.left;
     }
