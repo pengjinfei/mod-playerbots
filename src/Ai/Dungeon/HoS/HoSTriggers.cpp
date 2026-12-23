@@ -666,8 +666,8 @@ bool TribunalRangedAnchorTrigger::IsActive()
         return false;
     // A melee damage dealer comes back down when what it was on is a stormcaller up the stairs: the rogue stood 15 s
     // up there on one and a custodian of the next wave killed it, the tank 35 yd off (h18 realm 5).
-    return !PlayerbotAI::IsMelee(bot) || HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"),
-                                                                        HoSTribunal::STAIRS_FOOT);
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return HoSTribunal::StormcallerUpStairs(target, HoSTribunal::StairsFootForMelee(botAI, target));
 }
 
 namespace
@@ -695,6 +695,23 @@ float HoSTribunal::StairsFootForTank(PlayerbotAI* botAI)
                 return STAIRS_FOOT;
 
     return STAIRS_FOOT_TANK;
+}
+
+float HoSTribunal::StairsFootForMelee(PlayerbotAI* botAI, Unit const* target)
+{
+    constexpr float WITH_TANK = 15.0f;
+    Player* bot = botAI->GetBot();
+    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    if (!target || target->GetEntry() != 27984 || !tank || !tank->IsAlive() ||
+        tank->GetExactDist2d(target) > WITH_TANK)
+        return STAIRS_FOOT;
+
+    std::list<Creature*> protectors;
+    bot->GetCreatureListWithEntryInGrid(protectors, 27983, 60.0f);
+    for (Creature const* protector : protectors)
+        if (protector->IsAlive() && protector->IsInCombat())
+            return STAIRS_FOOT;
+    return MELEE_LEASH;
 }
 
 bool TribunalSwitchToProtectorTrigger::IsActive()

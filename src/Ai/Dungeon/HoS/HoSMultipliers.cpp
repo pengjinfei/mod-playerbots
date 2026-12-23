@@ -69,14 +69,16 @@ float TribunalMultiplier::GetValue(Action* action)
     // A healer does not walk up to wand: the priest went 30 yd from the room to where the waves come down for a
     // Shoot and three of them killed it in half a second (h12 realm 1); 18-37 such walks a batch (h8-h12).
     bool const healerWalksToWand = action->getName() == "reach spell" && PlayerbotAI::IsHeal(bot);
+    Unit* target = AI_VALUE(Unit*, "current target");
     bool const upTheStairs =
         (action->getName() == "reach melee" || action->getName() == "reach spell") &&
-        HoSTribunal::StormcallerUpStairs(AI_VALUE(Unit*, "current target"), PlayerbotAI::IsTank(bot)
-                                                                                ? HoSTribunal::StairsFootForTank(botAI)
-                                                                                : HoSTribunal::STAIRS_FOOT);
+        HoSTribunal::StormcallerUpStairs(target, PlayerbotAI::IsTank(bot) ? HoSTribunal::StairsFootForTank(botAI)
+                                                 : PlayerbotAI::IsMelee(bot)
+                                                     ? HoSTribunal::StairsFootForMelee(botAI, target)
+                                                     : HoSTribunal::STAIRS_FOOT);
     // Not across a front, nor to one still running in: "tribunal melee out of cleave" walks to its back.
     if (action->getName() == "reach melee" && !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot))
-        if (Unit* target = AI_VALUE(Unit*, "current target"))
+        if (target)
         {
             std::vector<Cleave> const cleaves = HoSTribunal::TribunalCleaves(bot);
             if (InCleaveJump(cleaves, *target) ||

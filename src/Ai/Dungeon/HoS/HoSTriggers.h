@@ -100,6 +100,9 @@ constexpr float STAIRS_FOOT = 20.0f;
 constexpr float STAIRS_FOOT_TANK = 35.0f;
 // Not at half health or less: it went there at 27%, 33 yd from the priest, and died with the waves on it (h38 realm 6).
 float StairsFootForTank(PlayerbotAI* botAI);
+// A melee goes up to its leash with the tank beside its target and no protector about: some 7.5 s a run (hos hpass71)
+// it stood looking on while the tank hit one. A new wave calls it back down.
+float StairsFootForMelee(PlayerbotAI* botAI, Unit const* target);
 // Protectors and custodians within `range` that are on the fight; `onOthers` keeps only those hitting someone else.
 std::vector<Creature*> CleavingAdds(Player* bot, float range, bool onOthers);
 // 10/12 yd (h17, h18) was tried: less on the mage and shaman, more on the priest and no fewer deaths; back at 8/10.

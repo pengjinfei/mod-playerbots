@@ -23,7 +23,7 @@ constexpr float OPEN_GROUND_COST = 10.0f;  // a safe spot at nobody's back
 constexpr float FRONT_YARDS_MAX = 2.0f;    // from safe ground it goes round rather than through more than this
 constexpr float THROUGH_HEALTH = 70.0f;    // a Cleave takes a fifth of the rogue, and up to three swing
 constexpr float ROUND_RADIUS = 13.5f;      // the way round the victim, its 30 degree chords 13 yd off him
-constexpr float REPOSITION_RANGE = 25.0f;  // from the bot
+constexpr float REPOSITION_RANGE = 25.0f;  // from the bot, but for its own target's back: 29-34 yd off it stood 12-20 s
 }  // namespace
 
 std::vector<Cleave> GetCleaves(Player* bot, std::initializer_list<uint32> entries)
@@ -145,7 +145,7 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
     auto const add = [&](float x, float y, float z, float cost)
     {
         Position const spot(x, y, z);
-        if (bot->GetExactDist2d(x, y) <= REPOSITION_RANGE && allowed(spot))
+        if ((cost == 0.0f || bot->GetExactDist2d(x, y) <= REPOSITION_RANGE) && allowed(spot))
             spots.push_back({ cost + bot->GetExactDist2d(x, y) + FRONT_YARD_COST * frontYards(*bot, spot), spot });
     };
 
