@@ -30,6 +30,13 @@ public:
     float GetValue(Action* action) override;
 };
 
+class TheurgistMultiplier : public Multiplier
+{
+public:
+    TheurgistMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "dark rune theurgist") {}
+    float GetValue(Action* action) override;
+};
+
 class SjonnirMultiplier : public Multiplier
 {
 public:

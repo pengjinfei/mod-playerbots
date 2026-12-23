@@ -1075,46 +1075,58 @@ bool TribunalStepOutOfCleaveAction::Execute(Event /*event*/)
 
 bool TheurgistConeStepAsideAction::Execute(Event /*event*/)
 {
-    // Sideways out of every theurgist's cone (clear: 90 degrees or 34 yd), within 30 yd of the tank to heal or be
-    // healed, nearest first.
+    int32 const left = HoSTheurgist::ConeCastLeft(bot, bot->GetPositionX(), bot->GetPositionY(), 3.0f, 2.0f);
+    if (left < 0 || !IsMovingAllowed() || IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED))
+        return false;
+    // Off every line being cast, within 30 yd of the tank to heal or be healed, the nearest first; no further than can
+    // be walked before it lands (0.3 s to spare) - too far is not worth the interrupted cast.
+    float const walk = float(left - 300) / 1000.0f * bot->GetSpeed(MOVE_RUN);
     Unit* tank = AI_VALUE(Unit*, "main tank");
-    float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f, best = -1.0f;
-    for (float step : {4.0f, 7.0f, 10.0f})
+    GuidVector const nearby = AI_VALUE(GuidVector, "possible targets no los");
+    bool interrupted = false;
+    int refused = 0;
+    for (float step = 2.0f; step <= walk && refused < 3; step += 1.5f)
     {
-        for (int k = 0; k < 12; ++k)
+        for (int k = 0; k < 16 && refused < 3; ++k)
         {
-            float const angle = float(k) * float(M_PI) / 6.0f;
+            float const angle = float(k) * float(M_PI) / 8.0f;
             float const x = bot->GetPositionX() + step * std::cos(angle);
             float const y = bot->GetPositionY() + step * std::sin(angle);
-            if (HoSTheurgist::InCone(bot, x, y, 90.0f, 34.0f))
+            if (HoSTheurgist::ConeCastLeft(bot, x, y, 5.0f, 2.5f) >= 0 ||
+                HoSConstruct::InShortCircuit(botAI, x, y, 12.5f))
                 continue;
             if (tank && tank != bot && tank->GetExactDist2d(x, y) > 30.0f)
                 continue;
             float const z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 3.0f, true, 6.0f);
-            if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 3.0f ||
-                !bot->IsWithinLOS(x, y, z + 1.5f))
+            if (z <= INVALID_HEIGHT || std::fabs(z - bot->GetPositionZ()) > 3.0f || !bot->IsWithinLOS(x, y, z + 1.5f))
                 continue;
-            if (best < 0.0f || step < best)
+            if (tank && PlayerbotAI::IsHeal(bot) && !tank->IsWithinLOS(x, y, z + 1.5f))
+                continue;
+            Position const at(x, y, z);
+            if (std::any_of(nearby.begin(), nearby.end(), [&](ObjectGuid const& guid)
+                {
+                    Creature* add = ObjectAccessor::GetCreature(*bot, guid);
+                    return add && add->IsAlive() && !add->IsInCombat() &&
+                           add->GetExactDist(at) <= add->GetAggroRange(bot) + add->m_CombatDistance + CONTACT_DISTANCE;
+                }))
+                continue;
+            if (bot->IsNonMeleeSpellCast(false))
             {
-                best = step;
-                bestX = x;
-                bestY = y;
-                bestZ = z;
+                interrupted = true;
+                bot->InterruptNonMeleeSpells(false);
             }
+            if (!MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
+            {
+                ++refused;
+                continue;
+            }
+            LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} move={:.1f} left={} interrupted={}",
+                     getMSTime(), bot->GetName(), step, left, interrupted);
+            return true;
         }
-        if (best >= 0.0f)
-            break;
     }
-    if (best < 0.0f)
-        return false;
-    bool const interrupted = bot->IsNonMeleeSpellCast(false);
-    if (interrupted)
-        bot->InterruptNonMeleeSpells(false);
-    if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
-        return false;
-    LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} move={:.1f} interrupted={}", getMSTime(),
-             bot->GetName(), best, interrupted);
-    return true;
+    LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} none left={}", getMSTime(), bot->GetName(), left);
+    return false;
 }
 
 bool ConstructShortCircuitStepAction::Execute(Event /*event*/)

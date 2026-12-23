@@ -272,32 +272,63 @@ bool HoSMaiden::MeleeSpotOutOfStorm(Player* bot, Unit* maiden, std::vector<Storm
     return best >= 0.0f;
 }
 
-bool HoSTheurgist::InCone(Player* bot, float x, float y, float arcDeg, float reach)
+struct ForkedLightning
 {
+    Unit* caster;
+    Unit* target;
+    int32 left;
+};
+
+// Forked Lightnings being cast at someone else than the bot. The spell's own target, not the victim: a taunt during
+// the cast changes only the victim.
+static std::vector<ForkedLightning> ForkedLightnings(Player* bot)
+{
+    std::vector<ForkedLightning> casts;
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     if (!botAI)
-        return false;
-    Position const at(x, y, bot->GetPositionZ());
+        return casts;
     for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive() || unit->GetEntry() != NPC_DARK_RUNE_THEURGIST)
+        if (!unit || !unit->IsAlive() || unit->GetEntry() != HoSTheurgist::NPC_DARK_RUNE_THEURGIST)
             continue;
-        Unit* victim = unit->GetVictim();
-        if (!victim || victim == bot)
+        Spell* cast = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (!cast || (cast->GetSpellInfo()->Id != 59152 && cast->GetSpellInfo()->Id != 53167))
             continue;
-        if (unit->GetExactDist2d(x, y) <= reach && unit->HasInArc(arcDeg * float(M_PI) / 180.0f, &at))
-            return true;
+        // By guid: the spell's cached pointer is refreshed only in its own update, after the bots' turn.
+        Unit* target = botAI->GetUnit(cast->m_targets.GetUnitTargetGUID());
+        if (target && target != bot)
+            casts.push_back({ unit, target, cast->GetCastTimeRemaining() });
     }
-    return false;
+    return casts;
 }
+
+int32 HoSTheurgist::ConeCastLeft(Player* bot, float x, float y, float marginDeg, float marginYards)
+{
+    // Within the caster's boundary radius (2 yd at least) the core hits all round (IsWithinBoundaryRadius).
+    constexpr float ALL_ROUND = 2.5f;
+    int32 left = -1;
+    for (ForkedLightning const& cast : ForkedLightnings(bot))
+    {
+        float const distance = cast.caster->GetExactDist2d(x, y);
+        if (distance > 30.0f + marginYards || (left >= 0 && cast.left >= left))
+            continue;
+        // Along the line to its target, not its facing: Spell::_cast turns it to the target again as the cast lands.
+        float const off = std::fabs(std::remainder(
+            cast.caster->GetAngle(x, y) - cast.caster->GetAngle(cast.target), 2.0f * float(M_PI)));
+        if (distance <= ALL_ROUND || off <= (27.0f + marginDeg) * float(M_PI) / 180.0f)
+            left = cast.left;
+    }
+    return left;
+}
+
+bool HoSTheurgist::Casting(Player* bot) { return !ForkedLightnings(bot).empty(); }
 
 bool TheurgistConeTrigger::IsActive()
 {
-    // Not the tank (the cone is aimed at it) nor melee (behind their own target, and "reach melee" would pull back).
-    if (bot->GetMapId() != MAP_HALLS_OF_STONE || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsMelee(bot))
-        return false;
-    return HoSTheurgist::InCone(bot, bot->GetPositionX(), bot->GetPositionY(), 70.0f, 32.0f);
+    // Not the tank: the cone is aimed at it.
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && bot->IsAlive() && !PlayerbotAI::IsTank(bot) &&
+           HoSTheurgist::ConeCastLeft(bot, bot->GetPositionX(), bot->GetPositionY(), 3.0f, 2.0f) >= 0;
 }
 
 bool MaidenMeleeInStormTrigger::IsActive()

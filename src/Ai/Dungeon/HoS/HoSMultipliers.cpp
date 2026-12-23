@@ -99,6 +99,16 @@ float MaidenMultiplier::GetValue(Action* action)
     return HoSMaiden::MeleeSpotOutOfStorm(bot, maiden, HoSMaiden::Storms(bot), x, y, z) ? 1.0f : 0.0f;
 }
 
+float TheurgistMultiplier::GetValue(Action* action)
+{
+    // No walking back into the line it just left (2 s at most).
+    std::string const& name = action->getName();
+    if (name != "reach melee" && name != "reach spell" && name != "set behind")
+        return 1.0f;
+    return bot->GetMapId() == MAP_HALLS_OF_STONE && !PlayerbotAI::IsTank(bot) && HoSTheurgist::Casting(bot) ? 0.0f
+                                                                                                             : 1.0f;
+}
+
 float SjonnirMultiplier::GetValue(Action* action)
 {
     Unit* boss = FindThreatTarget(bot, "sjonnir the ironshaper");

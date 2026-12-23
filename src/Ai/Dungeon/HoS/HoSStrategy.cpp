@@ -28,9 +28,9 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("maiden self heal", { NextAction("lesser healing wave", ACTION_CRITICAL_HEAL + 5) }));
     triggers.push_back(new TriggerNode("maiden self heal", { NextAction("evasion", ACTION_EMERGENCY + 1) }));
-    // Dark Rune Theurgists: Forked Lightning cone at the tank. Over the healing and damage rotations (a 1 s step).
+    // Dark Rune Theurgists: off the line of a Forked Lightning being cast. Over the healing and damage rotations.
     triggers.push_back(
-        new TriggerNode("theurgist cone", { NextAction("theurgist cone step aside", ACTION_HIGH + 5) }));
+        new TriggerNode("theurgist cone", { NextAction("theurgist cone step aside", ACTION_RAID + 3) }));
     triggers.push_back(new TriggerNode("construct short circuit",
                                        { NextAction("construct short circuit step", ACTION_RAID + 3) }));
     triggers.push_back(new TriggerNode("tribunal interrupt stormcaller",
@@ -102,4 +102,5 @@ void WotlkDungeonHoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new TribunalMultiplier(botAI));
     multipliers.push_back(new SjonnirMultiplier(botAI));
     multipliers.push_back(new MaidenMultiplier(botAI));
+    multipliers.push_back(new TheurgistMultiplier(botAI));
 }

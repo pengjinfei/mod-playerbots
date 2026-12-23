@@ -181,14 +181,20 @@ Unit* MeleeMaiden(PlayerbotAI* botAI, Player* bot);
 bool MeleeSpotOutOfStorm(Player* bot, Unit* maiden, std::vector<Storm> const& storms, float& x, float& y, float& z);
 }  // namespace HoSMaiden
 
-// Dark Rune Theurgists cast Forked Lightning (59152, ~7k heroic) at their victim every 9-12 s: a 53 degree, 30 yd cone
-// (spell_cone, Spell.dbc target 24, radius index 10). The group stacked on the tank at the hold and each one hit up to
-// four of them; 42-75 hits on non-tanks a batch (h22-h26), a mage dead to two (h26 realm 7).
+// Dark Rune Theurgists cast Forked Lightning (59152, ~7k heroic) at their victim every 9-12 s: 2 s cast, not
+// interruptible (InterruptFlags 9), a 54 degree, 30 yd cone. The group stacked on the tank at the hold and each one hit
+// up to four of them; 42-75 hits on non-tanks a batch (h22-h26), a mage dead to two (h26 realm 7).
+// Dodged as players do: off its line while it is being cast, back after. Keeping out of the whole front for good found
+// no spot in the entrance's corridors (285 of 338 tries, hpass64 realm 2) and left the rogue out, who took half the
+// hits: 7.3 a run (29 runs), two at once took four of them to 15-20% in 3 runs.
 namespace HoSTheurgist
 {
 constexpr uint32 NPC_DARK_RUNE_THEURGIST = 27963;
-// True if (x, y) is in the cone of a theurgist fighting someone else; arc and reach as given.
-bool InCone(Player* bot, float x, float y, float arcDeg, float reach);
+// Time left (ms) of the first Forked Lightning being cast at someone else over (x, y), margin added to its arc and
+// reach; -1 if none.
+int32 ConeCastLeft(Player* bot, float x, float y, float marginDeg, float marginYards);
+// One is being cast at someone else, wherever.
+bool Casting(Player* bot);
 }  // namespace HoSTheurgist
 
 class TheurgistConeTrigger : public Trigger
