@@ -6,13 +6,13 @@
 node 0 1153.2 806.2 195.9
 node 16 1151.6 790.3 195.7
 node 32 1149.9 774.3 195.9
-pack 40 1153.2 765.9 195.9 radius=3.0 side=0 elite=3 spawns=126692,126693,126709 pull=36 from=1153.2,800.0,195.9 clear=126710:25 # 2xDark Rune Warrior, 1xDark Rune Theurgist
+pack 40 1153.2 765.9 195.9 radius=3.0 side=0 elite=3 spawns=126692,126693,126709 hold=1153.2,809.0,195.9 pull=36 from=1153.2,800.0,195.9 fight=1153.2,800.0,195.9 stay=1 clear=126710:25 # 2xDark Rune Warrior, 1xDark Rune Theurgist (hold=: the group stood on the tank at the pull spot and the patrol opened on one of them in 52 of 54 runs; not beyond y 810, the exit trigger starts at 813)
 node 48 1148.2 758.4 196.8
 pack 64 1135.3 743.4 195.3 radius=0.0 side=0 elite=1 spawns=126710 # 1xDark Rune Theurgist
 node 64 1146.5 742.5 196.0
 pack 72 1153.4 730.7 196.3 radius=8.5 side=0 elite=2 spawns=126740,126741 # 2xUnrelenting Construct
 node 80 1144.8 726.6 196.9
-pack 96 1160.9 693.2 196.2 radius=15.7 side=0 elite=3 spawns=126687,126700,126705 pull=26 from=1144.0,718.6,196.9 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist
+pack 96 1160.9 693.2 196.2 radius=15.7 side=0 elite=3 spawns=126687,126700,126705 hold=1146.5,742.5,196.0 pull=26 from=1144.0,718.6,196.9 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist
 node 96 1143.2 710.7 196.9
 node 112 1133.2 698.2 197.1
 node 128 1123.2 685.7 196.9
