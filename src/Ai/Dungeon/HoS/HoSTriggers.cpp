@@ -518,7 +518,7 @@ bool TribunalRangedLosRegainTrigger::IsActive()
     // not is up the stairs, where nobody goes.
     float x, y;
     HoSTribunal::TribunalSpot(bot, x, y);
-    return bot->GetExactDist2d(x, y) > HoSTribunal::RANGED_SPOT_LEASH &&
+    return bot->GetExactDist2d(x, y) > HoSTribunal::RANGED_STEP_UP &&
            FindTribunalRangedLosRegainTarget(botAI) != nullptr &&
            HoSTribunal::CleavingAdds(bot, HoSTribunal::CLEAVE_EXPOSURE + 4.0f, true).empty();
 }
@@ -660,14 +660,20 @@ bool TribunalRangedAnchorTrigger::IsActive()
     {
         float x, y;
         HoSTribunal::TribunalSpot(bot, x, y);
-        return bot->GetExactDist2d(x, y) > HoSTribunal::RANGED_SPOT_LEASH;
+        // Not back while it shoots a stormcaller at the stair's top.
+        Unit* target = AI_VALUE(Unit*, "current target");
+        bool const steppedUp = !PlayerbotAI::IsHeal(bot) &&
+                               HoSTribunal::StormcallerUpStairs(target, HoSTribunal::STAIRS_FOOT) &&
+                               !HoSTribunal::StormcallerUpStairs(target, HoSTribunal::STAIRS_FOOT_RANGED);
+        return bot->GetExactDist2d(x, y) >
+               (steppedUp ? HoSTribunal::RANGED_STEP_UP : HoSTribunal::RANGED_SPOT_LEASH);
     }
     if (bot->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) <= HoSTribunal::RANGED_LEASH)
         return false;
     // A melee damage dealer comes back down when what it was on is a stormcaller up the stairs: the rogue stood 15 s
     // up there on one and a custodian of the next wave killed it, the tank 35 yd off (h18 realm 5).
     Unit* target = AI_VALUE(Unit*, "current target");
-    return HoSTribunal::StormcallerUpStairs(target, HoSTribunal::StairsFootForMelee(botAI, target));
+    return HoSTribunal::StormcallerUpStairs(target, HoSTribunal::StairsFootForDps(botAI, target));
 }
 
 namespace
@@ -697,21 +703,20 @@ float HoSTribunal::StairsFootForTank(PlayerbotAI* botAI)
     return STAIRS_FOOT_TANK;
 }
 
-float HoSTribunal::StairsFootForMelee(PlayerbotAI* botAI, Unit const* target)
+float HoSTribunal::StairsFootForDps(PlayerbotAI* botAI, Unit const* target)
 {
     constexpr float WITH_TANK = 15.0f;
+    constexpr float WITH_TANK_KEEP = 20.0f;  // once on it: the tank's own spot is 14-20 yd from the stair's top
     Player* bot = botAI->GetBot();
-    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
-    if (!target || target->GetEntry() != 27984 || !tank || !tank->IsAlive() ||
-        tank->GetExactDist2d(target) > WITH_TANK)
+    if (PlayerbotAI::IsHeal(bot))
         return STAIRS_FOOT;
-
-    std::list<Creature*> protectors;
-    bot->GetCreatureListWithEntryInGrid(protectors, 27983, 60.0f);
-    for (Creature const* protector : protectors)
-        if (protector->IsAlive() && protector->IsInCombat())
-            return STAIRS_FOOT;
-    return MELEE_LEASH;
+    if (!PlayerbotAI::IsMelee(bot))
+        return STAIRS_FOOT_RANGED;
+    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    if (!target || !tank || !tank->IsAlive())
+        return STAIRS_FOOT;
+    float const withTank = bot->GetExactDist2d(target) <= 8.0f ? WITH_TANK_KEEP : WITH_TANK;
+    return tank->GetExactDist2d(target) <= withTank ? STAIRS_FOOT_TANK : STAIRS_FOOT;
 }
 
 bool TribunalSwitchToProtectorTrigger::IsActive()

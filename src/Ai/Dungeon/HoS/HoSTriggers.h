@@ -100,9 +100,14 @@ constexpr float STAIRS_FOOT = 20.0f;
 constexpr float STAIRS_FOOT_TANK = 35.0f;
 // Not at half health or less: it went there at 27%, 33 yd from the priest, and died with the waves on it (h38 realm 6).
 float StairsFootForTank(PlayerbotAI* botAI);
-// A melee goes up to its leash with the tank beside its target and no protector about: some 7.5 s a run (hos hpass71)
-// it stood looking on while the tank hit one. A new wave calls it back down.
-float StairsFootForMelee(PlayerbotAI* botAI, Unit const* target);
+// How far off the hold a damage dealer goes for a stormcaller. Most park at the stair's top, 34 yd off, out of a
+// caster's reach from its spot (64 of the 71 s a run, 60 runs); a rogue stood 17 s 8 yd from one at 9% health while
+// four of them bolted the tank to death (hos lpass70b realm 5). A caster stops at its spell's range, still in the
+// room; a melee goes only with the tank beside the target.
+float StairsFootForDps(PlayerbotAI* botAI, Unit const* target);
+constexpr float STAIRS_FOOT_RANGED = 38.0f;
+constexpr float RANGED_STEP_UP = 17.0f;  // off its spot, for that
+constexpr float RANGED_REACHES = 36.0f;  // mage and shaman lost no damage up to here (60 runs)
 // Protectors and custodians within `range` that are on the fight; `onOthers` keeps only those hitting someone else.
 std::vector<Creature*> CleavingAdds(Player* bot, float range, bool onOthers);
 // 10/12 yd (h17, h18) was tried: less on the mage and shaman, more on the priest and no fewer deaths; back at 8/10.

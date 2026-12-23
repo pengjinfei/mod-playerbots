@@ -70,14 +70,16 @@ float TribunalMultiplier::GetValue(Action* action)
     // Shoot and three of them killed it in half a second (h12 realm 1); 18-37 such walks a batch (h8-h12).
     bool const healerWalksToWand = action->getName() == "reach spell" && PlayerbotAI::IsHeal(bot);
     Unit* target = AI_VALUE(Unit*, "current target");
+    bool const tank = PlayerbotAI::IsTank(bot);
     bool const upTheStairs =
         (action->getName() == "reach melee" || action->getName() == "reach spell") &&
-        HoSTribunal::StormcallerUpStairs(target, PlayerbotAI::IsTank(bot) ? HoSTribunal::StairsFootForTank(botAI)
-                                                 : PlayerbotAI::IsMelee(bot)
-                                                     ? HoSTribunal::StairsFootForMelee(botAI, target)
-                                                     : HoSTribunal::STAIRS_FOOT);
+        (HoSTribunal::StormcallerUpStairs(target, tank ? HoSTribunal::StairsFootForTank(botAI)
+                                                       : HoSTribunal::StairsFootForDps(botAI, target)) ||
+         (!tank && action->getName() == "reach spell" &&
+          HoSTribunal::StormcallerUpStairs(target, HoSTribunal::STAIRS_FOOT) &&
+          bot->GetExactDist(target) <= HoSTribunal::RANGED_REACHES));
     // Not across a front, nor to one still running in: "tribunal melee out of cleave" walks to its back.
-    if (action->getName() == "reach melee" && !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot))
+    if (action->getName() == "reach melee" && !tank && PlayerbotAI::IsMelee(bot))
         if (target)
         {
             std::vector<Cleave> const cleaves = HoSTribunal::TribunalCleaves(bot);
