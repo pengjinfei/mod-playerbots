@@ -72,7 +72,7 @@ node 697 127.9 247.6 43.8
 pack 701 124.2 247.5 43.0 radius=0.0 side=0 elite=0 spawns=125960 # 1xTunneling Ghoul
 pack 713 112.6 238.1 43.0 radius=0.0 side=0 elite=0 spawns=125965 # 1xTunneling Ghoul
 node 713 112.8 242.9 43.8
-pack 725 84.3 259.3 42.9 radius=14.8 side=0 elite=1 spawns=125954,125961,125968,125972,125977 # 4xTunneling Ghoul, 1xDragonflayer Overseer
+pack 725 84.3 259.3 42.9 radius=14.8 side=0 elite=1 spawns=125954,125961,125968,125972,125977 hold=127.0,257.0,42.87 # 4xTunneling Ghoul, 1xDragonflayer Overseer
 node 729 101.5 233.6 45.3
 pack 750 102.3 210.2 49.5 radius=4.0 side=0 elite=0 spawns=125958,125966 # 2xTunneling Ghoul
 node 750 98.2 213.9 50.1
