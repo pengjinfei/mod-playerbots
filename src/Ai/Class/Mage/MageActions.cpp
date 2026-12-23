@@ -9,6 +9,8 @@
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "UseItemAction.h"
 #include <cmath>
 
@@ -159,17 +161,54 @@ bool CastBlinkBackAction::isUseful()
     return target && target->GetVictim() == bot && CastSpellAction::isUseful();
 }
 
+// Whether the floor goes on under all of a Blink that way, up to the first wall. The core lands it on the ground below
+// whatever edge it crosses: twice the mage left Urom's platform for the bottom of the Oculus, 411 yd down, and the run
+// stalled there.
+bool CastBlinkBackAction::HasFloor(float angle)
+{
+    SpellInfo const* blink = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+    if (!blink)
+        return false;
+
+    float const distance = blink->Effects[EFFECT_0].CalcRadius(bot);  // 25 yd with the glyph
+    constexpr float STEP = 2.0f;
+    constexpr float MAX_DROP = 3.0f;  // steeper than any stair or ramp
+    float const eyes = bot->GetCollisionHeight();
+    G3D::Vector3 at(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+    for (float along = STEP; along <= distance; along += STEP)
+    {
+        G3D::Vector3 next(at.x + STEP * std::cos(angle), at.y + STEP * std::sin(angle), at.z);
+        if (!bot->GetMap()->isInLineOfSight(at.x, at.y, at.z + eyes, next.x, next.y, next.z + eyes,
+                                            bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS,
+                                            VMAP::ModelIgnoreFlags::Nothing))
+            return true;
+        next.z = bot->GetMapHeight(next.x, next.y, next.z);
+        if (at.z - next.z > MAX_DROP)
+            return false;
+        at = next;
+    }
+    return true;
+}
+
 // Towards the tank when it stands off, so what follows the mage comes to it; straight back from the target otherwise.
+// Over an edge that way, to the side of it that has floor, and not at all without one.
 bool CastBlinkBackAction::Execute(Event event)
 {
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target)
         return false;
 
+    float angle = bot->GetAngle(target) + float(M_PI);
     Unit* tank = AI_VALUE(Unit*, "main tank");
     if (tank && tank != bot && tank->IsAlive() && tank->GetMapId() == bot->GetMapId() && bot->GetDistance(tank) > 10.0f)
-        bot->SetOrientation(bot->GetAngle(tank));
-    else
-        bot->SetOrientation(bot->GetAngle(target) + M_PI);
-    return CastSpellAction::Execute(event);
+        angle = bot->GetAngle(tank);
+    for (float const side : {0.0f, 0.25f, -0.25f, 0.5f, -0.5f})
+    {
+        float const way = Position::NormalizeOrientation(angle + side * float(M_PI));
+        if (!HasFloor(way))
+            continue;
+        bot->SetOrientation(way);
+        return CastSpellAction::Execute(event);
+    }
+    return false;
 }

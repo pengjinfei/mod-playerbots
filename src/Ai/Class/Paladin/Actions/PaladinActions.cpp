@@ -178,7 +178,7 @@ namespace
                              [bot](Unit const* attacker) { return bot->IsValidAttackTarget(attacker); }) <= 3;
     }
 
-    // Beside the tank on its way to a teammate. No more than three on the teammate, so that the taunt takes this one.
+    // Beside the tank on its way to a teammate, whatever else is on that teammate: the taunt takes three at random.
     bool IsRunningPast(Player* bot, Unit* attacker, Unit* victim)
     {
         if (!attacker->HasUnitState(UNIT_STATE_CHASE_MOVE) ||
@@ -186,10 +186,7 @@ namespace
             bot->GetDistance(attacker) > RUNNING_PAST_REACH || !bot->IsWithinLOSInMap(attacker))
             return false;
 
-        auto const& attackers = victim->getAttackers();
-        return attackers.contains(attacker) && bot->IsValidAttackTarget(attacker) &&
-               std::count_if(attackers.begin(), attackers.end(),
-                             [bot](Unit const* other) { return bot->IsValidAttackTarget(other); }) <= 3;
+        return victim->getAttackers().contains(attacker) && bot->IsValidAttackTarget(attacker);
     }
 
     class RighteousDefenseProbe : public Spell
