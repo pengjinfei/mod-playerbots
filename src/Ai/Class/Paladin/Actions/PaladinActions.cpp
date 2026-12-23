@@ -132,6 +132,9 @@ namespace
     constexpr uint32 SPELL_RIGHTEOUS_DEFENSE_EFFECT = 31790;
     constexpr uint32 SPELL_HAND_OF_RECKONING = 62124;
     constexpr uint32 TRIBUNAL_PICKUP_LOOKAHEAD_MS = 500;
+    // Edge to edge: a runner covers it in under a second, less than two decisions of the tank.
+    constexpr float RUNNING_PAST_REACH = 5.0f;
+    constexpr uint32 RUNNING_PAST_COUNT = 2;
 
     std::optional<Position> PositionAfter(Unit const* unit, int32 windowMs)
     {
@@ -173,6 +176,20 @@ namespace
         return attackers.contains(guard) && bot->IsValidAttackTarget(guard) &&
                std::count_if(attackers.begin(), attackers.end(),
                              [bot](Unit const* attacker) { return bot->IsValidAttackTarget(attacker); }) <= 3;
+    }
+
+    // Beside the tank on its way to a teammate. No more than three on the teammate, so that the taunt takes this one.
+    bool IsRunningPast(Player* bot, Unit* attacker, Unit* victim)
+    {
+        if (!attacker->HasUnitState(UNIT_STATE_CHASE_MOVE) ||
+            ServerFacade::instance().GetChaseTarget(attacker) != victim ||
+            bot->GetDistance(attacker) > RUNNING_PAST_REACH || !bot->IsWithinLOSInMap(attacker))
+            return false;
+
+        auto const& attackers = victim->getAttackers();
+        return attackers.contains(attacker) && bot->IsValidAttackTarget(attacker) &&
+               std::count_if(attackers.begin(), attackers.end(),
+                             [bot](Unit const* other) { return bot->IsValidAttackTarget(other); }) <= 3;
     }
 
     class RighteousDefenseProbe : public Spell
@@ -271,6 +288,7 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
 
     std::unordered_map<Unit*, uint32> pressure;
     int32 earlyWindowMs = 0;
+    bool runningPast = false;
 
     auto const reject = [&](Unit* attacker, Unit* victim) -> char const*
     {
@@ -281,7 +299,8 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
         // Only while Hand of Reckoning can answer: on its 8 s cooldown nobody took a Deep Crawler, the tank's own
         // target, off the mage for 5 s while Righteous Defense went to the full-health shaman (Ahn'kahet,
         // heroic-unified r1 realm 6, mage dead at 182 s).
-        if (attacker == currentTarget && !bot->GetSpellHistory()->HasCooldown(SPELL_HAND_OF_RECKONING))
+        if (attacker == currentTarget && !runningPast &&
+            !bot->GetSpellHistory()->HasCooldown(SPELL_HAND_OF_RECKONING))
             return "current_target";
 
         if (!victim || victim == bot || !victim->IsAlive())
@@ -296,7 +315,7 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
         if (PlayerbotAI::IsTank(member))
             return "other_tank";
 
-        if (!attacker->IsWithinMeleeRange(victim) &&
+        if (!attacker->IsWithinMeleeRange(victim) && !(runningPast && IsRunningPast(bot, attacker, victim)) &&
             (!earlyWindowMs || !CanTauntApproachingProtector(bot, attacker, victim, earlyWindowMs)))
             return "outside_melee";
 
@@ -332,6 +351,16 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
         }
     };
     countPressure();
+    // Nobody is being hit yet, but a pack is running past the tank at a teammate: taken as it passes, as a player does.
+    // Waiting for the first hit let Tribunal's protectors charge from beside the paladin onto the priest, both taunts
+    // ready (hcamp61 realm 3, the priest dead 5 s later); in 146 such moments of 42 runs 81 went on to hurt someone.
+    if (pressure.empty() && PlayerbotAI::IsTank(bot))
+    {
+        runningPast = true;
+        countPressure();
+        std::erase_if(pressure, [](auto const& entry) { return entry.second < RUNNING_PAST_COUNT; });
+        runningPast = !pressure.empty();
+    }
     if (pressure.empty() && !candidates.empty() && bot->GetMapId() == 599 && PlayerbotAI::IsTank(bot))
     {
         earlyWindowMs = static_cast<int32>(std::min(botAI->GetReactDelay(), TRIBUNAL_PICKUP_LOOKAHEAD_MS));
@@ -369,14 +398,14 @@ Unit* ai::paladin::SelectMeleeAggroedPartyMember(PlayerbotAI* botAI, uint32 trac
             LOG_TRACE("playerbots.tribunaltaunt",
                       "tribunal-taunt-candidate app_ms={} instance={} tank={} guard={} victim={} current={} "
                       "listed={} gate={} pressure={} hp_pct={:.1f} chosen={} chosen_pressure={} chosen_hp_pct={:.1f} "
-                      "guard_dist={:.2f} guard_los={} victim_dist={:.2f} victim_los={} rd_aura={} hor_aura={} early={}",
+                      "guard_dist={:.2f} guard_los={} victim_dist={:.2f} victim_los={} rd_aura={} hor_aura={} early={} running_past={}",
                       traceTime, bot->GetInstanceId(), bot->GetGUID().GetCounter(), guard->GetGUID().GetCounter(),
                       victim->GetGUID().GetCounter(), currentTarget ? currentTarget->GetGUID().GetCounter() : 0, listed,
                       reason ? reason : "eligible", votes == pressure.end() ? 0 : votes->second, victim->GetHealthPct(),
                       best ? best->GetGUID().GetCounter() : 0, bestCount, best ? best->GetHealthPct() : 0.0f,
                       bot->GetDistance(guard), bot->IsWithinLOSInMap(guard), bot->GetDistance(victim),
                       bot->IsWithinLOSInMap(victim), guard->HasAura(SPELL_RIGHTEOUS_DEFENSE_EFFECT, bot->GetGUID()),
-                      guard->HasAura(SPELL_HAND_OF_RECKONING, bot->GetGUID()), early);
+                      guard->HasAura(SPELL_HAND_OF_RECKONING, bot->GetGUID()), early, runningPast);
             if (early || (reason && std::string_view(reason) == "outside_melee"))
                 TraceRighteousDefensePrehit(bot, guard, victim, traceTime);
         }

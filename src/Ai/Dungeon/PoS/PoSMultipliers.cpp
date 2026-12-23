@@ -73,8 +73,9 @@ float OverlordsBrandMultiplier::GetValue(Action* action)
 {
     if (!BrandedDamageDealer(bot))
         return 1.0f;
+    // Healing done under the brand heals Tyrannus.
     return dynamic_cast<AttackAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ||
-                   action->getThreatType() != Action::ActionThreatType::None
+                   dynamic_cast<OffhealAction*>(action) || action->getThreatType() != Action::ActionThreatType::None
                ? 0.0f
                : 1.0f;
 }

@@ -83,7 +83,10 @@ public:
     static Unit* FightOutOfReach(PlayerbotAI* botAI);
 
 private:
+    bool WalkIntoSight(Unit* target);
     bool StepIntoSight(Unit* target);
+
+    Position _walkedIntoSightFrom;
 };
 
 class ReachPartyMemberToResurrectAction : public ReachTargetAction

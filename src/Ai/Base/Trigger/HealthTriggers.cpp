@@ -7,6 +7,8 @@
 #include "HealthTriggers.h"
 #include "PartyMemberToHeal.h"
 #include "Playerbots.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 
 bool HealthInRangeTrigger::IsActive()
 {
@@ -64,7 +66,8 @@ bool PartyNeedsOffhealTrigger::IsActive()
     if (!group)
         return false;
 
-    // 队里还有能打的治疗就不接手（阵亡或没蓝都算"不能打"）
+    // 队里还有能打的治疗就不接手（阵亡或没蓝都算"不能打"）；本来就没有治疗的队伍不算补位
+    bool healerDown = false;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
@@ -73,13 +76,20 @@ bool PartyNeedsOffhealTrigger::IsActive()
 
         if (member->IsAlive() && member->GetPowerPct(POWER_MANA) >= kOffhealHealerManaPct)
             return false;
+        healerDown = true;
     }
-
-    Unit* target = AI_VALUE(Unit*, "party member to heal");
-    if (!target || !target->IsAlive() || target->GetHealthPct() > kOffhealTargetHealthPct)
+    if (!healerDown)
         return false;
 
-    return botAI->CanCastSpell(spell, target);
+    Unit* target = AI_VALUE(Unit*, "party member to heal");
+    // shortcut: a pet picked over a hurt player means no offheal, give this trigger its own target if groups have pets.
+    if (!target || !target->IsPlayer() || !target->IsAlive() || target->GetHealthPct() > kOffhealTargetHealthPct)
+        return false;
+
+    // CanCastSpell lets a wrong form and a target out of range pass, and the cast then stops the bot's walk for nothing.
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+    return spellInfo && spellInfo->CheckShapeshift(bot->GetShapeshiftForm()) == SPELL_CAST_OK &&
+           bot->IsWithinCombatRange(target, spellInfo->GetMaxRange(true)) && botAI->CanCastSpell(spell, target);
 }
 
 bool PartyMemberDeadTrigger::IsActive() { return GetTarget(); }

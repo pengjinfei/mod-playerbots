@@ -176,6 +176,8 @@ public:
 
     std::string const getName() override { return "offheal"; }
     std::string const GetTargetName() override { return "party member to heal"; }
+    // Not an attack: the multipliers that hold damage back for the tank's threat leave it alone.
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 
 class CastHealingSpellAction : public CastAuraSpellAction

@@ -259,6 +259,9 @@ bool ReachPartyMemberToHealAction::Execute(Event /*event*/)
     if (bot->IsWithinLOSInMap(target))
         return ReachCombatTo(target, distance);
 
+    if (WalkIntoSight(target))
+        return true;
+
     // 看不见就往目标走：寻路会绕过遮挡，视线一恢复触发器就不再亮、动作自己停下。
     // ⚠ 这里**不能**用 distance（= 治疗距离，40 码）：`ReachCombatTo` 一进门就判
     // 「已经在这个距离内」→ 直接返回 false。第一版写成 max(8, distance*0.5) = 20 码，
@@ -280,6 +283,52 @@ bool ReachPartyMemberToHealAction::Execute(Event /*event*/)
                     false, false, false, MovementPriority::MOVEMENT_COMBAT))
         return true;
     return StepIntoSight(target);
+}
+
+// Along the way to the target, only as far as it comes into sight and reach. The trigger going out does not stop a walk
+// already ordered: 121 walks in 390 runs ended on the tank, and one took the priest, in sight of it from 6 yd off, into
+// two Arcane Explosions (Oculus, hdrop60 realm 4). No such spot on the way, or still standing where the last such walk
+// was ordered (blocked): the caller goes on as before, and gets to StepIntoSight.
+bool ReachPartyMemberToHealAction::WalkIntoSight(Unit* target)
+{
+    if (!IsMovingAllowed() || IsWaitingForLastMove(MovementPriority::MOVEMENT_COMBAT) ||
+        bot->GetExactDist(_walkedIntoSightFrom) < 0.5f)
+        return false;
+
+    PathGenerator path(bot);
+    if (!path.CalculatePath(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false) ||
+        path.GetPathType() != PATHFIND_NORMAL)
+        return false;
+
+    G3D::Vector3 const goal(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
+    auto const& points = path.GetPath();
+    // A yard at a time, from the first yard on (where it stands is out of sight), to the third in a row that sees the
+    // target: at the very edge a yard moved by the tank breaks the cast.
+    uint32 seen = 0;
+    float skip = 1.0f;
+    for (size_t i = 1; i < points.size(); ++i)
+    {
+        G3D::Vector3 const leg = points[i] - points[i - 1];
+        float const length = leg.length();
+        for (; skip <= length; skip += 1.0f)
+        {
+            G3D::Vector3 const at = points[i - 1] + leg * (skip / length);
+            bool const sees = (at - goal).length() <= distance &&
+                   bot->GetMap()->isInLineOfSight(at.x, at.y, at.z + bot->GetCollisionHeight(), goal.x, goal.y,
+                                                  goal.z + target->GetCollisionHeight(), bot->GetPhaseMask(),
+                                                  LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing);
+            seen = sees ? seen + 1 : 0;
+            if (seen < 3)
+                continue;
+            if (!MoveTo(target->GetMapId(), at.x, at.y, at.z, false, false, false, false,
+                        MovementPriority::MOVEMENT_COMBAT))
+                return false;
+            _walkedIntoSightFrom = bot->GetPosition();
+            return true;
+        }
+        skip -= length;
+    }
+    return false;
 }
 
 // The walk got nowhere: what is in the way is a game object, which the navmesh does not know; the walk toward the

@@ -58,6 +58,17 @@ void CombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+    // The healer is down: a damage dealer able to heal as it stands keeps the tank up. Only Utgarde Keep had this; in
+    // the Tribunal the shaman, 70% mana, threw Lightning Bolts for the 29 s the tank took to die (hcamp61 realm 3).
+    // Under the encounters' own steps out of harm and the shaman's interrupt and dispels, over its damage rotation.
+    triggers.push_back(
+        new TriggerNode(
+            "party needs offheal",
+            {
+                NextAction("offheal", ACTION_HIGH + 2.5f)
+            }
+        )
+    );
     // The pet-attack trigger is commented out because it was forcing the bot's pet to attack, overriding stay and follow commands.
     // Pets will automatically attack the bot's enemy if they are in "defensive" or "aggressive"
     // stance, or if the master issues an attack command.
