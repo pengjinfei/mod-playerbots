@@ -114,7 +114,7 @@ node 988 1772.5 809.5 129.3
 pack 1010 1708.5 927.0 116.1 radius=0.0 side=0 elite=1 spawns=127204 # 1xRuins Dweller
 pack 1010 1701.7 951.0 116.5 radius=0.0 side=0 elite=1 spawns=127205 # 1xRuins Dweller
 pack 1010 1717.3 935.6 117.1 radius=0.0 side=0 elite=1 spawns=127206 # 1xRuins Dweller
-pack 1030 1646.4 938.8 107.3 radius=5.7 side=0 elite=3 spawns=127201,127202,127203 # 3xRuins Dweller
+pack 1030 1646.4 938.8 107.3 radius=5.7 side=0 elite=3 spawns=127201,127202,127203 hold=1675.3,937.3,115.94 # 3xRuins Dweller
 # Hold the group on the slope in sight of the water. Only the tank needs to go down to the fish.
 pack 1130 1739.5 774.7 108.0 radius=0.0 side=0 elite=0 spawns=127106 hold=1742.5,752.5,117.53 pull=26 from=1748.0,762.0,108.21 fight=1748.0,762.0,108.21 stay=1 # 1xDrakkari Frenzy
 # The altars send the rhino to the keystone. Take its charge on the west bank before anyone steps onto the bridge.
