@@ -168,14 +168,15 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
                 cleave.attacker == target ? 0.0f : OTHER_BACK_COST);
         }
     }
-    // It has no front of its own but stands in another's: any side of it out of them.
+    // It has no front of its own but stands in another's: any side of it out of them, from the edge of melee range. Up
+    // against a ghoul at an abomination's feet is inside the abomination (hor lpass74).
     bool const beside = !victim && target && !bot->IsWithinMeleeRange(target) && InCleaveJump(cleaves, *target);
     if (beside)
     {
         for (Cleave const& cleave : cleaves)
             if (!victim || target->GetExactDist2d(cleave.victim) < target->GetExactDist2d(victim))
                 victim = cleave.victim;
-        float const contact = target->GetCombatReach() + bot->GetCombatReach();
+        float const contact = bot->GetMeleeRange(target) - 1.0f;
         for (uint32 i = 0; i < 12; ++i)
             add(target->GetPositionX() + contact * std::cos(i * float(M_PI) / 6.0f),
                 target->GetPositionY() + contact * std::sin(i * float(M_PI) / 6.0f), target->GetPositionZ(), 0.0f);

@@ -84,8 +84,12 @@ bool HoRAbominationBehindAction::Execute(Event /*event*/)
     {
         HoREscape const escape = GetHoREscape(bot);
         // Where the keep-up would not fetch it back from at once.
-        return escape.leader && MeleeToBack(GetHoRCleaves(bot), [&](Position const& spot)
+        std::vector<Cleave> const cleaves = GetHoRCleaves(bot);
+        return escape.leader && MeleeToBack(cleaves, [&](Position const& spot)
         {
+            for (Cleave const& cleave : cleaves)
+                if (spot.GetExactDist2d(&cleave.stance) < HOR_SPRAY_ALL_ROUND)
+                    return false;
             return escape.leader->GetExactDist2d(&spot) <= HOR_ESCAPE_MELEE_LEASH - 1.0f &&
                    (spot.GetPositionX() - escape.lichKing->GetPositionX()) +
                            (spot.GetPositionY() - escape.lichKing->GetPositionY()) <= HOR_ESCAPE_ZAP_BEHIND - 8.0f;

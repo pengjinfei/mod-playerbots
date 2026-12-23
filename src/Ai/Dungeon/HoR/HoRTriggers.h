@@ -132,6 +132,10 @@ std::vector<Cleave> GetHoRCleaves(Player* bot);
 // The melee's leash to the leader in a wall fight. The tank's is 25, and a back is up to 9 yd beyond him: at 25 for
 // both no back was allowed 8.5 s a run (65 runs), at 32 0.7 s.
 constexpr float HOR_ESCAPE_MELEE_LEASH = 32.0f;
+// No spot closer than this to the middle of an abomination: within 2 yd Vomit Spray (70181) hits whatever way it faces
+// (WorldObjectSpellConeTargetCheck). Sent beside a ghoul at its feet, the rogue took 2.6 a run from behind (hor
+// lpass74).
+constexpr float HOR_SPRAY_ALL_ROUND = 3.0f;
 
 // Escape: the tank steps out from between his abominations, so that they all face one way and have their backs free.
 // With them on both sides of him each one's back was in the other's front, and the rogue stood outside for up to 28 s
