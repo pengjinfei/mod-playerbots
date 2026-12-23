@@ -312,6 +312,23 @@ public:
 
 // A melee member in front of the Tribunal add it hits while that add hits someone else: three protectors cleave the
 // tank together and whoever stands beside him in front of them takes 22k at once.
+namespace HoSTribunal
+{
+// A protector or custodian in the fight that the tank has hardly touched yet: no area damage until he has, as players
+// wait for him. A Blizzard over a wave just landing turned two of three on the mage, who channelled on until they
+// killed her, and the group wiped a minute later (hos hpass72 realm 2). It holds for some 3.5 s
+// a wave, 44 s a fight, and before 1.46 of the 1.51 such turns a run (37 runs).
+bool LooseWave(PlayerbotAI* botAI);
+constexpr float LOOSE_THREAT = 2000.0f;
+}
+
+class TribunalLooseWaveChannelTrigger : public Trigger
+{
+public:
+    TribunalLooseWaveChannelTrigger(PlayerbotAI* ai) : Trigger(ai, "tribunal loose wave channel") {}
+    bool IsActive() override;
+};
+
 class TribunalMeleeFrontTrigger : public Trigger
 {
 public:

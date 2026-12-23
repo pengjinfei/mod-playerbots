@@ -5,6 +5,7 @@
  */
 
 #include "HoRMultipliers.h"
+#include "DungeonStrategyUtils.h"
 #include "HoRTriggers.h"
 #include "Playerbots.h"
 #include "Group.h"
@@ -48,14 +49,11 @@ float HoRTankKeepOffRangedMultiplier::GetValue(Action* action)
 
 float HoRHoldThreatForTankMultiplier::GetValue(Action* action)
 {
-    static std::unordered_set<std::string> const areaSpells = {
-        "blizzard", "flamestrike", "living bomb", "living bomb on attacker", "blast wave", "dragon's breath",
-        "arcane explosion", "cone of cold", "chain lightning", "thunderstorm", "fire nova", "fan of knives"};
     static std::unordered_set<std::string> const interrupts = {
         "wind shear", "kick", "counterspell", "hor interrupt volley"};
     if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot) || !bot->IsInCombat())
         return 1.0f;
-    bool const area = areaSpells.count(action->getName());
+    bool const area = IsAreaDamageAction(action->getName());
     if (!area && (action->getThreatType() != Action::ActionThreatType::Single || interrupts.count(action->getName())))
         return 1.0f;
     std::vector<uint32> entries;

@@ -804,6 +804,30 @@ std::vector<Cleave> HoSTribunal::TribunalCleaves(Player* bot)
     return InTribunalFight(bot) ? GetCleaves(bot, { 27983 }) : std::vector<Cleave>();
 }
 
+bool HoSTribunal::LooseWave(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    if (!tank || tank == bot || !tank->IsAlive() || !InTribunalFight(bot))
+        return false;
+    for (uint32 entry : { 27983u, NPC_CUSTODIAN })
+    {
+        std::list<Creature*> adds;
+        tank->GetCreatureListWithEntryInGrid(adds, entry, LOCAL_SCAN_RANGE);
+        for (Creature* add : adds)
+            if (add->IsAlive() && add->IsInCombat() && add->GetThreatMgr().GetThreat(tank) < LOOSE_THREAT)
+                return true;
+    }
+    return false;
+}
+
+bool TribunalLooseWaveChannelTrigger::IsActive()
+{
+    Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    return channel && channel->GetSpellInfo()->HasEffect(SPELL_EFFECT_PERSISTENT_AREA_AURA) &&
+           HoSTribunal::LooseWave(botAI);
+}
+
 bool TribunalMeleeFrontTrigger::IsActive()
 {
     return !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMelee(bot) && !PlayerbotAI::IsHeal(bot) &&

@@ -12,6 +12,7 @@
 #include "Action.h"
 #include "AttackAction.h"
 #include "ChooseTargetActions.h"
+#include "DungeonStrategyUtils.h"
 #include "GenericSpellActions.h"
 #include "HoSActions.h"
 #include "HoSTriggers.h"
@@ -88,6 +89,8 @@ float TribunalMultiplier::GetValue(Action* action)
                             [&](Cleave const& cleave) { return cleave.attacker == target; }))
                 return 0.0f;
         }
+    if (!tank && !PlayerbotAI::IsHeal(bot) && IsAreaDamageAction(action->getName()) && HoSTribunal::LooseWave(botAI))
+        return 0.0f;
     if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs)
         return 1.0f;
     InstanceScript const* instance = bot->GetInstanceScript();

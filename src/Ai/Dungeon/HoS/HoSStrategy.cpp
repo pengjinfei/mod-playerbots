@@ -65,6 +65,8 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("tribunal searing gaze",
         { NextAction("tribunal flee searing gaze", ACTION_EMERGENCY + 10) }));
 
+    triggers.push_back(
+        new TriggerNode("tribunal loose wave channel", { NextAction("cancel channel", ACTION_RAID + 3) }));
     // Over "set behind" (ACTION_MOVE + 7), which took the rogue back into the front of the next one.
     triggers.push_back(
         new TriggerNode("tribunal melee front", { NextAction("tribunal melee out of cleave", ACTION_RAID + 2) }));
@@ -87,17 +89,29 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void WotlkDungeonHoSStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
 {
-    // Not a stormcaller up the stairs for the tank: it may not go there (h20), and holding one as its target it stood
-    // 15 s at the foot hitting nothing while three protectors came down on the others (h25 realm 5).
+    // Not a stormcaller up the stairs that this bot may not go for: holding one as its target the tank stood 15 s at
+    // the foot hitting nothing while three protectors came down on the others (h20, h25 realm 5). Same for the damage
+    // dealers once the tank has touched anything else, so not onto a wave just landing: seven in ten of the rogue's
+    // idle ticks (hos hpass72), 23 s of them in the minute of a wipe with four mobs on the tank (realm 2).
     Player* bot = botAI->GetBot();
-    if (type != TargetValueExclusionType::TankTarget || bot->GetMapId() != MAP_HALLS_OF_STONE ||
-        !PlayerbotAI::IsTank(bot))
+    bool const tank = PlayerbotAI::IsTank(bot);
+    if (type != (tank ? TargetValueExclusionType::TankTarget : TargetValueExclusionType::DpsTarget) ||
+        bot->GetMapId() != MAP_HALLS_OF_STONE)
         return;
-    float const foot = HoSTribunal::StairsFootForTank(botAI);
+    Unit* mainTank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
+    GuidSet upStairs;
+    bool alternative = tank;
     for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
-        if (Unit* unit = botAI->GetUnit(guid))
-            if (HoSTribunal::StormcallerUpStairs(unit, foot))
-                exclusions.insert(guid);
+        if (Unit* unit = botAI->GetUnit(guid); unit && unit->IsAlive())
+        {
+            if (HoSTribunal::StormcallerUpStairs(unit, tank ? HoSTribunal::StairsFootForTank(botAI)
+                                                            : HoSTribunal::StairsFootForDps(botAI, unit)))
+                upStairs.insert(guid);
+            else if (!tank)
+                alternative = alternative || (mainTank && unit->GetThreatMgr().GetThreat(mainTank) > 0.0f);
+        }
+    if (alternative)
+        exclusions.insert(upStairs.begin(), upStairs.end());
 }
 
 void WotlkDungeonHoSStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)

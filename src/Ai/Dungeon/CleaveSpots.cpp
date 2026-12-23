@@ -65,8 +65,9 @@ bool MeleeMustReposition(Player* bot, Unit* target, std::vector<Cleave> const& c
     if (InCleaveJump(cleaves, *bot))
         return true;
     return target && !bot->IsWithinMeleeRange(target) &&
-           std::any_of(cleaves.begin(), cleaves.end(),
-                       [&](Cleave const& cleave) { return cleave.attacker == target; });
+           (InCleaveJump(cleaves, *target) ||
+            std::any_of(cleaves.begin(), cleaves.end(),
+                        [&](Cleave const& cleave) { return cleave.attacker == target; }));
 }
 
 float GetStandingArc(Position const& at, std::vector<Creature*> const& attackers)
@@ -167,6 +168,18 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
                 cleave.attacker == target ? 0.0f : OTHER_BACK_COST);
         }
     }
+    // It has no front of its own but stands in another's: any side of it out of them.
+    bool const beside = !victim && target && !bot->IsWithinMeleeRange(target) && InCleaveJump(cleaves, *target);
+    if (beside)
+    {
+        for (Cleave const& cleave : cleaves)
+            if (!victim || target->GetExactDist2d(cleave.victim) < target->GetExactDist2d(victim))
+                victim = cleave.victim;
+        float const contact = target->GetCombatReach() + bot->GetCombatReach();
+        for (uint32 i = 0; i < 12; ++i)
+            add(target->GetPositionX() + contact * std::cos(i * float(M_PI) / 6.0f),
+                target->GetPositionY() + contact * std::sin(i * float(M_PI) / 6.0f), target->GetPositionZ(), 0.0f);
+    }
     if (inFront)
         for (float radius : { 4.0f, 8.0f, 12.0f })
             for (uint32 i = 0; i < 12; ++i)
@@ -221,7 +234,8 @@ bool MeleeToBackAction::MeleeToBack(std::vector<Cleave> const& cleaves,
     if (shortest > 0.0f)
         return go(first, "round");
     // No way round, mostly for walls: straight through, 2 s in a front, not 20-30 s outside it (hor lpass67, wpass67).
-    if (!inFront && bot->GetHealthPct() > THROUGH_HEALTH)
+    // Not for a target that only stands in another's front.
+    if (!inFront && !beside && bot->GetHealthPct() > THROUGH_HEALTH)
         for (Spot& spot : spots)
             if (walkable(*bot, spot.position))
                 return go(spot.position, "through");

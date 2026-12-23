@@ -174,8 +174,8 @@ const std::unordered_set<uint32> BlizzardChannelCheckTrigger::BLIZZARD_SPELL_IDS
     10186,  // Blizzard Rank 5
     10187,  // Blizzard Rank 6
     27085,  // Blizzard Rank 7
-    42938,  // Blizzard Rank 8
-    42939   // Blizzard Rank 9
+    42939,  // Blizzard Rank 8
+    42940   // Blizzard Rank 9
 };
 
 bool BlizzardChannelCheckTrigger::IsActive()

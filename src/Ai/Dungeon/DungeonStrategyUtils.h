@@ -7,6 +7,9 @@
 #ifndef PLAYERBOTS_DUNGEONSTRATEGYUTILS_H
 #define PLAYERBOTS_DUNGEONSTRATEGYUTILS_H
 
+#include <string>
+#include <unordered_set>
+
 #include "DBCEnums.h"
 #include "Player.h"
 
@@ -24,6 +27,15 @@ T const& DUNGEON_MODE(Player* bot, T const& normal5, T const& heroic10)
     }
 
     return heroic10;
+}
+
+// Actions that damage every enemy about, held back while the tank has not got them all.
+inline bool IsAreaDamageAction(std::string const& name)
+{
+    static std::unordered_set<std::string> const areaSpells = {
+        "blizzard", "flamestrike", "living bomb", "living bomb on attacker", "blast wave", "dragon's breath",
+        "arcane explosion", "cone of cold", "chain lightning", "thunderstorm", "fire nova", "fan of knives"};
+    return areaSpells.count(name);
 }
 
 #endif

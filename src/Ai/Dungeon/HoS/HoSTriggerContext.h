@@ -30,6 +30,7 @@ public:
         creators["lightning ring"] = &WotlkDungeonHoSTriggerContext::lightning_ring;
         creators["tribunal los reacquire"] = &WotlkDungeonHoSTriggerContext::tribunal_los_reacquire;
         creators["tribunal searing gaze"] = &WotlkDungeonHoSTriggerContext::tribunal_searing_gaze;
+        creators["tribunal loose wave channel"] = &WotlkDungeonHoSTriggerContext::tribunal_loose_wave_channel;
         creators["tribunal melee front"] = &WotlkDungeonHoSTriggerContext::tribunal_melee_front;
         creators["tribunal dark matter"] = &WotlkDungeonHoSTriggerContext::tribunal_dark_matter;
         creators["tribunal tank anchor"] = &WotlkDungeonHoSTriggerContext::tribunal_tank_anchor;
@@ -67,6 +68,10 @@ private:
     static Trigger* lightning_ring(PlayerbotAI* botAI) { return new SjonnirLightningRingTrigger(botAI); }
     static Trigger* tribunal_los_reacquire(PlayerbotAI* botAI) { return new TribunalLosReacquireTrigger(botAI); }
     static Trigger* tribunal_searing_gaze(PlayerbotAI* botAI) { return new TribunalSearingGazeTrigger(botAI); }
+    static Trigger* tribunal_loose_wave_channel(PlayerbotAI* botAI)
+    {
+        return new TribunalLooseWaveChannelTrigger(botAI);
+    }
     static Trigger* tribunal_melee_front(PlayerbotAI* botAI) { return new TribunalMeleeFrontTrigger(botAI); }
     static Trigger* maiden_melee_in_storm(PlayerbotAI* botAI) { return new MaidenMeleeInStormTrigger(botAI); }
     static Trigger* maiden_tank_shock(PlayerbotAI* botAI) { return new MaidenTankShockTrigger(botAI); }
