@@ -12,6 +12,7 @@
 #include <list>
 #include <string_view>
 
+#include "AllSpellScript.h"
 #include "AreaDefines.h"
 #include "G3D/LineSegment.h"
 #include "Group.h"
@@ -1491,3 +1492,39 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
     RecordLastMovement(bot->GetMapId(), end.x, end.y, end.z, delay, priority);
     return finish("started", true);
 }
+
+// A bot halfway through Fireball or Lightning Bolt runs no action until that cast ends: 8 of the 21 Forked Lightnings
+// left on non-tanks in lpass70 and wpass70. Drop the cast when one starts over it, as HoLLokenNovaListenerScript does.
+// Not one about to end (6 of 22, all got out in time), nor a healer's: none of its hits came while it was casting.
+class HoSForkedLightningListenerScript : public AllSpellScript
+{
+public:
+    HoSForkedLightningListenerScript() : AllSpellScript("HoSForkedLightningListenerScript", {ALLSPELLHOOK_ON_PREPARE})
+    {
+    }
+
+    void OnSpellPrepare(Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo) override
+    {
+        if (!caster || caster->GetEntry() != HoSTheurgist::NPC_DARK_RUNE_THEURGIST ||
+            (spellInfo->Id != 59152 && spellInfo->Id != 53167))
+            return;
+
+        Map::PlayerList const& players = caster->GetMap()->GetPlayers();
+        for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
+        {
+            Player* player = it->GetSource();
+            if (!player || !player->IsAlive() || !player->IsNonMeleeSpellCast(false) || PlayerbotAI::IsTank(player) ||
+                PlayerbotAI::IsHeal(player))
+                continue;
+            Spell* cast = player->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+            if (cast && cast->GetCastTimeRemaining() < 500)
+                continue;
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+            if (botAI && botAI->HasStrategy("wotlk-hos", BOT_STATE_COMBAT) &&
+                HoSTheurgist::ConeCastLeft(player, player->GetPositionX(), player->GetPositionY(), 3.0f, 2.0f) >= 0)
+                botAI->RequestSpellInterrupt();
+        }
+    }
+};
+
+void AddSC_HoSBotScripts() { new HoSForkedLightningListenerScript(); }
