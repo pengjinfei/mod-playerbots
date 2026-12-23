@@ -79,7 +79,7 @@ pack 627 1366.6 -183.4 52.1 radius=6.6 side=0 elite=3 spawns=126953,126963,12696
 node 635 1350.3 -178.0 52.7
 pack 655 1332.8 -160.7 52.1 radius=21.6 side=0 elite=2 spawns=126954,126955 hold=1349.2,-221.0,41.71 pull=35 from=1355.0,-201.0,52.0 fight=1355.0,-201.0,52.04 spotwait=90 stay=1 # 2xBlistering Steamrager. Stay in sight of the ramp and let the patrol reach the tank.
 node 655 1350.6 -158.1 52.1
-pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1349.2,-210.0,48.0 pull=30 from=1350.6,-158.1,52.1 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3)
+pack 671 1366.3 -140.2 53.7 radius=6.5 side=0 elite=3 spawns=126949,126950,126960 hold=1350.0,-184.0,52.0 pull=30 from=1350.6,-158.1,52.1 fight=1350.6,-158.1,52.1 stay=1 # 2xBlistering Steamrager, 1xUnbound Firestorm; knocked back 6-9 yd by each Steam Blast, a fight that came to the group with no pull spot drifted 40 yd north onto Volkhan and wiped (hol579-1120 realm3); hold moved up from 1349.2,-210: the patrol opens on the tank at the pull spot in 128 of 136 runs, the priest 43-54 yd off for 4-5 s (wfull741 realm 3, wipe); at 26 yd he is in reach and out of the 15 yd cone, nothing alive within 40 yd. fight= at the pull spot: brought back to the hold, as in 8 runs, the pack Steam Blasted the group 4.4 times a run, not 0.3
 node 671 1345.7 -142.8 52.9
 node 688 1340.7 -127.6 57.5
 # Fight east of the ranged group so turning the cone away from them does not put the tank north towards Volkhan.
