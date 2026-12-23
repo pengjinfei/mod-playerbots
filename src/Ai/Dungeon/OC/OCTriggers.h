@@ -76,9 +76,8 @@ const uint32 NPC_LEY_GUARDIAN_EREGOS = 27656;
 Unit* OccMasterlessDrakeTarget(Player* bot);
 // Who a masterless bot's drake flies with: the group leader, who flies the dungeon route; null for the leader itself.
 Player* OccMasterlessDrakeAnchor(Player* bot);
-// Masterless and off a drake: whether to take one - Eregos is up, or the dungeon route flies (the leader at a fly
-// item, the others once the leader is up).
-bool OccMasterlessWantsDrake(Player* bot);
+// The mount trigger and the suppression of competing actions must agree.
+bool OccWantsDrake(PlayerbotAI* botAI);
 // Masterless and on a drake: the leader has landed at a fly item and got off; get off by it.
 bool OccMasterlessLanding(Player* bot);
 

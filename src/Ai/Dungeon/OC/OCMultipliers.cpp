@@ -5,6 +5,7 @@
  */
 
 #include "OCMultipliers.h"
+
 #include "ChooseTargetActions.h"
 #include "DungeonRunActions.h"
 #include "EncounterHelpers.h"
@@ -16,6 +17,7 @@
 #include "OCTriggers.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
+#include "SpellMgr.h"
 #include "ThreatHelpers.h"
 #include "UseItemAction.h"
 
@@ -44,9 +46,8 @@ float MountingDrakeMultiplier::GetValue(Action* action)
     // If we suppress everything, they seem to mount properly. A bit of a ham-fisted solution but it works
     if (bot->GetMapId() != OCULUS_MAP_ID || bot->GetVehicleBase()) { return 1.0f; }
 
-    Player* master = botAI->GetMaster();
-    bool const mounting = master ? master->GetVehicleBase() != nullptr : OccMasterlessWantsDrake(bot);
-    if (!mounting) { return 1.0f; }
+    if (!OccWantsDrake(botAI))
+        return 1.0f;
 
     if (!dynamic_cast<MountDrakeAction*>(action))
         return 0.0f;
@@ -69,16 +70,25 @@ float OccFlyingMultiplier::GetValue(Action* action)
 
 float UromMultiplier::GetValue(Action* action)
 {
-    // His corpse lies in his Frostbomb patches: looting walks back in as often as "leave frostbomb" walks out. The
-    // patches are gone in a minute.
-    if ((dynamic_cast<LootAction*>(action) || dynamic_cast<OpenLootAction*>(action)) && !bot->IsInCombat() &&
-        !EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, SPELL_FROSTBOMB_UROM).empty())
-        return 0.0f;
-    // Out of a patch before anything is cast: a cast stops the walk out, and "leave frostbomb" is then refused until
-    // the stopped walk's time is up. The priest and the shaman stood in them healing for 17 s (lv1 realm 6, hv1
-    // realm 5), the others were out in 4 s.
-    if (dynamic_cast<CastSpellAction*>(action) && !bot->IsInCombat() && bot->HasAura(SPELL_FROSTBOMB_UROM))
-        return 0.0f;
+    if (!bot->IsInCombat() && !bot->GetVehicleBase())
+    {
+        // Following the tank across the ring can take a member straight back into the ice.
+        if ((dynamic_cast<LootAction*>(action) || dynamic_cast<OpenLootAction*>(action) ||
+             (dynamic_cast<FollowAction*>(action) && !botAI->HasGameClientMaster())) &&
+            !EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, SPELL_FROSTBOMB_UROM).empty())
+            return 0.0f;
+
+        // Time Bomb scales with missing health. Keep healing on the run without stopping the escape.
+        if (auto* cast = dynamic_cast<CastSpellAction*>(action); cast && bot->HasAura(SPELL_FROSTBOMB_UROM))
+        {
+            if (!dynamic_cast<CastHealingSpellAction*>(cast))
+                return 0.0f;
+
+            SpellInfo const* spell = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", cast->getSpell()));
+            if (!spell || botAI->IsCastBlockedByMovement(spell))
+                return 0.0f;
+        }
+    }
 
     if (GetPhaseByCurrentPosition(bot) < 3)
     {

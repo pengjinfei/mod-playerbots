@@ -57,27 +57,36 @@ static DungeonRunAdvanceAction* OccDungeonRun(Player* player)
 
 // Anyone still fighting or under Urom's Frostbomb: the essence does not work in combat (SPELL_FAILED_AFFECTING_COMBAT),
 // and once the rest flew up and pulled Eregos the one left on Urom's platform never got off it.
+static bool StillAtRisk(Player* bot)
+{
+    return bot->IsInCombat() || bot->HasAura(SPELL_FROSTBOMB_UROM) || bot->HasAura(SPELL_TIME_BOMB);
+}
+
 static bool OccGroupNotReadyToMount(Player* bot)
 {
     Group* group = bot->GetGroup();
     if (!group)
-        return bot->IsInCombat() || bot->HasAura(SPELL_FROSTBOMB_UROM);
+        return StillAtRisk(bot);
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        if (Player* member = ref->GetSource(); member && member->IsAlive() && member->IsInMap(bot) &&
-                                               (member->IsInCombat() || member->HasAura(SPELL_FROSTBOMB_UROM)))
+        if (Player* member = ref->GetSource();
+            member && member->IsAlive() && member->IsInMap(bot) && StillAtRisk(member))
             return true;
     return false;
 }
 
-bool OccMasterlessWantsDrake(Player* bot)
+bool OccWantsDrake(PlayerbotAI* botAI)
 {
+    Player* bot = botAI->GetBot();
+    if (Player* master = botAI->GetMaster())
+        return master->GetVehicleBase() && (botAI->HasGameClientMaster() || !StillAtRisk(bot));
+
     if (bot->GetMapId() != OCULUS_MAP_ID)
         return false;
     // Not while Urom's Frostbomb still ticks on anyone: nobody heals on a drake, and a member mounted at half health
     // with it died in 15 s, the group after him (oc_eregos8 realm 6). Nor while anyone fights: left in combat, he cannot
     // mount and dies on the platform under Eregos's volleys (oc_eregos8b realms 1, 2).
-    if (OccMasterlessDrakeTarget(bot) && !OccGroupNotReadyToMount(bot))
-        return true;
+    if (OccMasterlessDrakeTarget(bot))
+        return !OccGroupNotReadyToMount(bot);
 
     if (Player* anchor = OccMasterlessDrakeAnchor(bot))
         return anchor->GetVehicleBase() != nullptr;
@@ -96,14 +105,7 @@ bool OccMasterlessLanding(Player* bot)
     return run && run->Landing();
 }
 
-bool DrakeMountTrigger::IsActive()
-{
-    Player* master = botAI->GetMaster();
-    if (!master)
-        return !bot->GetVehicleBase() && OccMasterlessWantsDrake(bot);
-
-    return master->GetVehicleBase() && !bot->GetVehicleBase();
-}
+bool DrakeMountTrigger::IsActive() { return !bot->GetVehicleBase() && OccWantsDrake(botAI); }
 
 bool DrakeDismountTrigger::IsActive()
 {
