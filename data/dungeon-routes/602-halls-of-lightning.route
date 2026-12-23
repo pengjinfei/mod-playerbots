@@ -29,6 +29,10 @@ node 203 1273.4 91.1 34.1
 node 220 1262.4 80.7 34.1
 pack 236 1269.9 69.2 33.5 radius=0.0 side=0 elite=1 spawns=126940 # 1xStormforged Mender
 node 236 1264.3 64.8 34.1
+# Bjarngrim walks to this platform (1262, 99) and back, one round in 280 s. Met on the walkway, at the tactician of 244
+# in 7 runs of 10, his two lieutenants went for whoever stood nearest (a rogue dead in 0.1 s, wfull671 realm 3). Wait
+# for him at the foot of the cleared stairs, the tank in front.
+boss 240 1262.0 80.0 33.5 radius=0.0 entry=28586 spawns=126981 hold=1287.4,98.9,34.66 from=1277.5,91.4,33.51 pull=22 fight=1277.5,91.4,33.51 stay=1 spotwait=300 # 1xGeneral Bjarngrim
 pack 244 1254.7 55.4 33.5 radius=0.0 side=0 elite=1 spawns=126919 # 1xStormforged Tactician
 node 252 1265.9 48.9 34.1
 node 268 1267.4 33.0 34.1
@@ -38,7 +42,6 @@ node 300 1270.5 1.1 34.1
 node 316 1274.5 -14.2 34.0
 pack 324 1260.0 -32.1 33.6 radius=9.2 side=0 elite=3 spawns=126885,126898,126914 clear=126981:25 # 1xHardened Steel Reaver, 1xHardened Steel Berserker, 1xHardened Steel Skycaller
 pack 328 1262.9 -39.2 33.5 radius=0.0 side=0 elite=1 spawns=126941 # 1xStormforged Mender
-boss 330 1262.0 -26.9 33.5 radius=0.0 entry=28586 spawns=126981 # 1xGeneral Bjarngrim
 node 333 1285.5 -25.2 35.1
 pack 345 1293.6 -34.5 36.1 radius=0.0 side=0 elite=1 spawns=126923 # 1xStormforged Tactician
 node 349 1300.4 -31.1 38.3
