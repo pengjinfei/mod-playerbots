@@ -56,7 +56,7 @@ node 1652 1177.5 937.7 527.4
 node 1871 982.0 1035.8 527.3
 node 2104 1151.4 1162.6 527.3
 node 2119 1164.0 1170.8 527.3
-node 2208 1125.1 1093.8 508.4
+node 2208 1135.0 1071.0 508.4
 node 2223 1118.3 1080.4 508.4
 fly 313 1151.7 1050.7 434.4  # inner ring, east side
 fly 748 1072.5 917.3 438.9  # outer ring, south platform
@@ -69,5 +69,5 @@ fly 1871 982.0 1035.8 527.3  # P1 Urom outer platform west
 summoned 1886 968.7 1042.5 527.3 radius=20 entry=27655  # Urom on P1: pulled, he summons four phantasms and teleports on
 fly 2104 1151.4 1162.6 527.3  # P2 Urom outer platform north
 summoned 2119 1164.0 1170.8 527.3 radius=20 entry=27655  # Urom on P2: pulled, he summons four phantasms and teleports on
-fly 2208 1125.1 1093.8 508.4  # P3 Urom's centre platform
+fly 2208 1135.0 1071.0 508.4  # P3 on the east side, within a short run of cover for Arcane Explosion
 boss 2223 1118.3 1080.4 508.4 radius=0.0 entry=27655 spawns=100220  # Mage-Lord Urom, fought on the centre platform
