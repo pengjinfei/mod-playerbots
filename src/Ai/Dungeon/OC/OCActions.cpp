@@ -476,8 +476,7 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
         }
     }
 
-    if (CastDrakeSpellAction(target, SPELL_SEARING_WRATH, 0))
-            return true;
+    return CastDrakeSpellAction(target, SPELL_SEARING_WRATH, 0);
 }
 
 bool AvoidArcaneExplosionAction::Execute(Event /*event*/)
