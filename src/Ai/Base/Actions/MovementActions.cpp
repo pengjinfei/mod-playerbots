@@ -1301,6 +1301,28 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance)
 
     path.ShortenPathUntilDist(G3D::Vector3(tx, ty, tz), shortenTo);
     G3D::Vector3 endPos = path.GetPath().back();
+    // The core leaves the path whole when its start cannot see down it, round a bend or over a slope, and a caster
+    // walked up to the mob itself (Pit of Saron tunnel, r79 lfull793 realm 7). Stop at the first spot on the way in
+    // range and in sight; melee has nothing to gain from it.
+    G3D::Vector3 const goal(tx, ty, tz);
+    if (shortenTo > 10.0f && (endPos - goal).length() < shortenTo - 3.0f)
+    {
+        Movement::PointsArray const& points = path.GetPath();
+        bool found = false;
+        for (std::size_t i = 1; i < points.size() && !found; ++i)
+        {
+            G3D::Vector3 const leg = points[i] - points[i - 1];
+            for (float along = 0.0f; along < leg.length() && !found; along += 2.0f)
+            {
+                G3D::Vector3 const spot = points[i - 1] + leg.direction() * along;
+                found = (spot - goal).length() <= shortenTo && target->IsWithinLOS(spot.x, spot.y, spot.z);
+                if (found)
+                    endPos = spot;
+            }
+        }
+        LOG_DEBUG("playerbots", "reach-shorten bot={} action={} target={} range={:.1f} found={} stop={:.1f}",
+                  bot->GetName(), getName(), target->GetName(), shortenTo, found, (endPos - goal).length());
+    }
     bool const moved = MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
                               MovementPriority::MOVEMENT_COMBAT, true);
     if (target->GetEntry() == INGVAR_THE_PLUNDERER_ENTRY)
