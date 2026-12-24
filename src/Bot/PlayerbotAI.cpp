@@ -490,7 +490,9 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
     {
         _airborneChecks = 0;
-        if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
+        // Off a drake that dies in the air as well: the core leaves its rider at that height (Oculus, r6 realm 6).
+        if (bot->GetVehicle() || bot->GetTransport() || bot->IsInFlight() || bot->IsFlying() || bot->CanFly() ||
+            bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
             _thrown = true;
         return;
     }
@@ -588,7 +590,7 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     }
     // Walked there, over a dry floor far below: a bridge that neither the collision model nor the navmesh has. All 8
     // members that stopped on the middle of the Oculus' first bridge fell 250 yd to its bottom, and one of them never
-    // came back (hfull783 realm 8). A bot thrown there by a jump or a knockback does fall.
+    // came back (hfull783 realm 8). A bot that a jump, a knockback or a lost drake left there does fall.
     if (deepHole && !_thrown)
     {
         LOG_DEBUG("playerbots", "gravity bot={} walked onto no floor, stays at z={:.1f} over z={:.1f} at "
@@ -1859,6 +1861,7 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
 
             // Unit* currentTarget = GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
             // Bots are client-controlled players, so opt past the guard that protects real clients.
+            _thrown = true;
             bot->GetMotionMaster()->MoveKnockbackFrom(bot->GetPositionX() - vcos, bot->GetPositionY() - vsin,
                                                       horizontalSpeed, verticalSpeed, true);
 

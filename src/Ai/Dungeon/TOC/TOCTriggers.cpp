@@ -240,6 +240,17 @@ bool ToCMarkedTrigger::IsActive()
 }
 
 // A Death's Bite on the marked was 8.9-11.6k (heroic-unified-2026-12-16 r6 realm 3, lt1 realm 2).
+// The Black Knight's third phase, a ghost whose Death's Bite stacks on everyone, is the one that kills: 6 of the 12
+// Trial runs with a death in 106. Heroism went on his ghouls in the second and covered only the first 8 s of its 22.
+// He is no dungeon boss to the core (credit by spell), so alone he never wakes the shaman's own trigger for it.
+bool IsBlackKnightGhost(Player* bot)
+{
+    Unit* knight = FindThreatTarget(bot, "the black knight");
+    return knight && knight->GetDisplayId() == DISPLAY_BLACK_KNIGHT_GHOST;
+}
+
+bool ToCBlackKnightGhostTrigger::IsActive() { return IsBlackKnightGhost(bot); }
+
 bool ToCMarkedHurtTrigger::IsActive()
 {
     return bot->GetHealth() < 15000 && (bot->HasAura(SPELL_MARKED_FOR_DEATH_H) || bot->HasAura(SPELL_MARKED_FOR_DEATH));

@@ -140,6 +140,7 @@ public:
 
 // Paletress's Reflective Shield is up and her Memory is alive.
 bool IsPaletressMemoryPhase(PlayerbotAI* botAI, Player* bot);
+bool IsBlackKnightGhost(Player* bot);
 
 class ToCPaletressShieldTrigger : public Trigger
 {
@@ -203,6 +204,13 @@ class ToCMemoryTremorTotemTrigger : public Trigger
 {
 public:
     ToCMemoryTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc memory tremor totem") {}
+    bool IsActive() override;
+};
+
+class ToCBlackKnightGhostTrigger : public Trigger
+{
+public:
+    ToCBlackKnightGhostTrigger(PlayerbotAI* botAI) : Trigger(botAI, "toc black knight ghost") {}
     bool IsActive() override;
 };
 

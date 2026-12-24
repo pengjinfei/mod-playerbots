@@ -693,7 +693,7 @@ private:
     bool UpdateRouteDrop();
     uint32 _gravityCheckMs = 0;
     uint8 _airborneChecks = 0;  // consecutive checks found standing in mid-air
-    bool _thrown = false;  // off its feet by a jump or a knockback since it last stood on a floor
+    bool _thrown = false;  // in the air by a jump, a knockback or a mount since it last stood on a floor
     uint8 _underWaterChecks = 0;  // consecutive checks found standing under water for no reason
 protected:
     Player* bot;

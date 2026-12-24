@@ -23,7 +23,7 @@
 #include "UseItemAction.h"
 
 // The bridge from the entrance to Drakos's platform has no floor in the server's data: the group is charged over it
-// (route item "cross"), and one that stops on it is dropped 250 yd by the gravity check.
+// (route item "cross"), and one that stops on it stands in the air, held up by the gravity check, until it is sent on.
 static bool OnEntranceBridge(Player const* bot)
 {
     float const ax = 1042.7f, ay = 994.1f, dx = 977.0f - ax, dy = 1030.0f - ay;
