@@ -523,27 +523,35 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         // kept the priest in combat at full health and the leader beside her waited until the run was stopped
         // (Utgarde Pinnacle, my-mac run 100239); a Strategist stood 18 yd off the tank, out of its sight, the same
         // way (Utgarde Keep, run 100123). Walked to, it is in sight and fought.
+        // One standing close by behind a corner is gone to at once: it will not come, and unseen it is no target. A
+        // Strategist behind the forge took 26k off the rogue in 10 s with the tank idle 10 yd off (Utgarde Keep heroic,
+        // hpass861 realm 3). Those on their way, as the Tribunal's waves, are waited for.
         uint32 const nowMs = getMSTime();
         if (dead || !fighting)
             _fightingSince = ObjectGuid::Empty;
-        else if (fighting->GetGUID() != _fightingSince)
+        else
         {
-            _fightingSince = fighting->GetGUID();
-            _fightingSinceMs = nowMs;
-        }
-        else if (getMSTimeDiff(_fightingSinceMs, nowMs) >= HELD_IN_COMBAT_MS)
-        {
+            if (fighting->GetGUID() != _fightingSince)
+            {
+                _fightingSince = fighting->GetGUID();
+                _fightingSinceMs = nowMs;
+            }
             Unit* holder = nullptr;
             for (Unit* attacker : fighting->getAttackers())
                 if (attacker && attacker->IsAlive() && attacker->GetMapId() == bot->GetMapId() &&
                     (!holder || bot->GetDistance(attacker) < bot->GetDistance(holder)))
                     holder = attacker;
-            if (holder && (bot->GetDistance(holder) > 5.0f || !bot->IsWithinLOSInMap(holder)))
+            bool const inSight = holder && bot->IsWithinLOSInMap(holder);
+            bool const heldLong = getMSTimeDiff(_fightingSinceMs, nowMs) >= HELD_IN_COMBAT_MS;
+            bool const behindCorner = holder && !inSight && !holder->isMoving() &&
+                                      bot->GetDistance(holder) <= UNSEEN_HOLDER_RANGE &&
+                                      bot->GetDistance(fighting) <= 10.0f && bot->IsWithinLOSInMap(fighting);
+            if (holder && (behindCorner || (heldLong && (bot->GetDistance(holder) > 5.0f || !inSight))))
             {
                 if (TraceDue())
                     LOG_DEBUG("playerbots", "dungeon-run bot={} to {} holding {} in combat dist={:.1f} los={}",
                               bot->GetName(), holder->GetName(), fighting->GetName(), bot->GetDistance(holder),
-                              bot->IsWithinLOSInMap(holder));
+                              inSight);
                 MoveTo(holder->GetMapId(), holder->GetPositionX(), holder->GetPositionY(), holder->GetPositionZ(),
                        false, false, false, false, MovementPriority::MOVEMENT_NORMAL);
             }

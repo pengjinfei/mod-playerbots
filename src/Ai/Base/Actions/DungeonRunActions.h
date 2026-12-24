@@ -70,6 +70,7 @@ private:
     static constexpr float SUMMON_SIGHT = 80.0f;          // closer than this, a summoned pack is judged by what stands
     static constexpr uint32 MAX_USE_ATTEMPTS = 5;         // uses of one object before it is skipped
     static constexpr uint32 HELD_IN_COMBAT_MS = 15000;    // a member in combat this long: go to what holds it
+    static constexpr float UNSEEN_HOLDER_RANGE = 20.0f;   // one standing this close out of sight: at once
     static constexpr uint32 WAIT_GAP_MS = 5000;           // away from a wait this long (a fight) restarts it
     static constexpr uint32 SENT_WAIT_MS = 240000;        // longest wait for a pack the encounter sends; then pull it
     static constexpr float DROP_DEPTH = 50.0f;            // this far under a hole's rim counts as having dropped
