@@ -76,9 +76,18 @@ Unit* ReachTargetAction::ChaseAnchor() const
 // A melee dps does not run ahead of the tank to an enemy beside a pack nobody pulled. A Hardened Steel Skycaller hit in
 // melee leaps 15 yd back: 803 leaps in 168 Halls of Lightning runs, 231 woke another pack, the rogue first in a hundred
 // of them, and on heroic wpass811 it had three on it and died in 20 ms, the tank 12 yd behind.
-bool ReachTargetAction::WakesPackAhead(Unit* target) const
+bool ReachTargetAction::WakesPackAhead(PlayerbotAI* botAI, Unit* target)
 {
+    Player* bot = botAI->GetBot();
     if (PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot) || !bot->GetMap()->IsDungeon())
+        return false;
+
+    // From edge to edge: a tank in melee of a large boss is far from its middle.
+    constexpr float WITH_TANK = 5.0f;
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank || tank == bot || !tank->IsAlive() || tank->GetMapId() != bot->GetMapId() ||
+        tank->GetDistance(target) <= WITH_TANK)
         return false;
 
     for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
@@ -117,9 +126,7 @@ bool ReachTargetAction::IsChaseLeashed(Unit* target) const
 
     float const leash = botAI->GetRange("heal");
     float const anchorDist = anchor->GetExactDist(target);
-    // From edge to edge: a tank in melee of a large boss is far from its middle.
-    constexpr float WITH_TANK = 5.0f;
-    if (anchor->GetDistance(target) > WITH_TANK && WakesPackAhead(target))
+    if (WakesPackAhead(botAI, target))
     {
         LOG_DEBUG("playerbots", "reach-leash bot={} action={} target={} refused: pack not pulled, tank {:.1f} yd "
                   "from it, bot {:.1f}", bot->GetName(), name, target->GetName(), anchorDist, bot->GetExactDist(target));

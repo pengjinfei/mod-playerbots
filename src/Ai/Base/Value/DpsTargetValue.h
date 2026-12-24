@@ -25,6 +25,7 @@ public:
     Unit* Calculate() override;
 
 private:
+    Unit* Pick();
     void TimeAttackers();
     void HoldForTank(GuidSet& exclusions);
 

@@ -10,6 +10,7 @@
 
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "Strategy.h"
 
 class FindMaxThreatGapTargetStrategy : public FindTargetStrategy
@@ -328,7 +329,39 @@ void DpsTargetValue::HoldForTank(GuidSet& exclusions)
         exclusions.insert(fresh.begin(), fresh.end());
 }
 
+// Kept from a target beside a pack nobody pulled, a melee dps hits what the tank holds meanwhile: a rogue stood idle for
+// 22 s, the skull on a Horde Ranger 14 yd from the tank and a Berserker in the tank's face (lfull821 realm 6). Not the
+// tank's own target, which changes every few seconds.
 Unit* DpsTargetValue::Calculate()
+{
+    Unit* pick = Pick();
+    if (!pick || !bot->GetMap()->IsNonRaidDungeon() || bot->IsWithinMeleeRange(pick) ||
+        !ReachTargetAction::WakesPackAhead(botAI, pick))
+        return pick;
+
+    // Read again: the cached value WakesPackAhead saw may have run out in between.
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank)
+        return pick;
+
+    Unit* current = AI_VALUE(Unit*, "current target");
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    Unit* held = nullptr;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || unit == pick || unit->GetVictim() != tank || !tank->IsWithinMeleeRange(unit) ||
+            unit->HasBreakableByDamageCrowdControlAura() || exclusions.count(guid))
+            continue;
+        if (unit == current)
+            return unit;
+        if (!held || bot->GetDistance(unit) < bot->GetDistance(held))
+            held = unit;
+    }
+    return held ? held : pick;
+}
+
+Unit* DpsTargetValue::Pick()
 {
     TimeAttackers();
     GuidSet exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);

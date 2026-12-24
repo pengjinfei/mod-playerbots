@@ -29,11 +29,12 @@ public:
     // leashed to the main tank's fight for non-tanks; reaching a party member to heal or resurrect is not.
     virtual bool ChasesEnemy() const { return true; }
 
+    // Is a melee dps running ahead of the tank to an enemy with a pack beside it that nobody pulled?
+    static bool WakesPackAhead(PlayerbotAI* botAI, Unit* target);
+
 protected:
     // Is the target outside the group's fight: heal range around the main tank (non-tanks) or around the healer (tanks)?
     bool IsChaseLeashed(Unit* target) const;
-    // Is a melee dps running ahead of the tank to an enemy with a pack beside it that nobody pulled?
-    bool WakesPackAhead(Unit* target) const;
     Unit* ChaseAnchor() const;
 
     float distance;
