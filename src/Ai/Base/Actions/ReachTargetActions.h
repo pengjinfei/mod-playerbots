@@ -32,6 +32,8 @@ public:
 protected:
     // Is the target outside the group's fight: heal range around the main tank (non-tanks) or around the healer (tanks)?
     bool IsChaseLeashed(Unit* target) const;
+    // Is a melee dps running ahead of the tank to an enemy with a pack beside it that nobody pulled?
+    bool WakesPackAhead(Unit* target) const;
     Unit* ChaseAnchor() const;
 
     float distance;

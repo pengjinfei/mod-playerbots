@@ -73,6 +73,27 @@ Unit* ReachTargetAction::ChaseAnchor() const
     return healer ? healer : nearest;
 }
 
+// A melee dps does not run ahead of the tank to an enemy beside a pack nobody pulled. A Hardened Steel Skycaller hit in
+// melee leaps 15 yd back: 803 leaps in 168 Halls of Lightning runs, 231 woke another pack, the rogue first in a hundred
+// of them, and on heroic wpass811 it had three on it and died in 20 ms, the tank 12 yd behind.
+bool ReachTargetAction::WakesPackAhead(Unit* target) const
+{
+    if (PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot) || !bot->GetMap()->IsDungeon())
+        return false;
+
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
+        // Only an aggressive one wakes at a step near it: Novos' adds walk down his stairs defensive.
+        if (mob && mob != target && mob->IsAlive() && !mob->IsInCombat() && mob->IsHostileTo(bot) &&
+            mob->HasReactState(REACT_AGGRESSIVE) &&
+            (mob->CanFly() || mob->GetDistanceZ(target) <= CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
+            mob->GetExactDist(target) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE)
+            return true;
+    }
+    return false;
+}
+
 bool ReachTargetAction::IsChaseLeashed(Unit* target) const
 {
     if (!target || !bot->GetGroup() || !bot->IsInCombat())
@@ -96,6 +117,14 @@ bool ReachTargetAction::IsChaseLeashed(Unit* target) const
 
     float const leash = botAI->GetRange("heal");
     float const anchorDist = anchor->GetExactDist(target);
+    // From edge to edge: a tank in melee of a large boss is far from its middle.
+    constexpr float WITH_TANK = 5.0f;
+    if (anchor->GetDistance(target) > WITH_TANK && WakesPackAhead(target))
+    {
+        LOG_DEBUG("playerbots", "reach-leash bot={} action={} target={} refused: pack not pulled, tank {:.1f} yd "
+                  "from it, bot {:.1f}", bot->GetName(), name, target->GetName(), anchorDist, bot->GetExactDist(target));
+        return true;
+    }
     if (anchorDist <= leash)
         return false;
 
