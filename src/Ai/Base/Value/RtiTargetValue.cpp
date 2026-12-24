@@ -428,7 +428,8 @@ Unit* TrashCcCastTarget(PlayerbotAI* botAI, Player* bot, TrashCcRole const& role
         return nullptr;
 
     // 名字解析失败（没学会/不在 spellmap）就别让触发器每 tick 空转。
-    if (!botAI->GetAiObjectContext()->GetValue<uint32>("spell id", role.spell)->Get())
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", role.spell)->Get();
+    if (!spellId)
         return nullptr;
 
     Unit* unit = TrashCcIconUnit(botAI, role.icon);
@@ -442,6 +443,13 @@ Unit* TrashCcCastTarget(PlayerbotAI* botAI, Player* bot, TrashCcRole const& role
 
     // 已经控住就不重复上（run390 实测这条判据让妖术每场只放 1 次、不重复）。
     if (TrashCcIncapacitated(unit, bot))
+        return nullptr;
+
+    // The next tick of a dot or of the Consecration it stands in would wake it: none of 99 Shackles cast on such a mob
+    // held for 5 s, 75% of those on a clean one did. Hex is not broken by any damage and is cast all the same.
+    SpellInfo const* spell = sSpellMgr->GetSpellInfo(spellId);
+    if (spell && (spell->AuraInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE) &&
+        unit->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE))
         return nullptr;
 
     if (bot->IsInCombat())

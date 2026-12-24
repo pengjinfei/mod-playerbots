@@ -11,7 +11,6 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
-#include "SpellAuraEffects.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 
@@ -80,44 +79,6 @@ bool CrowdControlProtectionMultiplier::IsCrowdControlIconTarget(Unit* unit) cons
     return false;
 }
 
-bool CrowdControlProtectionMultiplier::HasFriendlyCrowdControl(Unit* unit) const
-{
-    for (auto const& applied : unit->GetAppliedAuras())
-    {
-        AuraApplication const* application = applied.second;
-        Aura* aura = application ? application->GetBase() : nullptr;
-        SpellInfo const* auraInfo = aura ? aura->GetSpellInfo() : nullptr;
-        if (!auraInfo)
-            continue;
-
-        // 只保护友方施加的控制。怪物自己身上的变形/潜行不是我们要护着的东西。
-        Unit* caster = aura->GetCaster();
-        if (!caster || !bot->IsFriendlyTo(caster))
-            continue;
-
-        for (uint8 effect = EFFECT_0; effect <= EFFECT_2; ++effect)
-        {
-            switch (auraInfo->Effects[effect].ApplyAuraName)
-            {
-                case SPELL_AURA_MOD_CONFUSE:          // 变形术、致盲
-                case SPELL_AURA_MOD_FEAR:             // 恐惧类
-                case SPELL_AURA_MOD_PACIFY_SILENCE:   // 妖术
-                case SPELL_AURA_TRANSFORM:            // 变形术、妖术的变形部分
-                    return true;
-                case SPELL_AURA_MOD_STUN:             // 只认闷棍；制裁之锤/肾击是输出手段
-                    if (auraInfo->Mechanic == MECHANIC_SAPPED ||
-                        auraInfo->Effects[effect].Mechanic == MECHANIC_SAPPED)
-                        return true;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-    return false;
-}
-
 float CrowdControlProtectionMultiplier::GetValue(Action* action)
 {
     CastSpellAction* cast = dynamic_cast<CastSpellAction*>(action);
@@ -159,7 +120,7 @@ float CrowdControlProtectionMultiplier::GetValue(Action* action)
         if (bot->GetDistance(unit) > kProtectRange)
             continue;
 
-        if (IsCrowdControlIconTarget(unit) || HasFriendlyCrowdControl(unit))
+        if (IsCrowdControlIconTarget(unit) || TrashCcIncapacitated(unit, bot))
         {
             // 与上游 CanCastSpell 的失败日志同一开关（AiPlayerbot.LogInGroupOnly = 0 时可见）。
             if (!sPlayerbotAIConfig.LogInGroupOnly)

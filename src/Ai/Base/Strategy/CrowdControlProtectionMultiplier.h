@@ -49,7 +49,6 @@ public:
 private:
     bool IsMultiTargetSpell(SpellInfo const* spellInfo, std::string const& actionSpell) const;
     bool IsIndirectAoe(std::string const& actionSpell) const;
-    bool HasFriendlyCrowdControl(Unit* unit) const;
     bool IsCrowdControlIconTarget(Unit* unit) const;
 };
 
