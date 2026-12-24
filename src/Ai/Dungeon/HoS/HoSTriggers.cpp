@@ -695,10 +695,19 @@ float HoSTribunal::StairsFootForTank(PlayerbotAI* botAI)
     if (tank->GetHealthPct() <= 50.0f)
         return STAIRS_FOOT;
 
+    uint32 held = 0;
     if (InTribunalFight(tank))
         for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
-            if (NeedsPickup(botAI, botAI->GetUnit(guid)))
+        {
+            Unit* add = botAI->GetUnit(guid);
+            if (NeedsPickup(botAI, add))
                 return STAIRS_FOOT;
+            // Nor with two protectors on it: it goes up after the stormcaller, the anchor turns it back once a protector
+            // is its target again, and they turn with it onto the rogue at their backs (three Cleaves in 50 ms, hos
+            // wfull801). On the move with them the rogue takes 2.4 a 100 s, standing 0.9 (55 runs).
+            if (add && add->GetEntry() == 27983 && add->IsAlive() && add->GetVictim() == tank && ++held >= 2)
+                return STAIRS_FOOT;
+        }
 
     return STAIRS_FOOT_TANK;
 }

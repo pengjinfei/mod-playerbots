@@ -570,6 +570,8 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
                 }
             }
         }
+        if (!dead && !fighting && wave && RestAtHold(*wave, waveIndex))
+            return true;
         // Waiting for a wave also stops the walk to it: sent 192 yd to Salramm a tick before the priest sat down to
         // drink, the leader walked on "waiting" and pulled him with her 127 yd behind (Culling, cos-1207f realm 1).
         if (!dead && !fighting)
@@ -2937,6 +2939,51 @@ Unit* DungeonRunAdvanceAction::BossSummon(DungeonRouteItem const& item) const
             best = creature;
     }
     return best;
+}
+
+// The leader rests at the next pack's hold, not where the last one died, while that pack walks a patrol near by: the
+// group sits down beside the leader. Halls of Lightning's pack 627 is fought down the ramp, but an elemental that stays
+// up there draws the tank to the top; drinking there, 24 yd off the next patrol, the group was walked into within 15 s
+// in 28 runs of 158: in 10 it opened on a member and two died, none in the other 130 (hfull801 realm 5).
+bool DungeonRunAdvanceAction::RestAtHold(DungeonRouteItem const& item, uint32 index)
+{
+    static constexpr float PATROL_NEAR = 45.0f;
+    static constexpr float HOLD_NEAR = 40.0f;
+    static constexpr uint32 WALK_MS = 10 * IN_MILLISECONDS;
+    if (!item.hold || !item.stay || !_held.empty() || bot->IsSitState() || GroupFighting())
+        return false;
+    float const distance = bot->GetExactDist(item.holdX, item.holdY, item.holdZ);
+    if (distance <= HOLD_ARRIVED || distance > HOLD_NEAR)
+        return false;
+    // Only away from the pack.
+    if (bot->GetExactDist2d(item.x, item.y) >= std::hypot(item.holdX - item.x, item.holdY - item.y))
+        return false;
+    Creature* patrol = nullptr;
+    for (uint32 spawnId : item.spawnIds)
+    {
+        auto const bounds = bot->GetMap()->GetCreatureBySpawnIdStore().equal_range(spawnId);
+        for (auto itr = bounds.first; itr != bounds.second && !patrol; ++itr)
+            if (Creature* creature = itr->second; creature && creature->IsAlive() && !creature->IsInCombat() &&
+                                                  creature->GetDefaultMovementType() == WAYPOINT_MOTION_TYPE &&
+                                                  bot->GetExactDist(creature) <= PATROL_NEAR)
+                patrol = creature;
+    }
+    if (!patrol)
+        return false;
+    // One walk an item: refused or not there in time, it rests where it is.
+    uint32 const now = getMSTime();
+    if (_restItem != index)
+    {
+        _restItem = index;
+        _restSinceMs = now;
+        LOG_DEBUG("playerbots", "dungeon-run bot={} rest at hold item={} hold={:.0f} yd patrol={} {:.0f} yd",
+                  bot->GetName(), index, distance, patrol->GetName(), bot->GetExactDist(patrol));
+    }
+    if (getMSTimeDiff(_restSinceMs, now) >= WALK_MS)
+        return false;
+    return MoveTo(bot->GetMapId(), item.holdX, item.holdY, item.holdZ, false, false, false, false,
+                  MovementPriority::MOVEMENT_NORMAL) ||
+           (!bot->movespline->Finalized() && IsDuplicateMove(item.holdX, item.holdY, item.holdZ));
 }
 
 bool DungeonRunAdvanceAction::PatrolNotWalkedOff(DungeonRouteItem const& item, uint32 index, Unit* target)

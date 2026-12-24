@@ -159,6 +159,7 @@ private:
     bool GroupReady(std::string& reason, Player*& dead, Player*& fighting) const;
     bool GroupFighting() const;
     bool AtHold(DungeonRouteItem const& item) const;  // over the hold point, within the spot height tolerance
+    bool RestAtHold(DungeonRouteItem const& item, uint32 index);
     // clear=: its patrol is still near the pack or not walking away from it
     bool PatrolNotWalkedOff(DungeonRouteItem const& item, uint32 index, Unit* target);
     // The creature a gossip item talks to: in sight, or for an escort (until=) the one last seen, however far.
@@ -210,6 +211,8 @@ private:
     uint32 _stuckWindows = 0;        // stuck windows spent walking at the item before giving it up
     uint32 _holdRefusedItem = UINT32_MAX;  // hold item whose every way in has been refused since _holdRefusedSinceMs
     uint32 _holdRefusedSinceMs = 0;
+    uint32 _restItem = UINT32_MAX;  // item whose hold the leader walks back to for the rest (RestAtHold)
+    uint32 _restSinceMs = 0;
     // The member being watched for "held, not fighting", its health when the watch started, and since when.
     mutable ObjectGuid _heldWatched;
     mutable uint32 _heldWatchedPct = 0;
