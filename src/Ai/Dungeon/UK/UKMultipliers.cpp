@@ -152,10 +152,12 @@ float IngvarThePlundererMultiplier::GetValue(Action* action)
             // 开始前 0.5 秒左右起手的位移仍会有小段重叠，样本里未出现，先不臆造处理。
             if (!isTank)
             {
-                // A healer walking to a member out of reach goes straight through the cone. Nobody is hit by anything
-                // else for these 3 s, so the walk can wait (heroic-unified-2026-12-16 wfull762 realm 3: the priest had
-                // stepped out to 13 yd, turned round for the mage and took 24k).
-                if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+                // A healer walking to a member out of reach goes straight through the cone. Ingvar hits nobody else
+                // during the 3 s, so the walk can wait, unless it is too far off to get there (heroic-unified-2026-12-16
+                // wfull762 realm 3: the priest had stepped out to 13 yd, turned round for the mage and took 24k).
+                static constexpr float SMASH_CAST_RUN = 21.0f;  // 3 s at 7 yd/s
+                if (dynamic_cast<ReachPartyMemberToHealAction*>(action) &&
+                    bot->GetExactDist2d(boss) < kIngvarSmashConeRadius + SMASH_CAST_RUN)
                     return 0.0f;
 
                 static char const* const kSelfDisplacingMeleeActions[] = {

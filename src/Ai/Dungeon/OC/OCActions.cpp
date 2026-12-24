@@ -563,8 +563,8 @@ bool LeaveFrostbombAction::Execute(Event /*event*/)
             path.CalculatePath(x, y, ground, false);
             G3D::Vector3 const& end = path.GetActualEndPosition();
             if (!(path.GetPathType() & PATHFIND_NORMAL) ||
-                (path.GetPathType() & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH)) || !clear(end.x, end.y) ||
-                path.getPathLength() >= shortest)
+                (path.GetPathType() & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH | PATHFIND_NOT_USING_PATH)) ||
+                !clear(end.x, end.y) || path.getPathLength() >= shortest)
                 continue;
             shortest = path.getPathLength();
             spot.Relocate(end.x, end.y, end.z);

@@ -6,6 +6,7 @@
 
 #include "OCMultipliers.h"
 
+#include "CheckMountStateAction.h"
 #include "ChooseTargetActions.h"
 #include "DungeonRunActions.h"
 #include "EncounterHelpers.h"
@@ -76,6 +77,10 @@ float UromMultiplier::GetValue(Action* action)
         if ((dynamic_cast<LootAction*>(action) || dynamic_cast<OpenLootAction*>(action) ||
              (dynamic_cast<FollowAction*>(action) && !botAI->HasGameClientMaster())) &&
             !EncounterHelpers::GetDynamicObjectPositions(bot, 40.0f, SPELL_FROSTBOMB_UROM).empty())
+            return 0.0f;
+
+        // The mount cast stops the walk out of the ice.
+        if (dynamic_cast<CheckMountStateAction*>(action) && bot->HasAura(SPELL_FROSTBOMB_UROM))
             return 0.0f;
 
         // Time Bomb scales with missing health. Keep healing on the run without stopping the escape.
