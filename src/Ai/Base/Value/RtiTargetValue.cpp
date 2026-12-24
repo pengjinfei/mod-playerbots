@@ -536,7 +536,7 @@ static bool InFight(Player* member)
     if (!member->IsInCombat())
         return false;
     auto const& refs = member->GetCombatManager().GetPvECombatRefs();
-    return refs.empty() || std::any_of(refs.begin(), refs.end(), [member](auto const& ref)
+    return refs.empty() || member->GetCombatManager().HasPvPCombat() || std::any_of(refs.begin(), refs.end(), [member](auto const& ref)
     {
         Creature* other = ref.second->GetOther(member)->ToCreature();
         return !other || other->IsDungeonBoss() || !other->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
@@ -554,8 +554,8 @@ bool TrashCcGroupInCombat(Player* bot)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member != bot && member->IsAlive() && InFight(member) &&
-            member->GetMapId() == bot->GetMapId() && bot->GetDistance(member) < 100.0f)
+        if (member && member != bot && member->IsAlive() && member->IsInMap(bot) &&
+            bot->GetDistance(member) < 100.0f && InFight(member))
             return true;
     }
     return false;

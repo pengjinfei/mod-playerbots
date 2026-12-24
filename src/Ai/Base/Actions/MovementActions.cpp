@@ -1303,28 +1303,36 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance)
     G3D::Vector3 endPos = path.GetPath().back();
     // The core leaves the path whole when its start cannot see down it, round a bend or over a slope, and a caster
     // walked up to the mob itself (Pit of Saron tunnel, r79 lfull793 realm 7). Stop at the first spot on the way in
-    // range and in sight; melee has nothing to gain from it.
+    // range and in sight.
     G3D::Vector3 const goal(tx, ty, tz);
-    if (shortenTo > 10.0f && (endPos - goal).length() < shortenTo - 3.0f)
+    bool const whole = shortenTo > 10.0f && (endPos - goal).length() < shortenTo - 3.0f;
+    if (whole)
     {
+        // The third yard in a row, as in WalkIntoSight: at the very edge a yard moved by the target breaks the cast.
         Movement::PointsArray const& points = path.GetPath();
-        bool found = false;
-        for (std::size_t i = 1; i < points.size() && !found; ++i)
+        uint32 seen = 0;
+        for (std::size_t i = 1; i < points.size() && seen < 3; ++i)
         {
             G3D::Vector3 const leg = points[i] - points[i - 1];
-            for (float along = 0.0f; along < leg.length() && !found; along += 2.0f)
+            for (float along = 0.0f; along < leg.length() && seen < 3; along += 1.0f)
             {
                 G3D::Vector3 const spot = points[i - 1] + leg.direction() * along;
-                found = (spot - goal).length() <= shortenTo && target->IsWithinLOS(spot.x, spot.y, spot.z);
-                if (found)
+                bool const sees = (spot - goal).length() <= shortenTo &&
+                                  bot->GetMap()->isInLineOfSight(spot.x, spot.y, spot.z + bot->GetCollisionHeight(),
+                                                                 tx, ty, tz + target->GetCollisionHeight(),
+                                                                 bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS,
+                                                                 VMAP::ModelIgnoreFlags::Nothing);
+                seen = sees ? seen + 1 : 0;
+                if (seen == 3)
                     endPos = spot;
             }
         }
-        LOG_DEBUG("playerbots", "reach-shorten bot={} action={} target={} range={:.1f} found={} stop={:.1f}",
-                  bot->GetName(), getName(), target->GetName(), shortenTo, found, (endPos - goal).length());
     }
     bool const moved = MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
                               MovementPriority::MOVEMENT_COMBAT, true);
+    if (whole && moved)
+        LOG_DEBUG("playerbots", "reach-shorten bot={} action={} target={} range={:.1f} stop={:.1f}", bot->GetName(),
+                  getName(), target->GetName(), shortenTo, (endPos - goal).length());
     if (target->GetEntry() == INGVAR_THE_PLUNDERER_ENTRY)
     {
         LOG_DEBUG("playerbots", "Ingvar diagnostic: reach-melee bot={} moved={} bot_dist={:.2f} "
