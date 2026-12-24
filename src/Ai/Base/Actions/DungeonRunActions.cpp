@@ -2864,6 +2864,7 @@ void DungeonRunAdvanceAction::ReleaseGroup()
     }
     _heldForPull = false;
     _returningToHold = false;
+    _restItem = UINT32_MAX;
     _backtracking = false;
     _backtrackWaitSinceMs = 0;
     _backtrackItem = UINT32_MAX;
@@ -2970,7 +2971,13 @@ bool DungeonRunAdvanceAction::RestAtHold(DungeonRouteItem const& item, uint32 in
     }
     if (!patrol)
         return false;
-    // One walk an item: refused or not there in time, it rests where it is.
+    // The bodies first: looting walks up to 15 yd and would take it back up from the hold.
+    if (AI_VALUE(bool, "has available loot"))
+    {
+        _restItem = UINT32_MAX;
+        return false;
+    }
+    // One walk a rest (ReleaseGroup ends it): refused or not there in time, it rests where it is.
     uint32 const now = getMSTime();
     if (_restItem != index)
     {
@@ -2981,9 +2988,11 @@ bool DungeonRunAdvanceAction::RestAtHold(DungeonRouteItem const& item, uint32 in
     }
     if (getMSTimeDiff(_restSinceMs, now) >= WALK_MS)
         return false;
+    // A move still on its clock, this one or the fight's last, refuses the next: wait it out, not sit down in between.
+    // Not told by IsDuplicateMove alone, which compares with the ground's height, not the route's.
     return MoveTo(bot->GetMapId(), item.holdX, item.holdY, item.holdZ, false, false, false, false,
                   MovementPriority::MOVEMENT_NORMAL) ||
-           (!bot->movespline->Finalized() && IsDuplicateMove(item.holdX, item.holdY, item.holdZ));
+           IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL);
 }
 
 bool DungeonRunAdvanceAction::PatrolNotWalkedOff(DungeonRouteItem const& item, uint32 index, Unit* target)
