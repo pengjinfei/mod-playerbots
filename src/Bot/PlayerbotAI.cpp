@@ -437,6 +437,9 @@ bool PlayerbotAI::InNavmeshWater(float beside) const
     return between <= bot->GetPositionZ() + 0.5f;
 }
 
+// Kept in _airborneChecks: in the air by a jump, a knockback or a mount since it last stood on a floor.
+static constexpr uint8 THROWN = 0x80;
+
 void PlayerbotAI::UpdateGravity(uint32 elapsed)
 {
     static constexpr uint32 GRAVITY_CHECK_MS = 500;
@@ -449,6 +452,7 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     static constexpr float NAVMESH_FLOOR_BESIDE = 2.0f;  // sideways, where the collision model has no floor at all
     static constexpr float NAVMESH_FLOOR_RETURN = 6.0f;  // and a polygon this far is walked back to instead of falling
     static constexpr float NAVMESH_FLOOR_SUNK = 12.0f;   // ...this far above or below
+    static constexpr uint8 AIRBORNE_COUNT = 0x7F;        // _airborneChecks: the count, and above it THROWN
     static constexpr float NAVMESH_HOLE_DEPTH = 30.0f;   // a floor this far below a standing bot is a hole's bottom
     _gravityCheckMs += elapsed;
     if (_gravityCheckMs < GRAVITY_CHECK_MS)
@@ -489,11 +493,11 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         bot->GetVehicle() || bot->HasUnitMovementFlag(MOVEMENTFLAG_HOVER) || !bot->movespline->Finalized() ||
         bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
     {
-        _airborneChecks = 0;
+        _airborneChecks &= THROWN;
         // Off a drake that dies in the air as well: the core leaves its rider at that height (Oculus, r6 realm 6).
         if (bot->GetVehicle() || bot->GetTransport() || bot->IsInFlight() || bot->IsFlying() || bot->CanFly() ||
             bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
-            _thrown = true;
+            _airborneChecks = THROWN;
         return;
     }
     float const ground = bot->GetMapHeight(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), true,
@@ -501,7 +505,6 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     if (ground <= INVALID_HEIGHT || bot->GetPositionZ() - ground < AIRBORNE_HEIGHT)
     {
         _airborneChecks = 0;
-        _thrown = false;
         // Landed. A client clears the falling flags with its landing packet; MoveFall sets them on a player and
         // nothing clears them for a bot, so it counted as moving for good and every spell with a cast time was
         // refused - the priest, shaman and paladin could not resurrect anyone after Telestra (run 1825).
@@ -514,9 +517,9 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         return;
     }
     // Two checks in a row, so a move that just ended and is about to be followed by the next one is not cut short.
-    if (++_airborneChecks < 2)
+    if ((++_airborneChecks & AIRBORNE_COUNT) < 2)
         return;
-    _airborneChecks = 0;
+    _airborneChecks &= THROWN;
     bool deepHole = false;
     // Walkable floor on the navmesh right under the bot: a hole in the collision model, not air. The Nexus has one
     // at (677.9,-141.4) before Anomalus, no collision floor from z -26 down to -67 where the navmesh and the rest of
@@ -591,7 +594,7 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     // Walked there, over a dry floor far below: a bridge that neither the collision model nor the navmesh has. All 8
     // members that stopped on the middle of the Oculus' first bridge fell 250 yd to its bottom, and one of them never
     // came back (hfull783 realm 8). A bot that a jump, a knockback or a lost drake left there does fall.
-    if (deepHole && !_thrown)
+    if (deepHole && !_airborneChecks)
     {
         LOG_DEBUG("playerbots", "gravity bot={} walked onto no floor, stays at z={:.1f} over z={:.1f} at "
                   "({:.1f},{:.1f}) map={}", bot->GetName(), bot->GetPositionZ(), ground, bot->GetPositionX(),
@@ -1861,7 +1864,7 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
 
             // Unit* currentTarget = GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
             // Bots are client-controlled players, so opt past the guard that protects real clients.
-            _thrown = true;
+            _airborneChecks = THROWN;
             bot->GetMotionMaster()->MoveKnockbackFrom(bot->GetPositionX() - vcos, bot->GetPositionY() - vsin,
                                                       horizontalSpeed, verticalSpeed, true);
 
