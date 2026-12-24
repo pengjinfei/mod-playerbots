@@ -528,9 +528,25 @@ uint32 TrashCcIconAgeMs(PlayerbotAI* botAI, uint8 icon)
     return target ? getMSTimeDiff(entry.firstSeen, now) : 0;
 }
 
+// Something that hits and cannot be fought is not a fight: a Collapsing Icicle that fell on the tank put it in combat
+// between two packs, the kill order set the skull on the next pack and the priest went to help kill it, alone (Pit of
+// Saron tunnel, r79 lfull793 realm 7). A boss out of reach for a phase still is one.
+static bool InFight(Player* member)
+{
+    if (!member->IsInCombat())
+        return false;
+    auto const& refs = member->GetCombatManager().GetPvECombatRefs();
+    return refs.empty() || std::any_of(refs.begin(), refs.end(), [member](auto const& ref)
+    {
+        Creature* other = ref.second->GetOther(member)->ToCreature();
+        return !other || other->IsDungeonBoss() || !other->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
+               !other->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE);
+    });
+}
+
 bool TrashCcGroupInCombat(Player* bot)
 {
-    if (bot->IsInCombat())
+    if (InFight(bot))
         return true;
     Group* group = bot->GetGroup();
     if (!group)
@@ -538,7 +554,7 @@ bool TrashCcGroupInCombat(Player* bot)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member != bot && member->IsAlive() && member->IsInCombat() &&
+        if (member && member != bot && member->IsAlive() && InFight(member) &&
             member->GetMapId() == bot->GetMapId() && bot->GetDistance(member) < 100.0f)
             return true;
     }
