@@ -395,7 +395,11 @@ bool TrashCcMarkAction::AdvanceKillOrder(Group* group)
         return true;
     }
 
-    // Finish engaged enemies before starting a fresh fight with a sapped bystander.
+    // Finish engaged enemies before starting a fresh fight with a sapped bystander, and those the others may reach before
+    // those past their leash to the tank: the skull went to one sapped 47 yd out with a shackled one 12 yd away, and the
+    // group stood 22 to 41 s until the Shackle ran out (6 of 220 heroic runs, Pit of Saron and Utgarde Keep).
+    auto const Rank = [&](Unit* unit)
+    { return (unit->IsInCombat() ? 2 : 0) + (bot->GetExactDist(unit) <= botAI->GetRange("heal") ? 1 : 0); };
     for (uint8 icon : {TRASH_CC_ICON_CROSS, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_MOON, TRASH_CC_ICON_TRIANGLE})
     {
         Unit* unit = TrashCcIconUnit(botAI, icon);
@@ -408,8 +412,8 @@ bool TrashCcMarkAction::AdvanceKillOrder(Group* group)
             break;
         }
 
-        // Keep the release order (Sap, Hex, Polymorph, Shackle) within each combat state.
-        if (!best || (unit->IsInCombat() && !best->IsInCombat()))
+        // Keep the release order (Sap, Hex, Polymorph, Shackle) among equals.
+        if (!best || Rank(unit) > Rank(best))
             best = unit;
     }
 
