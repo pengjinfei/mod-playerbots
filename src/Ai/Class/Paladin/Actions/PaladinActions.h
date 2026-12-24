@@ -166,6 +166,9 @@ class CastHammerOfTheRighteousAction : public CastMeleeSpellAction
 {
 public:
     CastHammerOfTheRighteousAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "hammer of the righteous") {}
+
+    Unit* GetTarget() override;
+    bool Execute(Event event) override;
 };
 
 class CastPurifyPoisonAction : public CastCureSpellAction

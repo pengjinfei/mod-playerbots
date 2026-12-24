@@ -126,7 +126,7 @@ float PaletressShieldMultiplier::GetValue(Action* action)
         return 0.0f;
 
     if (CastSpellAction* spell = dynamic_cast<CastSpellAction*>(action))
-        if (spell->GetTargetName() == "current target" && current == boss)
+        if (spell->GetTargetName() == "current target" && (current == boss || spell->GetTarget() == boss))
             return 0.0f;
 
     return 1.0f;
@@ -141,8 +141,10 @@ float ToCHeroismMultiplier::GetValue(Action* action)
     // It went on the argent trash at ~330 s (10 min cooldown), so it was never up for the ~55 s Memory phase, where
     // random Holy Smites and the Memory's spells kill non-tanks (toc-1208b..i: 6 of 28 Paletress fights had deaths).
     Unit* target = AI_VALUE(Unit*, "current target");
+    // The Black Knight's third phase, a ghost whose Death's Bite stacks on everyone, is the one that kills: 6 of the 12
+    // Trial runs with a death in 106. Cast at the pull it covered only the first 8 s of that phase's 22.
     if (target && target->GetEntry() == NPC_BLACK_KNIGHT)
-        return 1.0f;
+        return target->GetDisplayId() == DISPLAY_BLACK_KNIGHT_GHOST ? 1.0f : 0.0f;
 
     return IsPaletressMemoryPhase(botAI, bot) ? 1.0f : 0.0f;
 }

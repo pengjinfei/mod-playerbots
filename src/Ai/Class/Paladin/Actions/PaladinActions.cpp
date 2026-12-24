@@ -19,10 +19,13 @@
 #include "PaladinHelper.h"
 #include "Pet.h"
 #include "Playerbots.h"
+#include "RtiTargetValue.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
 #include "Spell.h"
 #include "SpellMgr.h"
+#include "Strategy.h"
+#include "TargetValue.h"
 #include "Timer.h"
 
 bool CastConsecrationAction::isUseful()
@@ -112,6 +115,45 @@ bool CastHandOfFreedomOnPartyAction::isUseful()
 
     return CastBuffSpellAction::isUseful() &&
            !ai::paladin::HasAnyPaladinHandFromCaster(target, bot);
+}
+
+// With its target out of reach the tank still has the global cooldown for what stands at its feet: two protectors just
+// taunted off the priest went unhit for 3.5 s while the tank walked to a golem on the mage, his next heal took them
+// back and they killed him (Halls of Stone, lpass771 realm 8). The one it holds by the least threat first.
+Unit* CastHammerOfTheRighteousAction::GetTarget()
+{
+    Unit* target = CastMeleeSpellAction::GetTarget();
+    if (!target || bot->IsWithinMeleeRange(target))
+        return target;
+
+    // The crowd control multiplier lets a spell's own target through, so a controlled add is skipped here.
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::TankTarget);
+    Unit* weakest = nullptr;
+    float least = 0.0f;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* add = botAI->GetUnit(guid);
+        if (!add || !add->IsAlive() || add->GetVictim() != bot || !add->CanHaveThreatList() ||
+            !bot->IsWithinMeleeRange(add) || exclusions.contains(guid) || TrashCcIncapacitated(add, bot))
+            continue;
+        float const threat = add->GetThreatMgr().GetThreat(bot);
+        if (!weakest || threat < least)
+        {
+            weakest = add;
+            least = threat;
+        }
+    }
+    return weakest ? weakest : target;
+}
+
+bool CastHammerOfTheRighteousAction::Execute(Event event)
+{
+    Unit* target = GetTarget();
+    bool const cast = CastMeleeSpellAction::Execute(event);
+    if (cast && target && target != CastMeleeSpellAction::GetTarget())
+        LOG_DEBUG("playerbots", "paladin-hammer-held bot={} add={} entry={}", bot->GetName(),
+                  target->GetGUID().GetCounter(), target->GetEntry());
+    return cast;
 }
 
 Unit* CastRighteousDefenseAction::GetTarget()

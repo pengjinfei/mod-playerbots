@@ -490,6 +490,8 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
     {
         _airborneChecks = 0;
+        if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE)
+            _thrown = true;
         return;
     }
     float const ground = bot->GetMapHeight(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), true,
@@ -497,6 +499,7 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     if (ground <= INVALID_HEIGHT || bot->GetPositionZ() - ground < AIRBORNE_HEIGHT)
     {
         _airborneChecks = 0;
+        _thrown = false;
         // Landed. A client clears the falling flags with its landing packet; MoveFall sets them on a player and
         // nothing clears them for a bot, so it counted as moving for good and every spell with a cast time was
         // refused - the priest, shaman and paladin could not resurrect anyone after Telestra (run 1825).
@@ -512,6 +515,7 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
     if (++_airborneChecks < 2)
         return;
     _airborneChecks = 0;
+    bool deepHole = false;
     // Walkable floor on the navmesh right under the bot: a hole in the collision model, not air. The Nexus has one
     // at (677.9,-141.4) before Anomalus, no collision floor from z -26 down to -67 where the navmesh and the rest of
     // the group stand at -26, and the tank fell through to -68 and stayed there (run 1942).
@@ -534,12 +538,11 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
         // -25, and a member stood off the navmesh edge there and fell (run 2193).
         // Not a hole over water: the shaft below Hadronox ends in the pool of Anub'arak's cavern, and the group that
         // jumped into it was held at its rim (Azjol-Nerub, run 2198).
-        bool const deepHole = bot->GetPositionZ() - ground > NAVMESH_HOLE_DEPTH &&
-                              !bot->HasUnitMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR) &&
-                              bot->GetMap()->GetLiquidData(bot->GetPhaseMask(), bot->GetPositionX(),
-                                                           bot->GetPositionY(), ground + 1.0f,
-                                                           bot->GetCollisionHeight(), {}).Status ==
-                                  LIQUID_MAP_NO_WATER;
+        deepHole = bot->GetPositionZ() - ground > NAVMESH_HOLE_DEPTH &&
+                   !bot->HasUnitMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR) &&
+                   bot->GetMap()->GetLiquidData(bot->GetPhaseMask(), bot->GetPositionX(), bot->GetPositionY(),
+                                                ground + 1.0f, bot->GetCollisionHeight(), {}).Status ==
+                       LIQUID_MAP_NO_WATER;
         bool const noFloor = std::fabs(ground - terrain) < 0.1f || deepHole;
         float const under = noFloor ? NAVMESH_FLOOR_BESIDE : NAVMESH_FLOOR_UNDER;
         if (dtStatusSucceed(query->findNearestPoly(point, extents, &filter, &poly, closest)) && poly &&
@@ -581,6 +584,16 @@ void PlayerbotAI::UpdateGravity(uint32 elapsed)
                   bot->GetName(), bot->GetPositionZ(), overhead, bot->GetPositionX(), bot->GetPositionY());
         bot->GetMotionMaster()->MovePoint(0, bot->GetPositionX(), bot->GetPositionY(), overhead,
                                           FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true, MOTION_SLOT_CONTROLLED);
+        return;
+    }
+    // Walked there, over a dry floor far below: a bridge that neither the collision model nor the navmesh has. All 8
+    // members that stopped on the middle of the Oculus' first bridge fell 250 yd to its bottom, and one of them never
+    // came back (hfull783 realm 8). A bot thrown there by a jump or a knockback does fall.
+    if (deepHole && !_thrown)
+    {
+        LOG_DEBUG("playerbots", "gravity bot={} walked onto no floor, stays at z={:.1f} over z={:.1f} at "
+                  "({:.1f},{:.1f}) map={}", bot->GetName(), bot->GetPositionZ(), ground, bot->GetPositionX(),
+                  bot->GetPositionY(), bot->GetMapId());
         return;
     }
     // Water under the bot: come down on its surface, not on the bottom. Two bots that sank to the floor of the pool

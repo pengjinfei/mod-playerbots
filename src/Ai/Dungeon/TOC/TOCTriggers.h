@@ -79,6 +79,9 @@ enum TocC_IDs
 
     NPC_BLACK_KNIGHT                = 35451,
 
+    // The Black Knight in his third phase
+    DISPLAY_BLACK_KNIGHT_GHOST      = 21300,
+
     NPC_JAEREN                      = 35004,  // Horde
     NPC_ARELAS                      = 35005,  // Alliance
     NPC_RISEN_JAEREN                = 35545,
