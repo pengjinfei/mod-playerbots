@@ -357,10 +357,12 @@ bool TrashCcMarkAction::AdvanceKillOrder(Group* group)
         if (!unit || !unit->IsAlive() || !unit->IsCreature() || TrashCcIncapacitated(unit, bot))
             continue;
 
+        // A cross on one awake in the fight means nothing any more, Sap only lands out of combat: the skull went to a
+        // Ranger 21 yd out with a Berserker nobody had sapped in the tank's face (Nexus heroic, lfull841 realm 6).
         bool ccIcon = false;
         for (uint8 icon : { TRASH_CC_ICON_MOON, TRASH_CC_ICON_SQUARE, TRASH_CC_ICON_CROSS,
                             TRASH_CC_ICON_TRIANGLE })
-            if (group->GetTargetIcon(icon) == guid)
+            if (group->GetTargetIcon(icon) == guid && !(icon == TRASH_CC_ICON_CROSS && unit->IsInCombat()))
                 ccIcon = true;
         if (ccIcon)
             continue;
@@ -436,6 +438,8 @@ constexpr float kSapAlertMargin = 2.0f;  // facing drift and the overshoot of a 
 constexpr float kSapPathStep = 1.5f;
 constexpr float kSapFoeRangeTarget = 40.0f;
 constexpr float kSapFoeRangeBot = 30.0f;
+// From the first tick without a way in. Not less: 7 of 54 landed saps took 33 to 38 s to their Distract (Utgarde Keep).
+constexpr uint32 kSapWaitMs = 45 * IN_MILLISECONDS;
 constexpr float kSapStageDist = 19.0f;   // waiting spot short of the pack: Distract (29 yd) still lands 9 yd past the target
 constexpr float kDistractRange = 29.0f;
 constexpr float kDistractRadius = 10.0f;            // Spell.dbc 1725 effect radius
@@ -698,6 +702,15 @@ bool TrashCcSapAction::Execute(Event /*event*/)
             noDistract = "refused";
             break;
         }
+    }
+
+    // Still no way in: back to the group. The leader gives a control up after 25 s, but counts only once everyone is at
+    // the gathering point; held here 37 yd off it, the two waited for each other until the run was aborted (Ahn'kahet
+    // heroic, hfull841 realm 8).
+    if (beforePull && TrashCcIconAgeMs(botAI, TRASH_CC_ICON_CROSS) >= kSapWaitMs)
+    {
+        trace("gave-up", foes.size(), std::string(" distract=") + noDistract);
+        return false;
     }
 
     // Too far to Distract past the target: close in to a hidden spot short of the pack - on the line to it, or a

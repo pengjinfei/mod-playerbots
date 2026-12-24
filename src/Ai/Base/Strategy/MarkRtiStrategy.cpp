@@ -50,7 +50,9 @@ void TrashCcPullStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValu
         if (!unit)
             continue;
 
-        if (type == TargetValueExclusionType::TankTarget && !TrashCcIncapacitated(unit, bot))
+        // One marked for Sap and awake in the fight cannot be sapped any more: an ordinary mob to the others as well.
+        if ((type == TargetValueExclusionType::TankTarget || (icon == TRASH_CC_ICON_CROSS && unit->IsInCombat())) &&
+            !TrashCcIncapacitated(unit, bot))
             continue;
 
         exclusions.insert(unit->GetGUID());

@@ -10,6 +10,7 @@
 #include "Log.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RtiTargetValue.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
@@ -71,8 +72,9 @@ bool CrowdControlProtectionMultiplier::IsCrowdControlIconTarget(Unit* unit) cons
     if (!group)
         return false;
 
+    // Sap only lands out of combat: a cross on one in the fight protects nothing. One still sapped has the aura.
     for (uint8 icon : kCcIcons)
-        if (group->GetTargetIcon(icon) == unit->GetGUID())
+        if (group->GetTargetIcon(icon) == unit->GetGUID() && !(icon == TRASH_CC_ICON_CROSS && unit->IsInCombat()))
             return true;
 
     return false;
