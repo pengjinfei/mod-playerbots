@@ -89,12 +89,14 @@ public:
         float old_threat = old_unit->GetThreatMgr().GetThreat(bot);
         float new_dis = bot->GetDistance(new_unit);
         float old_dis = bot->GetDistance(old_unit);
-        // hasAggro? -> withinMelee? -> threat
+        // not held? -> slipping? -> withinMelee? -> distance, or threat within melee
         if (GetIntervalLevel(new_unit) != GetIntervalLevel(old_unit))
             return GetIntervalLevel(new_unit) > GetIntervalLevel(old_unit);
 
+        // Held but none in reach: walk to the nearest. The least threat picked an elemental 22 yd out, past the leash to
+        // the healer, and the tank stood 7 s with a caster 8 yd away (Ahn'kahet heroic, hpass841 realm 5).
         int32_t interval = GetIntervalLevel(new_unit);
-        if (interval >= 2)
+        if (interval >= 2 || (interval == 0 && bot->GetMap()->IsNonRaidDungeon()))
             return new_dis < old_dis;
 
         return new_threat < old_threat;
