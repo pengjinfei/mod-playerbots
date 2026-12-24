@@ -138,6 +138,15 @@ bool PullTargetWalksOff(Player* bot, Unit* target)
     return bot->GetExactDist(end.x, end.y, end.z) > bot->GetExactDist(target);
 }
 
+bool PullApproachUnderWay(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    MotionMaster* motion = bot->GetMotionMaster();
+    return bot->isMoving() && motion->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
+        motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE &&
+        botAI->GetAiObjectContext()->GetValue<LastMovement&>("last movement")->Get().issuer == "reach pull";
+}
+
 bool PullStartAction::Execute(Event event)
 {
     PullStrategy* strategy = PullStrategy::Get(botAI);
@@ -286,12 +295,9 @@ bool PullEndAction::Execute(Event /*event*/)
     if (pullTarget && context->GetValue<Unit*>("current target")->Get() == pullTarget)
         context->GetValue<Unit*>("current target")->Set(nullptr);
 
-    // A timed-out approach can otherwise run on into the next pack while the group waits behind. In combat too: a small
-    // one hit on the way kept the tank walking 40 yd on after the patrol (Nexus pack 1640, hfull791 realm 3).
-    if ((!pullTarget || !pullTarget->IsInCombat()) && !bot->movespline->Finalized() &&
-        strategy->OwnsApproach(bot->movespline->GetId()) &&
-        bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
-        bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
+    // A timed-out approach can otherwise run on into the next pack while the group waits behind. In combat too: with
+    // a small one on it the tank walked 25 yd on after the pull had ended (Nexus pack 1640, hfull791 realm 3).
+    if ((!pullTarget || !pullTarget->IsInCombat()) && PullApproachUnderWay(botAI))
     {
         bot->StopMoving();
         LastMovement& last = AI_VALUE(LastMovement&, "last movement");
@@ -336,17 +342,7 @@ bool ReachPullAction::Execute(Event /*event*/)
     if (!target || !strategy)
         return false;
 
-    float const reachDistance = GetPullReachDistance(bot, target, strategy);
-    LastMovement const& last = AI_VALUE(LastMovement&, "last movement");
-    uint32 const recorded = last.msTime;
-    uint32 const before = bot->movespline->GetId();
-    if (!ReachCombatTo(target, reachDistance))
-        return false;
-
-    // A step back onto the navmesh can also start a spline but does not record an approach.
-    if (last.msTime != recorded && last.issuer == getName() && bot->movespline->GetId() != before)
-        strategy->RememberApproach(bot->movespline->GetId());
-    return true;
+    return ReachCombatTo(target, GetPullReachDistance(bot, target, strategy));
 }
 
 bool ReachPullAction::isUseful()

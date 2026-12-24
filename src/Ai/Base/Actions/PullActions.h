@@ -50,6 +50,8 @@ private:
 
 // A patrol not in the fight yet whose walk ends farther from the bot than it is now.
 bool PullTargetWalksOff(Player* bot, Unit* target);
+// The bot is on its way on "reach pull". By the issuer, not the spline: a slow on the way starts a new spline.
+bool PullApproachUnderWay(PlayerbotAI* botAI);
 
 class PullStartAction : public Action
 {

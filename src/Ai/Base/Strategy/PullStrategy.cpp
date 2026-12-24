@@ -160,7 +160,7 @@ void PullStrategy::RequestPull(Unit* target, bool resetTime)
     pendingToStart = true;
     if (resetTime)
     {
-        approach.reset();
+        walkOffTicks = 0;
         pullStartTime = time(nullptr);
         engageMs = 0;
     }
@@ -170,7 +170,7 @@ void PullStrategy::OnPullStarted() { pendingToStart = false; }
 
 void PullStrategy::OnPullEnded()
 {
-    approach.reset();
+    walkOffTicks = 0;
     pullStartTime = 0;
     engageMs = 0;
     pendingToStart = false;

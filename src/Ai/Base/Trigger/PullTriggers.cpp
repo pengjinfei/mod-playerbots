@@ -15,7 +15,6 @@
 
 #include "PullTriggers.h"
 #include "Group.h"
-#include "MoveSpline.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
@@ -125,8 +124,9 @@ bool PullEndTrigger::IsActive()
     // Walked off while I was on my way to it: ReachPull does not set out after such a patrol, but one asked for as it
     // stood at the turn of its walk sent the tank 67 yd after it, past a pack never pulled, which then came on the
     // mage from behind (Nexus pack 1640, heroic-unified-2026-12-16 hfull791 realm 3; hfull761 realm 3 the same).
-    if (strategy->OwnsApproach(bot->movespline->GetId()) && bot->GetExactDist(target) > strategy->GetRange() &&
-        PullTargetWalksOff(bot, target))
+    // A player who gave the order sees the patrol leave and decides for himself.
+    if (strategy->WalkedOff(!botAI->HasGameClientMaster() && PullApproachUnderWay(botAI) &&
+                            bot->GetExactDist(target) > strategy->GetRange() && PullTargetWalksOff(bot, target)))
         return end("walked-off");
 
     time_t const secondsSincePullStarted = time(nullptr) - strategy->GetPullStartTime();
