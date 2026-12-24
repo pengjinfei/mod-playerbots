@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "EncounterHelpers.h"
+#include "InstanceScript.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
@@ -218,6 +219,15 @@ GameObject* SkadiNearestLauncher(Player* bot)
     return launcher;
 }
 
+// After a reset a new Grauf waits at the far end; the carriers stood at the launchers for good and the group never
+// gathered to start again (hpass821 realm 7).
+bool SkadiHarpoonReady(Player* bot)
+{
+    InstanceScript const* instance = bot->GetInstanceScript();
+    return instance && instance->GetData(DATA_SKADI_THE_RUTHLESS) == IN_PROGRESS &&
+           bot->HasItemCount(ITEM_HARPOON, 1) && bot->FindNearestCreature(NPC_GRAUF, 250.0f, true);
+}
+
 bool SkadiCarrierWaitsForTank(Player* bot)
 {
     GameObject* launcher = SkadiNearestLauncher(bot);
@@ -387,5 +397,5 @@ bool SkadiHarpoonPickupTrigger::IsActive()
 
 bool SkadiHarpoonLaunchTrigger::IsActive()
 {
-    return bot->HasItemCount(ITEM_HARPOON, 1) && bot->FindNearestCreature(NPC_GRAUF, 250.0f, true);
+    return SkadiHarpoonReady(bot);
 }

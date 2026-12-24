@@ -13,6 +13,7 @@
 enum UtgardePinnacleIDs
 {
     // Skadi the Ruthless
+    DATA_SKADI_THE_RUTHLESS         = 2, // instance data, utgarde_pinnacle.h
     SPELL_FREEZING_CLOUD_N          = 47579,
     SPELL_FREEZING_CLOUD_H          = 60020,
     // Grauf's breath pass: the periodic aura on him names the side. The left pass freezes the half with y >= -511,
@@ -92,6 +93,7 @@ const Position GRAUF_HOVER_POSITION = Position(521.9f, -545.3f, 117.4f);
 // The launchers stand where the gauntlet adds spawn: a carrier who walks there ahead of the tank dies alone
 // (12-11 b1 8/8 runs, b2 5/8, 40-86 yd from the tank). It stays with the group until the tank is near its launcher.
 GameObject* SkadiNearestLauncher(Player* bot);
+bool SkadiHarpoonReady(Player* bot);
 bool SkadiCarrierWaitsForTank(Player* bot);
 
 // Gauntlet: the first wave stands spread along the whole corridor and walking through it pulls several packs onto

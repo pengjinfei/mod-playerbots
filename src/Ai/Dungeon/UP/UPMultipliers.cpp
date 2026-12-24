@@ -20,10 +20,10 @@ float SkadiMultiplier::GetValue(Action* action)
 {
     // A bot carrying a harpoon stays at the launcher until it fires; only the freezing cloud may move it. While it
     // waits for the tank to reach the launchers it moves with the group as usual.
-    if (bot->HasItemCount(ITEM_HARPOON, 1) && dynamic_cast<MovementAction*>(action) &&
+    if (dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<SkadiHarpoonLaunchAction*>(action) && !dynamic_cast<AvoidFreezingCloudAction*>(action) &&
         !dynamic_cast<SkadiBreathSideAction*>(action) &&
-        bot->FindNearestCreature(NPC_GRAUF, 250.0f, true) && !SkadiCarrierWaitsForTank(bot))
+        SkadiHarpoonReady(bot) && !SkadiCarrierWaitsForTank(bot))
         return 0.0f;
 
     // While holding back (SkadiHoldsBack) only the cloud, breath and harpoon moves still go.
