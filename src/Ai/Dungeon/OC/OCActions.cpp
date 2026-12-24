@@ -8,12 +8,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "EncounterHelpers.h"
 #include "InstanceScript.h"
 #include "LastSpellCastValue.h"
 #include "OCTriggers.h"
+#include "PathGenerator.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 
@@ -540,24 +542,34 @@ bool LeaveFrostbombAction::Execute(Event /*event*/)
         return std::none_of(patches.begin(), patches.end(),
                             [x, y](Position const& patch) { return patch.GetExactDist2d(x, y) < CLEAR_OF_PATCH; });
     };
-    for (float distance = 5.0f; distance <= 50.0f; distance += 5.0f)
+    // Walked, not straight: the ring curves round a hole, and between two patches every straight line out ends at the
+    // edge of it (heroic-unified-2026-12-16 hfull762 realm 2: 17 refusals in a row, the rogue died where it stood).
+    Position spot;
+    float shortest = std::numeric_limits<float>::max();
+    for (float distance = 5.0f; distance <= 50.0f && distance < shortest; distance += 5.0f)
         for (uint8 step = 0; step < 12; ++step)
         {
             float const angle = step * float(M_PI) / 6.0f;
-            float x = bot->GetPositionX() + std::cos(angle) * distance;
-            float y = bot->GetPositionY() + std::sin(angle) * distance;
-            float z = bot->GetPositionZ();
+            float const x = bot->GetPositionX() + std::cos(angle) * distance;
+            float const y = bot->GetPositionY() + std::sin(angle) * distance;
+            float const z = bot->GetPositionZ();
             if (!clear(x, y))
                 continue;
             // Off the ring is 100 yd of air.
             float const ground = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, z + 2.0f, true, 6.0f);
             if (ground <= INVALID_HEIGHT || std::fabs(ground - z) > 3.0f)
                 continue;
-            if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                               bot->GetPositionZ(), x, y, z) &&
-                clear(x, y) && MoveTo(bot->GetMapId(), x, y, z, false, false, false, true,
-                                      MovementPriority::MOVEMENT_FORCED))
-                return true;
+            PathGenerator path(bot);
+            path.CalculatePath(x, y, ground, false);
+            G3D::Vector3 const& end = path.GetActualEndPosition();
+            if (!(path.GetPathType() & PATHFIND_NORMAL) ||
+                (path.GetPathType() & (PATHFIND_INCOMPLETE | PATHFIND_NOPATH)) || !clear(end.x, end.y) ||
+                path.getPathLength() >= shortest)
+                continue;
+            shortest = path.getPathLength();
+            spot.Relocate(end.x, end.y, end.z);
         }
-    return false;
+    return shortest < std::numeric_limits<float>::max() &&
+           MoveTo(bot->GetMapId(), spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), false, false, false,
+                  true, MovementPriority::MOVEMENT_FORCED);
 }

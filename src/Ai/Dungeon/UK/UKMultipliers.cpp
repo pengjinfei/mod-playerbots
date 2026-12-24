@@ -10,6 +10,7 @@
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "ReachTargetActions.h"
 #include "ThreatHelpers.h"
 #include "UKActions.h"
 #include "UKTriggers.h"
@@ -151,6 +152,12 @@ float IngvarThePlundererMultiplier::GetValue(Action* action)
             // 开始前 0.5 秒左右起手的位移仍会有小段重叠，样本里未出现，先不臆造处理。
             if (!isTank)
             {
+                // A healer walking to a member out of reach goes straight through the cone. Nobody is hit by anything
+                // else for these 3 s, so the walk can wait (heroic-unified-2026-12-16 wfull762 realm 3: the priest had
+                // stepped out to 13 yd, turned round for the mage and took 24k).
+                if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+                    return 0.0f;
+
                 static char const* const kSelfDisplacingMeleeActions[] = {
                     "killing spree",   // 51690，5 次瞬移连击，期间不可操控
                     "charge",
