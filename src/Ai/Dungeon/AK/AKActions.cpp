@@ -49,11 +49,30 @@ bool AttackJedogaVolunteerAction::Execute(Event /*event*/)
 bool AttackTaldaramEmbracingAction::Execute(Event /*event*/)
 {
     Unit* taldaram = TaldaramEmbracing(bot);
-    if (!taldaram || AI_VALUE(Unit*, "current target") == taldaram)
+    if (!taldaram)
         return false;
-    // Him as the target whether or not the attack starts this tick: refused out of sight, or as already fought, the
-    // trigger fired 28 times for one bot and none switched (run 2068). With him as the target the reach actions close
-    // in to sight.
+    // Out of sight walk to him, without him as the target: that is dropped the next tick and leaves the fight. The
+    // others 43 yd off round his platform, the priest was drained to death (hfull871 realm 7). The last yards straight,
+    // the platform is a game object the navmesh does not have.
+    if (!bot->IsWithinLOSInMap(taldaram))
+    {
+        float const x = taldaram->GetPositionX(), y = taldaram->GetPositionY(), z = taldaram->GetPositionZ();
+        if (MoveTo(taldaram->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
+            return true;
+        if (!botAI->CanMove() || !bot->movespline->Finalized() || bot->GetDistance(taldaram) > TALDARAM_STEP_RANGE)
+            return false;
+        bot->GetMotionMaster()->MovePoint(0, x, y, z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, true);
+        return true;
+    }
+    // Casters stop here; what is left of the way is the reach action's, which gives way to a cast.
+    if (bot->isMoving() && PlayerbotAI::IsRanged(bot))
+    {
+        bot->GetMotionMaster()->Clear();
+        bot->StopMoving();
+        AI_VALUE(LastMovement&, "last movement").clear();
+    }
+    // Him as the target whether or not the attack starts this tick: refused as already fought, the trigger fired 28
+    // times for one bot and none switched (run 2068).
     context->GetValue<Unit*>("current target")->Set(taldaram);
     Attack(taldaram);
     return true;

@@ -144,6 +144,9 @@ static bool FlameSphereCastLayout(Player* bot, float& startX, float& startY, flo
 
 bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
 {
+    // Below the room the burn does not reach; the ramp up to the others takes 8 s and ends in it.
+    if (bot->GetPositionZ() < TALDARAM_ROOM_Z - TALDARAM_BELOW_ROOM)
+        return false;
     float startX, startY, way;
     if (!FlameSphereLayout(bot, startX, startY, way) && !FlameSphereStillLayout(bot, startX, startY, way) &&
         !FlameSphereCastLayout(bot, startX, startY, way))
@@ -174,57 +177,78 @@ bool FlameSphereSafePoint(Player* bot, float& x, float& y, float& z)
             if (victim != bot && victim->IsAlive() && bot->IsInSameRaidWith(victim))
                 toward = victim;
     // Kept once picked: with the tank on the move the nearest side to it changed tick by tick, the others turned back
-    // and forth 9 yd from the spawn point and three were burnt together (ak-run-2026-12-13 b12 realm 4).
+    // and forth 9 yd from the spawn point and three were burnt together (ak-run-2026-12-13 b12 realm 4). One pick for
+    // the group, seen from the target and from the room's floor: picked by each, a priest down the ramp found no
+    // floor on the tank's side and one whose straight way there passed the spawn point went to the other, 46 yd off, in
+    // 8 of 95 casts. The next Embrace drained that priest to death (hfull871 realm 7).
     struct Picked
     {
         float x, y;
         uint32 ms;
     };
     static std::mutex pickedLock;
-    static std::unordered_map<ObjectGuid::LowType, Picked> picked;
+    static std::unordered_map<uint32, Picked> picked;  // by instance
     uint32 const now = getMSTime();
     Picked previous{0.0f, 0.0f, 0};
     {
         std::lock_guard<std::mutex> lock(pickedLock);
-        auto const it = picked.find(bot->GetGUID().GetCounter());
+        auto const it = picked.find(bot->GetInstanceId());
         if (it != picked.end() && getMSTimeDiff(it->second.ms, now) < TALDARAM_SPHERE_KEEP_MS)
             previous = it->second;
     }
+    // The point of the straight way from one to a spot that comes nearest to the spawn point.
+    auto const nearestPass = [&](Unit* from, float sx, float sy)
+    {
+        float const dx = sx - from->GetPositionX(), dy = sy - from->GetPositionY();
+        float const length2 = dx * dx + dy * dy;
+        float const t = length2 > 0.0f ? ((startX - from->GetPositionX()) * dx + (startY - from->GetPositionY()) * dy) /
+                                             length2
+                                       : 0.0f;
+        return std::make_pair(from->GetPositionX() + std::clamp(t, 0.0f, 1.0f) * dx,
+                              from->GetPositionY() + std::clamp(t, 0.0f, 1.0f) * dy);
+    };
     float best = std::numeric_limits<float>::max();
-    float bestZ = bot->GetPositionZ();
+    float bestZ = TALDARAM_ROOM_Z;
     for (Spot const& spot : spots)
     {
         float const sx = startX + spot.distance * std::cos(way + spot.angle);
         float const sy = startY + spot.distance * std::sin(way + spot.angle);
-        // Only onto floor at the bot's height (the platform is a game object, which the height search sees): a spot
+        // Only onto floor at the room's height (the platform is a game object, which the height search sees): a spot
         // past its edge took all five down to z 1 off the navmesh, and after Taldaram nobody could walk out of there
         // (run 2020, stalled). A spot over no floor costs more than any other, so one is still picked.
         float const floor =
-            bot->GetMap()->GetHeight(bot->GetPhaseMask(), sx, sy, bot->GetPositionZ() + 2.0f, true, 6.0f);
-        bool const onFloor = floor > INVALID_HEIGHT && std::fabs(floor - bot->GetPositionZ()) < 3.0f;
-        // Closest approach of the straight way there to the spawn point.
-        float const dx = sx - bot->GetPositionX(), dy = sy - bot->GetPositionY();
-        float const length2 = dx * dx + dy * dy;
-        float t = length2 > 0.0f ? ((startX - bot->GetPositionX()) * dx + (startY - bot->GetPositionY()) * dy) / length2
-                                 : 0.0f;
-        t = std::clamp(t, 0.0f, 1.0f);
-        float const pass = std::hypot(bot->GetPositionX() + t * dx - startX, bot->GetPositionY() + t * dy - startY);
+            bot->GetMap()->GetHeight(bot->GetPhaseMask(), sx, sy, TALDARAM_ROOM_Z + 2.0f, true, 6.0f);
+        bool const onFloor = floor > INVALID_HEIGHT && std::fabs(floor - TALDARAM_ROOM_Z) < 3.0f;
+        auto const [px, py] = nearestPass(toward, sx, sy);
+        float const pass = std::hypot(px - startX, py - startY);
         float cost = toward->GetExactDist2d(sx, sy) + (pass < TALDARAM_SPHERE_SPAWN_CLEARANCE ? 1000.0f : 0.0f) +
                      (onFloor ? 0.0f : 2000.0f);
         if (previous.ms && std::hypot(sx - previous.x, sy - previous.y) < TALDARAM_SPHERE_KEEP_DISTANCE)
-            cost -= 500.0f;
+            cost -= 5000.0f;
         if (cost < best)
         {
             best = cost;
             x = sx;
             y = sy;
-            bestZ = onFloor ? floor : bot->GetPositionZ();
+            bestZ = onFloor ? floor : TALDARAM_ROOM_Z;
         }
     }
     z = bestZ;
     {
         std::lock_guard<std::mutex> lock(pickedLock);
-        picked[bot->GetGUID().GetCounter()] = Picked{x, y, now};
+        picked[bot->GetInstanceId()] = Picked{x, y, now};
+    }
+    // One's own straight way past the spawn point goes round it.
+    auto const [px, py] = nearestPass(bot, x, y);
+    if (std::hypot(px - startX, py - startY) < TALDARAM_SPHERE_SPAWN_CLEARANCE &&
+        bot->GetExactDist2d(startX, startY) > TALDARAM_SPHERE_SPAWN_CLEARANCE)
+    {
+        float const along = std::atan2(y - bot->GetPositionY(), x - bot->GetPositionX());
+        float const side = std::sin(along - std::atan2(startY - bot->GetPositionY(), startX - bot->GetPositionX())) >= 0.0f
+                               ? float(M_PI) / 2.0f
+                               : -float(M_PI) / 2.0f;
+        x = startX + 1.5f * TALDARAM_SPHERE_SPAWN_CLEARANCE * std::cos(along + side);
+        y = startY + 1.5f * TALDARAM_SPHERE_SPAWN_CLEARANCE * std::sin(along + side);
     }
     return true;
 }
@@ -325,8 +349,11 @@ bool TaldaramEmbraceTrigger::IsActive()
 {
     if (botAI->IsHeal(bot))
         return false;
+    // Until the combat engine has him in sight: his Vanish ends the fight for those who do not see him, and with him as
+    // their target already they followed the leader round for 6 s and stood by him for 3 more (hfull871 realm 7).
     Unit* taldaram = TaldaramEmbracing(bot);
-    return taldaram && AI_VALUE(Unit*, "current target") != taldaram;
+    return taldaram && (AI_VALUE(Unit*, "current target") != taldaram || botAI->GetState() != BOT_STATE_COMBAT ||
+                        !bot->IsWithinLOSInMap(taldaram));
 }
 
 Unit* NearestJedogaWorshipper(Player* bot)
