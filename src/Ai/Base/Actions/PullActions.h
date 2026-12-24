@@ -48,6 +48,9 @@ private:
     Unit* GetPullTarget(Event event) override;
 };
 
+// A patrol not in the fight yet whose walk ends farther from the bot than it is now.
+bool PullTargetWalksOff(Player* bot, Unit* target);
+
 class PullStartAction : public Action
 {
 public:

@@ -129,6 +129,15 @@ Unit* PullRtiTargetAction::GetPullTarget(Event /*event*/)
     return guid.IsEmpty() ? nullptr : botAI->GetUnit(guid);
 }
 
+bool PullTargetWalksOff(Player* bot, Unit* target)
+{
+    if (target->IsInCombat() || !target->movespline || target->movespline->Finalized())
+        return false;
+
+    G3D::Vector3 const end = target->movespline->FinalDestination();
+    return bot->GetExactDist(end.x, end.y, end.z) > bot->GetExactDist(target);
+}
+
 bool PullStartAction::Execute(Event event)
 {
     PullStrategy* strategy = PullStrategy::Get(botAI);
@@ -277,8 +286,9 @@ bool PullEndAction::Execute(Event /*event*/)
     if (pullTarget && context->GetValue<Unit*>("current target")->Get() == pullTarget)
         context->GetValue<Unit*>("current target")->Set(nullptr);
 
-    // A timed-out approach can otherwise run on into the next pack while the group waits behind.
-    if (!bot->IsInCombat() && (!pullTarget || !pullTarget->IsInCombat()) && !bot->movespline->Finalized() &&
+    // A timed-out approach can otherwise run on into the next pack while the group waits behind. In combat too: a small
+    // one hit on the way kept the tank walking 40 yd on after the patrol (Nexus pack 1640, hfull791 realm 3).
+    if ((!pullTarget || !pullTarget->IsInCombat()) && !bot->movespline->Finalized() &&
         strategy->OwnsApproach(bot->movespline->GetId()) &&
         bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
         bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
@@ -355,13 +365,7 @@ bool ReachPullAction::isUseful()
     // A patrol walking off is not chased: pulled as it turned at the end of its walk, it was out of range by the
     // cast and the tank followed it between the two squads it passes (Halls of Stone pack 200, runs 2505, 2506,
     // 2470). It comes back on its loop; the pull runs out and the pack is pulled again from where the tank stands.
-    if (!target->IsInCombat() && target->movespline && !target->movespline->Finalized())
-    {
-        G3D::Vector3 const end = target->movespline->FinalDestination();
-        if (bot->GetExactDist(end.x, end.y, end.z) > bot->GetExactDist(target))
-            return false;
-    }
-    return true;
+    return !PullTargetWalksOff(bot, target);
 }
 
 Unit* ReachPullAction::GetTarget()

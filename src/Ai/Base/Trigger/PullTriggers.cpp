@@ -15,10 +15,12 @@
 
 #include "PullTriggers.h"
 #include "Group.h"
+#include "MoveSpline.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
+#include "PullActions.h"
 #include "PullStrategy.h"
 #include "RtiTargetValue.h"
 #include "Spell.h"
@@ -119,6 +121,13 @@ bool PullEndTrigger::IsActive()
     // end on the tick it began, every time.
     if (target->IsInCombat() && MobInMeleeOfTeammate(bot))
         return end("teammate-hit");
+
+    // Walked off while I was on my way to it: ReachPull does not set out after such a patrol, but one asked for as it
+    // stood at the turn of its walk sent the tank 67 yd after it, past a pack never pulled, which then came on the
+    // mage from behind (Nexus pack 1640, heroic-unified-2026-12-16 hfull791 realm 3; hfull761 realm 3 the same).
+    if (strategy->OwnsApproach(bot->movespline->GetId()) && bot->GetExactDist(target) > strategy->GetRange() &&
+        PullTargetWalksOff(bot, target))
+        return end("walked-off");
 
     time_t const secondsSincePullStarted = time(nullptr) - strategy->GetPullStartTime();
     if (secondsSincePullStarted >= PullStrategy::GetMaxPullTime())
