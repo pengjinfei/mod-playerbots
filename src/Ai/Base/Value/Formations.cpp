@@ -99,13 +99,20 @@ WorldLocation MoveAheadFormation::GetLocation()
     // waiting for the crowd control, and the pack killed him in 1.4 s (Drak'Tharon pack 750, heroic-unified wfull933
     // realm 1); 65 packs in 120 heroic runs were woken by a member standing nearer than the tank. The leader's own spot
     // instead, where he is not noticed.
-    if (master->GetMap()->IsNonRaidDungeon() &&
-        EncounterHelpers::PackWokenAt(bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z))
-    {
-        x = master->GetPositionX();
-        y = master->GetPositionY();
-        z = master->GetPositionZ();
-    }
+    if (master->GetMap()->IsNonRaidDungeon() && !leaderDescends)
+        if (Creature const* mob = EncounterHelpers::PackWokenAt(
+                bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z, true))
+        {
+            if (!frontLogMs || getMSTimeDiff(frontLogMs, getMSTime()) > 3000)
+            {
+                frontLogMs = getMSTime();
+                LOG_DEBUG("playerbots", "formation bot={} to the leader's spot: next to {}", bot->GetName(),
+                          mob->GetName());
+            }
+            x = master->GetPositionX();
+            y = master->GetPositionY();
+            z = master->GetPositionZ();
+        }
 
     // if (master->isMoving())
     // {

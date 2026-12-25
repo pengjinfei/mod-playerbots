@@ -55,6 +55,9 @@ public:
 
     WorldLocation GetLocation() override;
     virtual WorldLocation GetLocationInternal() { return NullLocation; }
+
+private:
+    uint32 frontLogMs = 0;
 };
 
 class FormationValue : public ManualSetValue<Formation*>
