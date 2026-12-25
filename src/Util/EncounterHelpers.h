@@ -18,6 +18,7 @@
 
 class Action;
 class Creature;
+class LastMovement;
 class PlayerbotAI;
 class Unit;
 enum ReactStates : uint8;
@@ -205,6 +206,11 @@ Player* GetNearestPlayerInRadius(Player* bot, float radius);
 // fromHiding, also one the bot is nearer to now, behind a wall, and would step into view of.
 Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
                             bool fromHiding = false);
+
+// End the walk this action issued, if it is the one under way, so that the next move is neither held by its timer nor
+// refused as a duplicate. Only a point move with nothing controlled under way: a fall, a lift to the water surface or a
+// return to the navmesh keeps the issuer of the walk before it and must not be frozen in the air.
+void StopWalkIssuedBy(Player* bot, LastMovement& lastMove, std::string const& action);
 
 // Action Class Checks for Multipliers
 

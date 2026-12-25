@@ -13,6 +13,7 @@
 #include "ConditionMgr.h"
 #include "DetourNavMeshQuery.h"
 #include "DungeonRouteMgr.h"
+#include "EncounterHelpers.h"
 #include "InstanceScript.h"
 #include "LastMovementValue.h"
 #include "ObjectMgr.h"
@@ -311,21 +312,10 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
     // the group was ready runs on for up to a node's length. The leader walked 110 yd off a platform to the next
     // packs while the priest stayed behind looting and drinking, and died there alone (Ahn'kahet, ak-run-2026-12-13
     // b2 realms 5 and 8). Only this action's own walk: looting or going to drink while waiting is left alone, or the
-    // two would undo each other every tick. The stopped move is over, so the next walk is not held by its timer.
-    // A point move with nothing controlled under way: a fall, a lift to the water surface or a return to the navmesh
-    // keeps the issuer of the walk before it and must not be frozen in the air. Clearing the destination too lets the
-    // same walk be issued again at once, not refused as a duplicate into the stuck fallbacks.
+    // two would undo each other every tick.
     auto const stopWalk = [this]()
     {
-        LastMovement& lastMove = *context->GetValue<LastMovement&>("last movement");
-        MotionMaster* motion = bot->GetMotionMaster();
-        if (!bot->isMoving() || lastMove.issuer != getName() ||
-            motion->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE ||
-            motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE)
-            return;
-        bot->StopMoving();
-        lastMove.lastdelayTime = 0;
-        lastMove.lastMoveShort = WorldPosition();
+        EncounterHelpers::StopWalkIssuedBy(bot, *context->GetValue<LastMovement&>("last movement"), getName());
     };
     bool const distanceWaiting = !ready && waitReason.ends_with(" yd away");
     if (distanceWaiting && bot->GetGroup())
@@ -2830,6 +2820,12 @@ bool DungeonRunAdvanceAction::HoldGroupAt(float x, float y, float z)
         {
             stay.Set(x, y, z, bot->GetMapId());
             positions["stay"] = stay;
+            // The follow under way ends with the order: it refused the walk to the hold, and "return to stay position"
+            // asks again only 2 s later. As the tank pulled and went back, the mage walked on 7 yd to where the tank
+            // had stood, met the pack there and died (Drak'Tharon pack 750, heroic-unified hpass961 realm 2); 181 of
+            // 988 such orders in 22 runs were refused at first, 18 for good.
+            EncounterHelpers::StopWalkIssuedBy(
+                member, memberAI->GetAiObjectContext()->GetValue<LastMovement&>("last movement")->Get(), "follow");
         }
         _held.insert(member->GetGUID());
         // A member in a fight is the combat engine's to release - a pack that walks up by itself starts the fight

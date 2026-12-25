@@ -3339,17 +3339,8 @@ bool MoveToLootAction::Execute(Event /*event*/)
             context->GetValue<LootObject>("loot target")->Set(LootObject());
             lootWatchGuid.Clear();
             // One path covers the whole way: a patrol that came by since would still be walked into. Only this action's
-            // own walk, as in DungeonRunAdvanceAction's stopWalk.
-            LastMovement& lastMove = *context->GetValue<LastMovement&>("last movement");
-            MotionMaster* motion = bot->GetMotionMaster();
-            if (bot->isMoving() && lastMove.issuer == getName() &&
-                motion->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
-                motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
-            {
-                bot->StopMoving();
-                lastMove.lastdelayTime = 0;
-                lastMove.lastMoveShort = WorldPosition();
-            }
+            // own walk.
+            EncounterHelpers::StopWalkIssuedBy(bot, *context->GetValue<LastMovement&>("last movement"), getName());
             return false;
         }
     }

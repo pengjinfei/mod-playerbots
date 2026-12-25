@@ -21,6 +21,7 @@
 #include "GridNotifiersImpl.h"
 #include "HunterActions.h"
 #include "InstanceScript.h"
+#include "LastMovementValue.h"
 #include "MageActions.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
@@ -717,6 +718,18 @@ Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* e
             return mob;
     }
     return nullptr;
+}
+
+void StopWalkIssuedBy(Player* bot, LastMovement& lastMove, std::string const& action)
+{
+    MotionMaster* motion = bot->GetMotionMaster();
+    if (!bot->isMoving() || lastMove.issuer != action ||
+        motion->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE ||
+        motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE)
+        return;
+    bot->StopMoving();
+    lastMove.lastdelayTime = 0;
+    lastMove.lastMoveShort = WorldPosition();
 }
 
 Player* GetNearestPlayerInRadius(Player* bot, float radius)
