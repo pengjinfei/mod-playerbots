@@ -5,11 +5,29 @@
  */
 
 #include "PaladinPullStrategy.h"
+#include "DungeonRouteMgr.h"
 #include "PlayerbotAI.h"
 #include "PositionValue.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include "World.h"
+
+#include <algorithm>
+
+// Two mobs of one pack the route has brought whole to a hold point out of its sight (stay=1). Pulled with a taunt because
+// a pack mate stood 10.9 yd off, that mate stayed behind by the next pack: the tank waited a minute for it, walked to it
+// and woke that pack too (Ahn'kahet pack 1721, heroic-unified lpass912, the runs where the worshipper has a large model).
+static bool SameHeldPack(Player* bot, Creature const* first, Creature const* second)
+{
+    DungeonRoute const* route = first ? DungeonRouteMgr::instance().Get(bot->GetMapId()) : nullptr;
+    if (!route)
+        return false;
+    for (DungeonRouteItem const& item : route->items)
+        if (item.stay && std::ranges::count(item.spawnIds, first->GetSpawnId()) &&
+            std::ranges::count(item.spawnIds, second->GetSpawnId()))
+            return true;
+    return false;
+}
 
 std::string PaladinPullStrategy::GetPullActionName() const
 {
@@ -71,7 +89,8 @@ std::string PaladinPullStrategy::GetPullActionName() const
                 Creature* other = botAI->GetCreature(guid);
                 if (!other || other == target || !other->IsAlive() || other->IsInCombat() || other->IsTotem() ||
                     !target->IsWithinDist(other, 7.5f) || target->GetExactDist(other) <= assistance ||
-                    (pulled && pulled->GetFormation() && pulled->GetFormation() == other->GetFormation()))
+                    (pulled && pulled->GetFormation() && pulled->GetFormation() == other->GetFormation()) ||
+                    SameHeldPack(botAI->GetBot(), pulled, other))
                     continue;
                 bystander = true;
                 break;
