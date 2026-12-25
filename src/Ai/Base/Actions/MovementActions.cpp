@@ -2009,6 +2009,26 @@ void MovementAction::ClearIdleState()
     context->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 }
 
+// A mob nobody pulled that would notice the bot at this point, nearer to it than the bot is now; null if none. With
+// fromHiding, also one the bot is nearer to now, behind a wall, and would step into view of.
+static Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
+                                   bool fromHiding = false)
+{
+    for (ObjectGuid const& guid : nearby)
+    {
+        Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
+        if (mob && mob != except && mob->IsAlive() && !mob->IsInCombat() && mob->HasReactState(REACT_AGGRESSIVE) &&
+            mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
+            (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
+                                  CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
+            mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
+            (mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) || (fromHiding && !mob->IsWithinLOSInMap(bot))) &&
+            mob->IsWithinLOS(x, y, z))
+            return mob;
+    }
+    return nullptr;
+}
+
 bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
 {
     if (!target)
@@ -2038,21 +2058,10 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
     Creature const* sleeper = nullptr;
     auto const wakesPack = [&](float x, float y, float z)
     {
-        for (ObjectGuid const& guid : nearby)
-        {
-            Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
-            if (mob && mob != target && mob->IsAlive() && !mob->IsInCombat() && mob->HasReactState(REACT_AGGRESSIVE) &&
-                mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
-                (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
-                                      CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
-                mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
-                mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) && mob->IsWithinLOS(x, y, z))
-            {
-                sleeper = mob;
-                return true;
-            }
-        }
-        return false;
+        Creature const* const mob = PackWokenAt(bot, nearby, target, x, y, z);
+        if (mob)
+            sleeper = mob;
+        return mob != nullptr;
     };
     float init_angle = target->GetAngle(bot);
     for (float delta = 0; delta <= M_PI / 2; delta += M_PI / 8)
@@ -3330,6 +3339,38 @@ bool MoveToLootAction::Execute(Event /*event*/)
             context->GetValue<LootObject>("loot target")->Set(LootObject());
         lootWatchGuid.Clear();
         return false;
+    }
+
+    // Not a body beside a pack nobody pulled: the rogue walked 28 yd to one, a web winder 19 yd from it grabbed him, and
+    // its pack killed him in three seconds with the tank 35 yd off (Ahn'kahet pack 560, heroic-unified wfull932 realm 1).
+    // Deferred, it is looted once that pack is dead, if it still lies there.
+    if (bot->GetMap()->IsNonRaidDungeon())
+    {
+        float const x = target->GetPositionX(), y = target->GetPositionY();
+        float z = target->GetPositionZ();
+        bot->UpdateAllowedPositionZ(x, y, z);
+        if (Creature const* mob =
+                PackWokenAt(bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z, true))
+        {
+            LOG_DEBUG("playerbots", "loot bot={} body={} left for now: next to {}", bot->GetName(), target->GetName(),
+                      mob->GetName());
+            availableLoot->DeferLoot(loot.guid);
+            context->GetValue<LootObject>("loot target")->Set(LootObject());
+            lootWatchGuid.Clear();
+            // One path covers the whole way: a patrol that came by since would still be walked into. Only this action's
+            // own walk, as in DungeonRunAdvanceAction's stopWalk.
+            LastMovement& lastMove = *context->GetValue<LastMovement&>("last movement");
+            MotionMaster* motion = bot->GetMotionMaster();
+            if (bot->isMoving() && lastMove.issuer == getName() &&
+                motion->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
+                motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) == NULL_MOTION_TYPE)
+            {
+                bot->StopMoving();
+                lastMove.lastdelayTime = 0;
+                lastMove.lastMoveShort = WorldPosition();
+            }
+            return false;
+        }
     }
 
     return MoveNear(target, sPlayerbotAIConfig.ContactDistance);
