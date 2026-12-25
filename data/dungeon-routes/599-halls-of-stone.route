@@ -17,7 +17,11 @@ node 96 1143.2 710.7 196.9
 node 112 1133.2 698.2 197.1
 node 128 1123.2 685.7 196.9
 node 145 1111.1 675.7 201.6
-pack 146 1126.0 661.6 196.2 radius=5.9 side=0 elite=4 spawns=126690,126701,126707,126735 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist, 1xDark Rune Giant
+# A patrol of three walking y 649-687. Met at the south end (tank at y 680 or less, 10 of 34 runs) the fight stood on the
+# way of giant 126734 and the trio 126695: 6 of the 10 had the trio on top, one rogue dead; met at the north end, 0 of 24.
+# Waited for at the north end from out of its notice, fought where pack 96 was (heroic-unified lfull931 realm4).
+# cc=0: they are in reach 4-5 s of each 32 s round, and the wait for a control nobody at hold= can cast is 10 s.
+pack 146 1126.0 661.6 196.2 radius=5.9 side=0 elite=4 spawns=126690,126701,126707,126735 hold=1144.0,718.6,196.9 pull=26 from=1140.0,708.0,197.0 spotwait=90 cc=0 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist, 1xDark Rune Giant
 node 165 1091.6 672.7 202.9
 node 181 1075.7 671.4 203.1
 pack 182 1082.5 668.2 202.1 radius=13.2 side=0 elite=3 spawns=126691,126702,126708 # 1xDark Rune Warrior, 1xDark Rune Elementalist, 1xDark Rune Theurgist
