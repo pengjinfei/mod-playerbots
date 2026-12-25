@@ -262,7 +262,9 @@ std::vector<Creature*> CastingNecrolytes(Player* bot)
         std::list<Creature*> casters;
         bot->GetCreatureListWithEntryInGrid(casters, entry, 36.0f);
         for (Creature* caster : casters)
-            if (caster->IsAlive() && caster->IsInCombat() && caster->IsNonMeleeSpellCast(true))
+            // Not a bolt already in the air: nothing is left to interrupt, and the Counterspell spent on one was missing
+            // for the next, which killed the priest (hfull873 realm 2; 65 of 369 interrupts there went that way).
+            if (caster->IsAlive() && caster->IsInCombat() && caster->IsNonMeleeSpellCast(false))
                 casting.push_back(caster);
     }
     return casting;

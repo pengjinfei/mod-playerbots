@@ -26,6 +26,9 @@ bool MoveFromReaperNovaAction::Execute(Event /*event*/)
     // Stay where the tank can be healed from: a healer stepped back to 30 yd, out of his sight on the ramp, and the
     // tank died on 70% of her mana (fos_k7 realm5).
     Unit* tank = AI_VALUE(Unit*, "main tank");
+    // And the one she is healing: 5 yd from the tank the rogue was out of sight of the spot, she stepped in to see him
+    // and back out again for 17 s, and he died at 29% unhealed (hfull874 realm 4).
+    Unit* wounded = botAI->IsHeal(bot) ? AI_VALUE(Unit*, "party member to heal no los") : nullptr;
 
     // Straight out from him, turning up to 60 degrees either way for a spot clear of every reaper and in sight:
     // a short step back the way the bot is already standing, not a run across the room into the next pack.
@@ -44,6 +47,8 @@ bool MoveFromReaperNovaAction::Execute(Event /*event*/)
             continue;
         if (tank && tank != bot &&
             (tank->GetExactDist2d(x, y) > 28.0f || !tank->IsWithinLOS(x, y, z + bot->GetCollisionHeight())))
+            continue;
+        if (wounded && wounded != bot && !wounded->IsWithinLOS(x, y, z + bot->GetCollisionHeight()))
             continue;
         return MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED);
     }
@@ -241,6 +246,11 @@ bool DevourerOfSoulsAction::Execute(Event /*event*/)
                 for (GroupReference* ref = group->GetFirstMember(); ref && !picked; ref = ref->next())
                     if (Player* member = ref->GetSource(); member && member->HasAura(SPELL_WAILING_SOULS_TARGETING))
                         picked = member;
+        // His own AI only waits while he casts: a mage 25 yd out finished her Fireball first, was still walking
+        // in when the beam began and died, the only one of 28 picked in mid-cast (hfull874 realm 2).
+        if (picked && picked != bot && picked->IsNonMeleeSpellCast(false))
+            if (PlayerbotAI* pickedAI = GET_PLAYERBOT_AI(picked->ToPlayer()))
+                pickedAI->RequestSpellInterrupt();
 
         // He keeps turning to the picked player, so no side is safe yet; but the band is as wide at 3 yd as at 20 and
         // leaving it backwards takes his distance plus 2 yd, so walk in during the 3 s cast. Straight in keeps the

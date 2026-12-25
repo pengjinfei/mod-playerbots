@@ -561,24 +561,26 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
 
     constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
-    // Patches on the way from the bot to (x, y), not counting the one it stands in; -1 when (x, y) is in one.
-    auto crossings = [&](float x, float y)
+    // Patches on the way from (fx, fy) to (x, y), not counting the one that starts in; -1 when (x, y) is in one.
+    auto crossingsFrom = [&](float fx, float fy, float x, float y)
     {
         int count = 0;
         for (Position const& p : patches)
         {
             if (p.GetExactDist2d(x, y) < clear)
                 return -1;
-            if (p.GetExactDist2d(bx, by) < ICY_BLAST_CLEAR)
+            if (p.GetExactDist2d(fx, fy) < ICY_BLAST_CLEAR)
                 continue;
-            float const sx = x - bx, sy = y - by;
-            float const t = std::clamp(((p.GetPositionX() - bx) * sx + (p.GetPositionY() - by) * sy) / (sx * sx + sy * sy),
+            float const sx = x - fx, sy = y - fy;
+            float const t = std::clamp(((p.GetPositionX() - fx) * sx + (p.GetPositionY() - fy) * sy) /
+                                           std::max(sx * sx + sy * sy, 0.01f),
                                        0.0f, 1.0f);
-            if (p.GetExactDist2d(bx + t * sx, by + t * sy) < clear)
+            if (p.GetExactDist2d(fx + t * sx, fy + t * sy) < clear)
                 ++count;
         }
         return count;
     };
+    auto crossings = [&](float x, float y) { return crossingsFrom(bx, by, x, y); };
 
     float const toBot = center->GetAngle(bot);
     float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
@@ -604,6 +606,30 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                 if (cost < bestCost)
                     bestCost = cost, tx = x, ty = y;
             }
+    // No straight way in is clear: round a corner, when that keeps out of every patch. Grazing one at 9 yd still slowed
+    // the priest by 76% for six ticks, and the next blast killed it there (hfull873 realm 2).
+    if (bestCost >= 100.0f)
+    {
+        float corner = std::numeric_limits<float>::max();
+        for (float out : {8.0f, 14.0f, 20.0f, 26.0f})
+            for (int i = 0; i < 16; ++i)
+            {
+                float const a = i * float(M_PI) / 8.0f;
+                float const cx = bx + out * std::cos(a), cy = by + out * std::sin(a);
+                float const spotAngle = center->GetAngle(cx, cy);
+                float const left = std::max(0.0f, center->GetExactDist2d(cx, cy) - reach);
+                float const ex = cx - left * std::cos(spotAngle), ey = cy - left * std::sin(spotAngle);
+                if (out + left >= corner || crossings(cx, cy) != 0 || crossingsFrom(cx, cy, ex, ey) != 0 ||
+                    WarriorWalkDistance(cx, cy) < WARRIOR_KEEP_AWAY || WarriorWalkDistance(ex, ey) < WARRIOR_KEEP_AWAY ||
+                    std::fabs(bot->GetMapHeight(cx, cy, bot->GetPositionZ() + 2.0f) - bot->GetPositionZ()) > 3.0f ||
+                    !bot->IsWithinLOS(cx, cy, bot->GetPositionZ() + bot->GetCollisionHeight()))
+                    continue;
+                corner = out + left;
+                tx = cx;
+                ty = cy;
+                bestCost = corner;
+            }
+    }
     if (bestCost == std::numeric_limits<float>::max())
         return false;
     return MoveTo(bot->GetMapId(), tx, ty, bot->GetPositionZ(), false, false, false, false,
