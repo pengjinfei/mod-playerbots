@@ -153,8 +153,9 @@ node 1697 440.7 -809.7 -31.0
 node 1713 429.8 -797.9 -31.0
 # Held at the top of the ramp, out of the casters' sight: they come 25 yd and more to the tank. At (449.3,-822.9) they
 # cast from their places, the tank went to them, and 20-25 yd off the next pack woke it: both at once in 42 of 45 runs,
-# the tank down to 20 % (heroic-unified fix31, akpair.py).
-pack 1721 417.3 -801.8 -31.6 radius=5.8 side=0 elite=4 spawns=131942,131993,131994,132056 hold=461.9,-852.4,-34.2 pull=25 from=440.7,-809.7,-31.0 stay=1 # 1xTwilight Darkcaster, 2xTwilight Worshipper, 1xTwilight Apostle
+# the tank down to 20 % (heroic-unified fix31, akpair.py). Pulled from 26 yd: at (440.7,-809.7), 20 yd off, they noticed
+# the tank before it threw anything, so there was no pull and no walk back to the hold (17 runs of 17).
+pack 1721 417.3 -801.8 -31.6 radius=5.8 side=0 elite=4 spawns=131942,131993,131994,132056 hold=461.9,-852.4,-34.2 pull=30 from=445.0,-816.0,-31.0 stay=1 # 1xTwilight Darkcaster, 2xTwilight Worshipper, 1xTwilight Apostle
 node 1729 419.0 -786.2 -30.9
 # The default hold (node 1697) is 46 yd from the Bound Water Elemental, which casts from its place: pulled on its own it
 # stayed there, past the 38.5 yd the tank goes from its healer, and cast at the tank for 300 s (heroic-unified lh1
