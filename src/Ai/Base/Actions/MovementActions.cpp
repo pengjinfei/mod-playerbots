@@ -2029,6 +2029,31 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
                       bot->GetPositionY() + sin(angle) * distance, bot->GetPositionZ(), x, y, z, exact, exact);
         ++candidate;
     };
+    // Backing off a mob in melee, not into the notice range of a pack nobody pulled: a web winder drew the mage to it, he
+    // backed straight off it, 9 yd towards the next pack, and that pack killed him in three hits (Ahn'kahet pack 245,
+    // heroic-unified lpass911 realm 6). With such a pack on every side he stands and casts: the tank has the mob. A step
+    // away from the pack is always good.
+    GuidVector const nearby = backwards && bot->GetMap()->IsNonRaidDungeon()
+                                  ? AI_VALUE(GuidVector, "possible targets no los") : GuidVector();
+    Creature const* sleeper = nullptr;
+    auto const wakesPack = [&](float x, float y, float z)
+    {
+        for (ObjectGuid const& guid : nearby)
+        {
+            Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
+            if (mob && mob != target && mob->IsAlive() && !mob->IsInCombat() && mob->HasReactState(REACT_AGGRESSIVE) &&
+                mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
+                (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
+                                      CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
+                mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
+                mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) && mob->IsWithinLOS(x, y, z))
+            {
+                sleeper = mob;
+                return true;
+            }
+        }
+        return false;
+    };
     float init_angle = target->GetAngle(bot);
     for (float delta = 0; delta <= M_PI / 2; delta += M_PI / 8)
     {
@@ -2047,7 +2072,8 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
             exact = false;
         }
         traceCandidate(angle, dx, dy, dz, exact);
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
+        if (!wakesPack(dx, dy, dz) &&
+            MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
                    backwards))
         {
             return true;
@@ -2071,12 +2097,16 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
             exact = false;
         }
         traceCandidate(angle, dx, dy, dz, exact);
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
+        if (!wakesPack(dx, dy, dz) &&
+            MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
                    backwards))
         {
             return true;
         }
     }
+    if (sleeper)
+        LOG_DEBUG("playerbots", "back-off bot={} from={} refused: next to {}", bot->GetName(), target->GetName(),
+                  sleeper->GetName());
     return false;
 }
 
