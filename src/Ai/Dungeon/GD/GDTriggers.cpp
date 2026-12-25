@@ -13,44 +13,13 @@
 #include "ThreatHelpers.h"
 #include <algorithm>
 #include <list>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 using namespace EncounterHelpers;
 
 namespace GundrakSladran
 {
-
-static bool IsClosestSnakeWrapFreer(Player* bot, Unit* snakeWrap, float distance)
-{
-    Group* group = bot->GetGroup();
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (!member || member == bot || !member->IsAlive() || !member->IsInCombat() ||
-            !GET_PLAYERBOT_AI(member) || member->GetMap() != bot->GetMap() ||
-            !PlayerbotAI::IsDps(member) || member->HasAura(SPELL_SNAKE_WRAP))
-        {
-            continue;
-        }
-
-        float memberDistance = member->GetExactDist2d(snakeWrap);
-        if (memberDistance > distance ||
-            (memberDistance == distance && bot->GetGUID() < member->GetGUID()))
-        {
-            continue;
-        }
-
-        if (!member->IsWithinLOSInMap(snakeWrap))
-        {
-            continue;
-        }
-
-        return false;
-    }
-
-    return true;
-}
 
 bool IsAdd(Unit* unit)
 {
@@ -60,41 +29,59 @@ bool IsAdd(Unit* unit)
     return entry == NPC_SLADRAN_VIPER || entry == NPC_SLADRAN_CONSTRICTOR;
 }
 
+// One damage dealer to each wrap, nearest pairs first, whoever is at one already keeping it. Given only to the dealer
+// nearest of all, the tank's wrap stood untouched for ten seconds: the shaman was nearest to it and to the mage's, took
+// the mage's, and the rogue 8 yd off was given neither (Slad'ran, hpass971 realm 8, wipe).
 ObjectGuid CalculateAssignedSnakeWrap(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    if (!bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsDps(bot) ||
-        bot->HasAura(SPELL_SNAKE_WRAP) || !bot->GetGroup())
-    {
+    Group* group = bot->GetGroup();
+    if (!bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsDps(bot) || bot->HasAura(SPELL_SNAKE_WRAP) || !group)
         return ObjectGuid::Empty;
-    }
 
     std::list<Creature*> wraps;
     bot->GetCreatureListWithEntryInGrid(wraps, NPC_SNAKE_WRAP, sPlayerbotAIConfig.SightDistance);
-
-    std::vector<std::pair<float, Creature*>> candidates;
-    candidates.reserve(wraps.size());
-    for (Creature* snakeWrap : wraps)
+    // The wrapped player summons its wrap; one whose player got out otherwise (Hand of Protection) holds nobody.
+    auto const empty = [](Creature* wrap)
     {
-        if (!snakeWrap->IsAlive() || !AttackersValue::IsPossibleTarget(snakeWrap, bot)) { continue; }
+        Unit* const held = wrap->IsSummon() ? wrap->ToTempSummon()->GetSummonerUnit() : nullptr;
+        return held && !held->HasAura(SPELL_SNAKE_WRAP);
+    };
+    wraps.remove_if([&](Creature* wrap)
+                    { return !wrap->IsAlive() || empty(wrap) || !AttackersValue::IsPossibleTarget(wrap, bot); });
+    if (wraps.empty())
+        return ObjectGuid::Empty;
 
-        candidates.emplace_back(bot->GetExactDist2d(snakeWrap), snakeWrap);
-    }
+    // During Poison Nova melee are kept from the wraps (SladranMultiplier): leave them to the ranged on the rim.
+    Unit* const boss = FindThreatTarget(bot, "slad'ran");
+    bool const nova = boss && boss->FindCurrentSpellBySpellId(SPELL_POISON_NOVA);
 
-    std::sort(candidates.begin(), candidates.end(),
-              [](std::pair<float, Creature*> const& lhs, std::pair<float, Creature*> const& rhs)
-              { return lhs.first < rhs.first; });
-
-    for (auto const& candidate : candidates)
+    // Not at it already, distance, freer, wrap: the same order whichever bot works it out.
+    std::vector<std::tuple<bool, float, ObjectGuid, ObjectGuid>> pairs;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
-        if (!bot->IsWithinLOSInMap(candidate.second)) { continue; }
-
-        if (IsClosestSnakeWrapFreer(bot, candidate.second, candidate.first))
-        {
-            return candidate.second->GetGUID();
-        }
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !member->IsInCombat() || !GET_PLAYERBOT_AI(member) ||
+            member->GetMap() != bot->GetMap() || !PlayerbotAI::IsDps(member) || member->HasAura(SPELL_SNAKE_WRAP) ||
+            (nova && !PlayerbotAI::IsRanged(member)))
+            continue;
+        for (Creature* wrap : wraps)
+            if (member->IsWithinLOSInMap(wrap))
+                pairs.emplace_back(member->GetTarget() != wrap->GetGUID(), member->GetExactDist2d(wrap),
+                                   member->GetGUID(), wrap->GetGUID());
     }
+    std::sort(pairs.begin(), pairs.end());
 
+    GuidSet assigned;
+    for (auto const& [idle, distance, freer, wrap] : pairs)
+    {
+        if (assigned.count(freer) || assigned.count(wrap))
+            continue;
+        if (freer == bot->GetGUID())
+            return wrap;
+        assigned.insert(freer);
+        assigned.insert(wrap);
+    }
     return ObjectGuid::Empty;
 }
 

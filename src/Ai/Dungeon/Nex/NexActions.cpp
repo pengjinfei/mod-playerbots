@@ -90,7 +90,9 @@ bool FirebombSpreadAction::Execute(Event /*event*/)
     return false;
 }
 
-bool TelestraSplitTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
+// Damage dealers only. The tank gathers the clones that are loose ("tank assist"): sent back to the first of the list
+// each time, it did nothing but switch between the two for 434 ticks in four runs (heroic-unified-2026-12-16 round 93).
+bool TelestraSplitTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot) && !PlayerbotAI::IsTank(bot); }
 bool TelestraSplitTargetAction::Execute(Event /*event*/)
 {
     GuidVector attackers = AI_VALUE(GuidVector, "attackers");

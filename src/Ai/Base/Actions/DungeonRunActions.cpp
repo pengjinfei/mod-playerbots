@@ -1521,6 +1521,11 @@ bool DungeonRunAdvanceAction::Execute(Event /*event*/)
         if (onPath ? bot->GetExactDist(approach) < STOP_REACHED || (under && bot->movespline->Finalized()) : under)
             approach = destination;
     }
+    if (!toTarget && RejoinRoute(*route, *next, progress))
+    {
+        stopWalk();
+        return true;
+    }
     LastMovement const& lastMove = AI_VALUE(LastMovement&, "last movement");
     Position const wasGoing(lastMove.lastMoveToX, lastMove.lastMoveToY, lastMove.lastMoveToZ);
     bool moved = toTarget ? MoveTo(bot->GetMapId(), approach.GetPositionX(), approach.GetPositionY(),
@@ -2332,6 +2337,43 @@ DungeonRouteNode const* DungeonRunAdvanceAction::MoveToFloorNodeAhead(DungeonRou
         LOG_DEBUG("playerbots", "dungeon-run bot={} every move refused, on at the floor node along={:.0f} "
                   "({:.1f} yd) progress={:.0f}", bot->GetName(), onFloor->along, bestDistance, progress);
     return onFloor;
+}
+
+// Fought back down off the stretch the progress stands on: take the route up again at the node behind it the leader
+// stands by. Mobs came down Utgarde Keep's stairs, the tank met them at the foot with its progress at the landing, and
+// the path to the node past the landing ended straight under it, a floor below: the leader walked to and fro there
+// until the run was called off (heroic-unified-2026-12-16 hpass971 realm 6). A player walks back up the stairs.
+bool DungeonRunAdvanceAction::RejoinRoute(DungeonRoute const& route, DungeonRouteNode const& next, float progress)
+{
+    DungeonRouteNode const* at = nullptr;
+    DungeonRouteNode const* back = nullptr;
+    float bestDistance = START_NODE_RANGE;
+    for (DungeonRouteNode const& node : route.nodes)
+    {
+        if (node.along > progress)
+            break;
+        at = &node;
+        float const distance = bot->GetExactDist(node.x, node.y, node.z);
+        if (node.along < progress - PROGRESS_WINDOW || distance >= bestDistance ||
+            std::fabs(node.z - bot->GetPositionZ()) > NODE_AHEAD_FLOOR)
+            continue;
+        back = &node;
+        bestDistance = distance;
+    }
+    // Within NODE_REACHED of the progress node UpdateProgress would put the progress straight back.
+    if (!at || !back || std::fabs(at->z - bot->GetPositionZ()) <= NODE_AHEAD_FLOOR ||
+        bot->GetDistance(at->x, at->y, at->z) < NODE_REACHED)
+        return false;
+    PathGenerator path(bot);
+    if (!path.CalculatePath(next.x, next.y, next.z, false) || path.GetPath().empty() ||
+        next.z - path.GetPath().back().z <= STOP_LEVEL_DROP)
+        return false;
+    SET_AI_VALUE(float, "dungeon run progress", back->along);
+    LOG_DEBUG("playerbots", "dungeon-run bot={} rejoins the route at along={:.0f} progress={:.0f} at=({:.1f},{:.1f},"
+              "{:.1f}): the path to ({:.1f},{:.1f},{:.1f}) ends at z {:.1f}", bot->GetName(), back->along, progress,
+              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), next.x, next.y, next.z,
+              path.GetPath().back().z);
+    return true;
 }
 
 float DungeonRunAdvanceAction::StartAlong(DungeonRoute const& route) const

@@ -53,8 +53,10 @@ float SladranMultiplier::GetValue(Action* action)
         if (dynamic_cast<TankAssistAction*>(action))
         {
             Unit* tankTarget = AI_VALUE(Unit*, "tank target");
-            if (tankTarget && GundrakSladran::IsAdd(tankTarget) &&
-                bot->GetExactDist2d(tankTarget) > GundrakSladran::TANK_PICKUP_YD)
+            // A wrap is the damage dealers' to break: "slad'ran tank hold" takes the tank back to the boss every time.
+            if (tankTarget && (tankTarget->GetEntry() == NPC_SNAKE_WRAP ||
+                (GundrakSladran::IsAdd(tankTarget) &&
+                 bot->GetExactDist2d(tankTarget) > GundrakSladran::TANK_PICKUP_YD)))
             {
                 return 0.0f;
             }
@@ -79,7 +81,10 @@ float SladranMultiplier::GetValue(Action* action)
         return 0.0f;
     }
 
-    if (dynamic_cast<DpsAssistAction*>(action) && GundrakSladran::GetAssignedSnakeWrap(botAI))
+    // Nor away from the boss: "slad'ran focus boss" takes it back on the next tick. The rogue lost up to half its ticks
+    // to that switching in ten of ten fights looked at, and the snakes piled up (hpass971 realm 8, wipe).
+    if (dynamic_cast<DpsAssistAction*>(action) &&
+        (GundrakSladran::GetAssignedSnakeWrap(botAI) || AI_VALUE(Unit*, "current target") == boss))
     {
         return 0.0f;
     }

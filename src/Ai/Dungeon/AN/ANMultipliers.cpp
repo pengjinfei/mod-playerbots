@@ -18,6 +18,11 @@ float KrikthirMultiplier::GetValue(Action* action)
 {
     if (!PlayerbotAI::IsDps(bot)) { return 1.0f; }
 
+    // Freeing someone from a web: "attack web wrap" takes the target back on the next tick, so no switch away from it.
+    Unit* const current = AI_VALUE(Unit*, "current target");
+    if (current && current->IsAlive() && current->GetEntry() == NPC_WEB_WRAP && dynamic_cast<DpsAssistAction*>(action))
+        return 0.0f;
+
     Unit* boss = nullptr;
     Unit* watcher = nullptr;
 

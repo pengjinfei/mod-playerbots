@@ -142,6 +142,9 @@ private:
     // Every move to where the route wants the leader refused: walk at the nearest node ahead that lies on its own
     // floor instead. Returns the node walked at, or null when there is none or its move was refused too.
     DungeonRouteNode const* MoveToFloorNodeAhead(DungeonRoute const& route, float progress);
+    // The leader stands a floor off the node its progress names, with no way up to the next: progress goes back to the
+    // node behind it that it stands by.
+    bool RejoinRoute(DungeonRoute const& route, DungeonRouteNode const& next, float progress);
     bool InItem(DungeonRouteItem const& item, Unit* unit) const;  // one of the item's pack
     bool HoldGroupAt(float x, float y, float z);
     bool HoldGroupAt(DungeonRouteItem const& item);  // the others wait at the item's hold point; true when there
