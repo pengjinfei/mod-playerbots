@@ -201,6 +201,11 @@ Player* GetGroupAssistTank(Player* bot, uint8 index);
 // (i.e., their hitboxes), which are 1.5 yd for all races (1.95 yd with Bloodlust/Heroism active).
 Player* GetNearestPlayerInRadius(Player* bot, float radius);
 
+// A mob nobody pulled that would notice the bot at this point, nearer to it than the bot is now; null if none. With
+// fromHiding, also one the bot is nearer to now, behind a wall, and would step into view of.
+Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
+                            bool fromHiding = false);
+
 // Action Class Checks for Multipliers
 
 // Major dps cooldowns, including Bloodlust. Primarily for use when it is desirable for bots to save

@@ -6,6 +6,7 @@
 
 #include "Formations.h"
 #include "Arrow.h"
+#include "EncounterHelpers.h"
 #include "Event.h"
 #include "Map.h"
 #include "Playerbots.h"
@@ -89,6 +90,18 @@ WorldLocation MoveAheadFormation::GetLocation()
                   "formation bot={} spot ({:.1f},{:.1f},{:.1f}) {:.1f} yd under the leader, to the "
                   "leader's spot",
                   bot->GetName(), x, y, z, master->GetPositionZ() - z);
+        x = master->GetPositionX();
+        y = master->GetPositionY();
+        z = master->GetPositionZ();
+    }
+
+    // Nor in front of a leader who stands just out of a pack's notice: the rogue's spot was 1 yd past the tank, who was
+    // waiting for the crowd control, and the pack killed him in 1.4 s (Drak'Tharon pack 750, heroic-unified wfull933
+    // realm 1); 65 packs in 120 heroic runs were woken by a member standing nearer than the tank. The leader's own spot
+    // instead, where he is not noticed.
+    if (master->GetMap()->IsNonRaidDungeon() &&
+        EncounterHelpers::PackWokenAt(bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z))
+    {
         x = master->GetPositionX();
         y = master->GetPositionY();
         z = master->GetPositionZ();

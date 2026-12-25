@@ -8,6 +8,7 @@
 #include "AreaDefines.h"
 #include "Corpse.h"
 #include "DetourNavMeshQuery.h"
+#include "EncounterHelpers.h"
 #include "Event.h"
 #include "FleeManager.h"
 #include "GameObject.h"
@@ -2009,26 +2010,6 @@ void MovementAction::ClearIdleState()
     context->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 }
 
-// A mob nobody pulled that would notice the bot at this point, nearer to it than the bot is now; null if none. With
-// fromHiding, also one the bot is nearer to now, behind a wall, and would step into view of.
-static Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
-                                   bool fromHiding = false)
-{
-    for (ObjectGuid const& guid : nearby)
-    {
-        Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
-        if (mob && mob != except && mob->IsAlive() && !mob->IsInCombat() && mob->HasReactState(REACT_AGGRESSIVE) &&
-            mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
-            (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
-                                  CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
-            mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
-            (mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) || (fromHiding && !mob->IsWithinLOSInMap(bot))) &&
-            mob->IsWithinLOS(x, y, z))
-            return mob;
-    }
-    return nullptr;
-}
-
 bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
 {
     if (!target)
@@ -2058,7 +2039,7 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
     Creature const* sleeper = nullptr;
     auto const wakesPack = [&](float x, float y, float z)
     {
-        Creature const* const mob = PackWokenAt(bot, nearby, target, x, y, z);
+        Creature const* const mob = EncounterHelpers::PackWokenAt(bot, nearby, target, x, y, z);
         if (mob)
             sleeper = mob;
         return mob != nullptr;
@@ -3350,7 +3331,7 @@ bool MoveToLootAction::Execute(Event /*event*/)
         float z = target->GetPositionZ();
         bot->UpdateAllowedPositionZ(x, y, z);
         if (Creature const* mob =
-                PackWokenAt(bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z, true))
+                EncounterHelpers::PackWokenAt(bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z, true))
         {
             LOG_DEBUG("playerbots", "loot bot={} body={} left for now: next to {}", bot->GetName(), target->GetName(),
                       mob->GetName());

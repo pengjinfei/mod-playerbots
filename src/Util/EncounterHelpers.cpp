@@ -701,6 +701,24 @@ Player* GetGroupAssistTank(Player* bot, uint8 index)
     return nullptr;
 }
 
+Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
+                            bool fromHiding)
+{
+    for (ObjectGuid const& guid : nearby)
+    {
+        Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
+        if (mob && mob != except && mob->IsAlive() && !mob->IsInCombat() && mob->HasReactState(REACT_AGGRESSIVE) &&
+            mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
+            (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
+                                  CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
+            mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
+            (mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) || (fromHiding && !mob->IsWithinLOSInMap(bot))) &&
+            mob->IsWithinLOS(x, y, z))
+            return mob;
+    }
+    return nullptr;
+}
+
 Player* GetNearestPlayerInRadius(Player* bot, float radius)
 {
     Group* group = bot->GetGroup();
