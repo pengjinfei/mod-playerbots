@@ -82,6 +82,77 @@ float OpeningThreatMultiplier::GetValue(Action* action)
     return fresh ? 0.0f : 1.0f;
 }
 
+// Direct spell damage: no crit, and no threat reduction either, which leaves room for one. shortcut: weapon attacks and
+// DoTs count as nothing, add them if rogues still pull.
+float ThreatCeilingMultiplier::ExpectedThreat(Unit* target, SpellInfo const* info) const
+{
+    float damage = 0.0f;
+    for (uint8 i = EFFECT_0; i < MAX_SPELL_EFFECTS; ++i)
+        if (info->Effects[i].Effect == SPELL_EFFECT_SCHOOL_DAMAGE)
+            damage += bot->SpellDamageBonusDone(target, info, info->Effects[i].CalcValue(bot), SPELL_DIRECT_DAMAGE, i);
+    return damage;
+}
+
+// Interrupts, stuns, silences, dispels, threat drops and leaps away go out however high the threat is: that is when they
+// matter most.
+static bool IsControlOrThreatDrop(SpellInfo const* info)
+{
+    constexpr uint32 SOULSHATTER = 29858;  // only a dummy effect
+    return info->Id == SOULSHATTER || info->HasEffect(SPELL_EFFECT_INTERRUPT_CAST) ||
+           info->HasEffect(SPELL_EFFECT_THREAT) || info->HasEffect(SPELL_EFFECT_DISPEL) ||
+           info->HasEffect(SPELL_EFFECT_STEAL_BENEFICIAL_BUFF) || info->HasEffect(SPELL_EFFECT_LEAP) ||
+           info->HasEffect(SPELL_EFFECT_LEAP_BACK) || info->HasAura(SPELL_AURA_MOD_STUN) ||
+           info->HasAura(SPELL_AURA_MOD_SILENCE);
+}
+
+float ThreatCeilingMultiplier::GetValue(Action* action)
+{
+    if (!action || action->getThreatType() == Action::ActionThreatType::None ||
+        dynamic_cast<CastHealingSpellAction*>(action))
+        return 1.0f;
+    if (!bot->GetGroup() || !bot->GetMap()->IsNonRaidDungeon() || PlayerbotAI::IsTank(bot))
+        return 1.0f;
+
+    // Dead before it reaches anybody.
+    Unit* target = action->GetTarget();
+    if (!target || !target->CanHaveThreatList() || target->GetHealth() < bot->GetMaxHealth())
+        return 1.0f;
+
+    Unit* tank = AI_VALUE(Unit*, "main tank");
+    if (!tank || tank == bot || !tank->IsAlive() || !tank->IsInMap(bot))
+        return 1.0f;
+
+    ThreatManager& threat = target->GetThreatMgr();
+    if (threat.GetFixateTarget())
+        return 1.0f;
+
+    CastSpellAction* cast = dynamic_cast<CastSpellAction*>(action);
+    SpellInfo const* info = cast ? sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", cast->getSpell())) : nullptr;
+    if (info && IsControlOrThreatDrop(info))
+        return 1.0f;
+
+    float const mine = threat.GetThreat(bot);
+    float const tanks = threat.GetThreat(tank);
+    if (target->GetVictim() == bot)
+        return target->IsWithinMeleeRange(tank) && !tank->HasUnitState(UNIT_STATE_LOST_CONTROL) && tanks > 0.5f * mine
+                   ? 0.0f
+                   : 1.0f;
+    if (target->GetVictim() != tank)
+        return 1.0f;
+    // A caster shooting at the tank from afar, which the tank is not on: nobody would ever hit it if the group waited.
+    if (!target->IsWithinMeleeRange(tank) && tank->GetVictim() != target)
+        return 1.0f;
+
+    float coming = info ? ExpectedThreat(target, info) : 0.0f;
+    // A missile on its way has not added its threat yet.
+    Spell const* flying = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (flying && flying->getState() == SPELL_STATE_DELAYED &&
+        flying->m_targets.GetUnitTargetGUID() == target->GetGUID())
+        coming += ExpectedThreat(target, flying->GetSpellInfo());
+
+    return mine + coming < (target->IsWithinMeleeRange(bot) ? 1.1f : 1.3f) * tanks ? 1.0f : 0.0f;
+}
+
 void ThreatStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new ThreatMultiplier(botAI));

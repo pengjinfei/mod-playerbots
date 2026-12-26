@@ -39,6 +39,21 @@ private:
     uint32 combatStart = 0;
 };
 
+// A damage dealer in a five-man holds the hit that would turn the enemy from the tank on it, and stops hitting an enemy
+// that has turned on it while the tank stands at it and is taking it back. The core changes victims at 110% of the
+// tank's threat in melee range and at 130% outside it. An elemental shaman 5 yd from the Black Knight began a Lightning
+// Bolt at 82% of the tank's threat, with another in the air, and was dead 7 seconds later (lpass1041 realm 3).
+class ThreatCeilingMultiplier : public Multiplier
+{
+public:
+    ThreatCeilingMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "threat ceiling") {}
+
+    float GetValue(Action* action) override;
+
+private:
+    float ExpectedThreat(Unit* target, SpellInfo const* info) const;
+};
+
 class ThreatStrategy : public Strategy
 {
 public:

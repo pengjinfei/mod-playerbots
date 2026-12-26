@@ -13,6 +13,7 @@ void CombatStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new CrowdControlProtectionMultiplier(botAI));
     multipliers.push_back(new OpeningThreatMultiplier(botAI));
+    multipliers.push_back(new ThreatCeilingMultiplier(botAI));
 }
 
 void CombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
