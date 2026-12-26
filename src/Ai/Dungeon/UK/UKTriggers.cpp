@@ -8,6 +8,7 @@
 #include "Playerbots.h"
 #include "AiObjectContext.h"
 #include "Creature.h"
+#include "HealthTriggers.h"
 #include "Log.h"
 #include "Map.h"
 #include "ModelIgnoreFlags.h"
@@ -252,6 +253,18 @@ bool IngvarLosLostTrigger::IsActive()
     LOG_DEBUG("playerbots", "Ingvar diagnostic: los lost bot={} anchor={} dist={:.2f}",
               bot->GetName(), anchor->GetName(), bot->GetExactDist2d(anchor));
     return true;
+}
+
+bool IngvarDownTopUpTrigger::IsActive()
+{
+    Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
+    if (!boss || !boss->HasUnitFlag2(UNIT_FLAG2_FEIGN_DEATH) || !PlayerbotAI::IsHeal(bot) ||
+        AI_VALUE2(uint8, "mana", "self target") < kIngvarTopUpManaPct)
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "party member to heal");
+    return target && target->IsPlayer() && target->GetHealthPct() < kIngvarTopUpHealthPct &&
+           botAI->CanCastSpell(OffhealSpellName(bot), target);
 }
 
 bool IngvarShadowAxeTrigger::IsActive()

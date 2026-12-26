@@ -25,6 +25,7 @@ public:
         creators["ingvar shadow axe"] = &WotlkDungeonUKTriggerContext::ingvar_shadow_axe;
         creators["ingvar spread"] = &WotlkDungeonUKTriggerContext::ingvar_spread;
         creators["ingvar ranged clearance"] = &WotlkDungeonUKTriggerContext::ingvar_ranged_clearance;
+        creators["ingvar down top up"] = &WotlkDungeonUKTriggerContext::ingvar_down_top_up;
         creators["ingvar los lost"] = &WotlkDungeonUKTriggerContext::ingvar_los_lost;
         creators["uk proto-drake front"] = &WotlkDungeonUKTriggerContext::uk_proto_drake_front;
     }
@@ -39,6 +40,7 @@ private:
     static Trigger* ingvar_shadow_axe(PlayerbotAI* botAI) { return new IngvarShadowAxeTrigger(botAI); }
     static Trigger* ingvar_spread(PlayerbotAI* botAI) { return new IngvarSpreadTrigger(botAI); }
     static Trigger* ingvar_ranged_clearance(PlayerbotAI* botAI) { return new IngvarRangedClearanceTrigger(botAI); }
+    static Trigger* ingvar_down_top_up(PlayerbotAI* botAI) { return new IngvarDownTopUpTrigger(botAI); }
     static Trigger* ingvar_los_lost(PlayerbotAI* botAI) { return new IngvarLosLostTrigger(botAI); }
     static Trigger* uk_proto_drake_front(PlayerbotAI* botAI) { return new UkProtoDrakeFrontTrigger(botAI); }
 };

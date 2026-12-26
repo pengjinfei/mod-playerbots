@@ -59,6 +59,9 @@ constexpr float kIngvarShadowAxeActionRadius = 12.0f;
 constexpr float kIngvarShadowAxeCastBlockRadius = kIngvarShadowAxeRadius + 2.0f;
 constexpr float kIngvarSpreadRadius = kIngvarShadowAxeRadius + 3.0f;
 constexpr float kIngvarRangedClearance = kIngvarSmashConeRadius + 3.0f;
+// He rises with a Dreadful Roar for 31-51% of a cloth or leather member's health; the usual heals stop at 85%.
+constexpr float kIngvarTopUpHealthPct = 95.0f;
+constexpr uint8 kIngvarTopUpManaPct = 50;
 
 class Player;
 class PlayerbotAI;
@@ -155,6 +158,13 @@ class IngvarSpreadTrigger : public Trigger
 {
 public:
     IngvarSpreadTrigger(PlayerbotAI* ai) : Trigger(ai, "ingvar spread") {}
+    bool IsActive() override;
+};
+
+class IngvarDownTopUpTrigger : public Trigger
+{
+public:
+    IngvarDownTopUpTrigger(PlayerbotAI* ai) : Trigger(ai, "ingvar down top up") {}
     bool IsActive() override;
 };
 
