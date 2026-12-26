@@ -64,7 +64,10 @@ std::string DescribeIngvarMovementState(PlayerbotAI* botAI, Player* bot)
 }
 }
 
-bool AttackFrostTombAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
+// Damage dealers only. The tank gathers the skeletons that are loose ("tank assist"): sent to the tomb each time as well,
+// it switched between the two for 118 ticks in four runs and did next to nothing to the tomb, which lasts 0-4 s
+// (heroic-unified-2026-12-16 round 98).
+bool AttackFrostTombAction::isUseful() { return !PlayerbotAI::IsHeal(bot) && !PlayerbotAI::IsTank(bot); }
 bool AttackFrostTombAction::Execute(Event /*event*/)
 {
     Unit* frostTomb = nullptr;
