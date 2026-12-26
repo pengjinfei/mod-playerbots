@@ -21,8 +21,8 @@
 
 bool AvoidUnstableSphereAction::Execute(Event /*event*/)
 {
-    if (!FindThreatTarget(bot, "drakos the interrogator")) { return false; }
-
+    // The spheres outlive him: a rogue at half health stood still by three of them and was dead 4 seconds after the kill
+    // (hfull1045 realm 7).
     float radius = 12.0f;
     float extraDistance = 1.0f;
     Unit* closestSphere = nullptr;
@@ -42,7 +42,7 @@ bool AvoidUnstableSphereAction::Execute(Event /*event*/)
 
     if (closestSphere && bot->GetExactDist2d(closestSphere) < radius + extraDistance)
     {
-        return MoveAway(closestSphere, fmin(3.0f, bot->GetExactDist2d(closestSphere) - radius + extraDistance));
+        return MoveAway(closestSphere, fmin(3.0f, radius + extraDistance - bot->GetExactDist2d(closestSphere)));
     }
 
     return false;

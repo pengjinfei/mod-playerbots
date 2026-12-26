@@ -106,7 +106,7 @@ private:
     static constexpr uint32 CROSS_GATHER_MS = 20000;      // waiting at its start for everyone this long at most
     static constexpr float FLY_ARRIVED = 5.0f;            // this close to a fly item's point, landed
     static constexpr float FLY_GATHER = 20.0f;            // the others' mounts this close to it before getting off
-    static constexpr uint32 FLY_MOUNT_WAIT_MS = 30000;    // longest wait for the others to mount before flying
+    static constexpr uint32 FLY_MOUNT_WAIT_MS = 45000;    // longest wait for the others to mount before flying
     static constexpr uint32 FLY_GATHER_WAIT_MS = 30000;   // ...and for them to come round the landing point
     static constexpr float DROP_LEDGE_HEIGHT = 20.0f;     // a member this far above the leader below a drop is stuck
     static constexpr float DROP_LEDGE_RADIUS = 15.0f;     // ... when over the hole within this

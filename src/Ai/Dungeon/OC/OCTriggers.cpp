@@ -13,9 +13,10 @@
 
 bool DrakosUnstableSphereTrigger::IsActive()
 {
-    // Doesn't seem to be much point trying to get melee to dodge this,
-    // they get hit anyway and it just causes a lot of running around and chaos
-    if (PlayerbotAI::IsTank(bot)) { return false; }
+    // Melee stay on the boss: they get hit anyway and it just causes a lot of running around and chaos. Once he is dead
+    // his spheres still go off, and everyone steps clear of them.
+    if (bot->IsInCombat() && (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsMelee(bot)))
+        return false;
 
     GuidVector targets = AI_VALUE(GuidVector, "nearest hostile npcs");
     for (auto& target : targets)
@@ -92,7 +93,9 @@ bool OccWantsDrake(PlayerbotAI* botAI)
         return anchor->GetVehicleBase() != nullptr;
 
     DungeonRunAdvanceAction* run = OccDungeonRun(bot);
-    return run && run->WantsToFly();
+    // Not before Drakos's last sphere is gone, 18 seconds at most: the others mount after the leader, and nobody steps
+    // clear of a sphere while he waits to mount.
+    return run && run->WantsToFly() && !bot->FindNearestCreature(NPC_UNSTABLE_SPHERE, 100.0f);
 }
 
 bool OccMasterlessLanding(Player* bot)
