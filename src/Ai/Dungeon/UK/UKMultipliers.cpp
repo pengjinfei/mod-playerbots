@@ -7,6 +7,7 @@
 #include "UKMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "Creature.h"
+#include "FollowActions.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
@@ -60,6 +61,14 @@ float IngvarThePlundererMultiplier::GetValue(Action* action)
     Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     if (!boss) { return 1.0f; }
     bool isTank = PlayerbotAI::IsTank(bot);
+
+    // Down for 20 s before his second phase he cannot be attacked, so the party drops out of the combat engine and
+    // "follow" pulls it back to the tank beside him, against the stand-off actions, tick after tick (heroic-unified-
+    // 2026-12-16 round 99). Whoever is in range waits where they stand. Only
+    // while he is down: with him up, "follow" is how one who lost sight of him behind a pillar walks back.
+    if (dynamic_cast<FollowAction*>(action) && bot->IsInCombat() && boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) &&
+        bot->GetExactDist2d(boss) < sPlayerbotAIConfig.SpellDistance)
+        return 0.0f;
 
     // 悲伤打击（Woe Strike 42730/59735）：10 秒可驱散诅咒，中者每受一次治疗，治疗者自己吃 874/1749。真人等法师
     // 几秒内驱散，期间不奶他，除非他快死。bot 照奶：每场平均反伤 13.4k、最多 28.4k，b4 realm 5 牧师 3.5 秒吃
