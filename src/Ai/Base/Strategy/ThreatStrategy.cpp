@@ -82,15 +82,15 @@ float OpeningThreatMultiplier::GetValue(Action* action)
     return fresh ? 0.0f : 1.0f;
 }
 
-// Direct spell damage: no crit, and no threat reduction either, which leaves room for one. shortcut: weapon attacks and
-// DoTs count as nothing, add them if rogues still pull.
+// Direct spell damage as a crit: without it the mage still pulled with crits of twice the estimate (5 of the 14 pulls
+// left in lpass1051 and hpass1052). shortcut: weapon attacks and DoTs count as nothing, add them if rogues still pull.
 float ThreatCeilingMultiplier::ExpectedThreat(Unit* target, SpellInfo const* info) const
 {
     float damage = 0.0f;
     for (uint8 i = EFFECT_0; i < MAX_SPELL_EFFECTS; ++i)
         if (info->Effects[i].Effect == SPELL_EFFECT_SCHOOL_DAMAGE)
             damage += bot->SpellDamageBonusDone(target, info, info->Effects[i].CalcValue(bot), SPELL_DIRECT_DAMAGE, i);
-    return damage;
+    return 2.0f * damage;
 }
 
 // Interrupts, stuns, silences, dispels, threat drops and leaps away go out however high the threat is: that is when they
