@@ -16,6 +16,7 @@
 #include "CellImpl.h"
 #include "Creature.h"
 #include "DynamicObject.h"
+#include "EnemyHealerTargetValue.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Group.h"
@@ -860,7 +861,8 @@ Unit* HoSTribunal::StormcallerToInterrupt(PlayerbotAI* botAI, Player* bot, std::
         if (!unit || unit->GetEntry() != 27984 || !unit->IsAlive())
             continue;
         Spell const* cast = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-        if (!cast || (cast->GetSpellInfo()->Id != 59863 && cast->GetSpellInfo()->Id != 12167))
+        if (!cast || !IsBeingCast(cast) ||
+            (cast->GetSpellInfo()->Id != 59863 && cast->GetSpellInfo()->Id != 12167))
             continue;
         // Bolts on the tank are what it is there for.
         Player* victim = cast->m_targets.GetUnitTarget() ? cast->m_targets.GetUnitTarget()->ToPlayer() : nullptr;

@@ -5054,7 +5054,7 @@ bool PlayerbotAI::IsInterruptableSpellCasting(Unit* target, std::string const sp
     bool interruptable = false;
     bool silenceable = false;
     for (CurrentSpellTypes slot : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
-        if (Spell const* cast = target->GetCurrentSpell(slot))
+        if (Spell const* cast = target->GetCurrentSpell(slot); cast && IsBeingCast(cast))
         {
             casting = true;
             interruptable |= CanBeInterrupted(cast);

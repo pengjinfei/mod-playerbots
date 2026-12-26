@@ -1166,7 +1166,7 @@ Unit* GetInterruptTarget(Player* bot)
 
 std::string CastInterrupt(PlayerbotAI* botAI, Unit* target, uint8 urgency)
 {
-    if (!target->IsNonMeleeSpellCast(true))
+    if (!target->IsNonMeleeSpellCast(false))
         return {};
 
     bool const allowControl = urgency && urgency <= CONTROL_INTERRUPT_URGENCY;

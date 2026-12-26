@@ -17,6 +17,9 @@ class PlayerbotAI;
 class Spell;
 class Unit;
 
+// Not one already in flight: a missile stays the current spell until it lands.
+bool IsBeingCast(Spell const* cast);
+
 // As Spell::EffectInterruptCast tests it.
 bool CanBeInterrupted(Spell const* cast);
 

@@ -10,13 +10,16 @@
 #include "ServerFacade.h"
 #include "SpellMgr.h"
 
+bool IsBeingCast(Spell const* cast)
+{
+    return cast->getState() == SPELL_STATE_CASTING ||
+           (cast->getState() == SPELL_STATE_PREPARING && cast->GetCastTime() > 0);
+}
+
 bool CanBeInterrupted(Spell const* cast)
 {
     SpellInfo const* info = cast->GetSpellInfo();
-    if (info->PreventionType != SPELL_PREVENTION_TYPE_SILENCE)
-        return false;
-    if (cast->getState() != SPELL_STATE_CASTING &&
-        !(cast->getState() == SPELL_STATE_PREPARING && cast->GetCastTime() > 0))
+    if (info->PreventionType != SPELL_PREVENTION_TYPE_SILENCE || !IsBeingCast(cast))
         return false;
     return cast->GetCurrentContainer() == CURRENT_CHANNELED_SPELL
                ? (info->ChannelInterruptFlags & CHANNEL_INTERRUPT_FLAG_INTERRUPT) != 0
@@ -29,7 +32,7 @@ CastThreat GetCastThreat(Player* bot, Unit* caster)
     for (CurrentSpellTypes slot : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
     {
         Spell* cast = caster->GetCurrentSpell(slot);
-        if (!cast)
+        if (!cast || !IsBeingCast(cast))
             continue;
 
         SpellInfo const* info = cast->GetSpellInfo();
