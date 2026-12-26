@@ -5,38 +5,128 @@
  */
 
 #include "EnemyHealerTargetValue.h"
+#include "DungeonRunStrategy.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "SpellMgr.h"
 
-Unit* EnemyHealerTargetValue::Calculate()
+bool CanBeInterrupted(Spell const* cast)
 {
-    std::string const spell = qualifier;
+    SpellInfo const* info = cast->GetSpellInfo();
+    if (info->PreventionType != SPELL_PREVENTION_TYPE_SILENCE)
+        return false;
+    if (cast->getState() != SPELL_STATE_CASTING &&
+        !(cast->getState() == SPELL_STATE_PREPARING && cast->GetCastTime() > 0))
+        return false;
+    return cast->GetCurrentContainer() == CURRENT_CHANNELED_SPELL
+               ? (info->ChannelInterruptFlags & CHANNEL_INTERRUPT_FLAG_INTERRUPT) != 0
+               : (info->InterruptFlags & SPELL_INTERRUPT_FLAG_INTERRUPT) != 0;
+}
 
-    GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
-    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-    for (ObjectGuid const guid : attackers)
+CastThreat GetCastThreat(Player* bot, Unit* caster)
+{
+    CastThreat worst = CastThreat::Ordinary;
+    for (CurrentSpellTypes slot : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
     {
-        Unit* unit = botAI->GetUnit(guid);
-        if (!unit || unit == target)
+        Spell* cast = caster->GetCurrentSpell(slot);
+        if (!cast)
             continue;
 
-        if (ServerFacade::instance().GetDistance2d(bot, unit) > botAI->GetRange("spell"))
+        SpellInfo const* info = cast->GetSpellInfo();
+        for (AuraType aura : {SPELL_AURA_PERIODIC_HEAL, SPELL_AURA_MOD_POSSESS, SPELL_AURA_MOD_CONFUSE,
+                              SPELL_AURA_MOD_CHARM, SPELL_AURA_AOE_CHARM, SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_STUN,
+                              SPELL_AURA_MOD_SILENCE, SPELL_AURA_MOD_PACIFY_SILENCE})
+            if (info->HasAura(aura))
+                return CastThreat::Control;
+        if (info->HasEffect(SPELL_EFFECT_HEAL) || info->HasEffect(SPELL_EFFECT_HEAL_PCT) ||
+            info->HasEffect(SPELL_EFFECT_HEAL_MAX_HEALTH))
+            return CastThreat::Control;
+
+        if (info->IsPositive())
+        {
+            worst = CastThreat::Heavy;
             continue;
+        }
 
-        if (!botAI->IsInterruptableSpellCasting(unit, spell))
-            continue;
-
-        Spell* spell = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-        if (spell && spell->m_spellInfo->IsPositive())
-            return unit;
-
-        spell = unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-        if (spell && spell->m_spellInfo->IsPositive())
-            return unit;
+        // One that hits several is measured against the bot, not against the tank it is aimed at.
+        Unit* victim = ObjectAccessor::GetUnit(*caster, cast->m_targets.GetUnitTargetGUID());
+        if (!victim || info->IsAffectingArea())
+            victim = bot;
+        int32 damage = 0;
+        for (SpellEffectInfo const& effect : info->GetEffects())
+        {
+            if (effect.Effect != SPELL_EFFECT_SCHOOL_DAMAGE)
+                continue;
+            damage += effect.CalcValue(caster);
+            if (effect.ChainTarget > 1)
+                victim = bot;
+        }
+        if (damage >= int32(victim->CountPctFromCurHealth(30)) && damage > 0)
+            worst = CastThreat::Heavy;
     }
 
-    return nullptr;
+    return worst;
+}
+
+// In the interrupt's own reach.
+static bool InReach(Player* bot, Unit* unit, SpellInfo const* interrupt)
+{
+    return bot->IsWithinCombatRange(unit, interrupt->GetMaxRange(false, bot)) && bot->IsWithinLOSInMap(unit);
+}
+
+Unit* EnemyHealerTargetValue::Calculate()
+{
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", qualifier);
+    SpellInfo const* interrupt = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!interrupt)
+        return nullptr;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    Unit* best = nullptr;
+    CastThreat worst = CastThreat::Ordinary;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !botAI->IsInterruptableSpellCasting(unit, qualifier))
+            continue;
+
+        CastThreat const threat = GetCastThreat(bot, unit);
+        if (threat < worst || threat == CastThreat::Ordinary || (threat == worst && unit != target))
+            continue;
+
+        // Out of reach, it would hide the one next to the bot; before the tank has it, the bot would pull it.
+        if (!InReach(bot, unit, interrupt) || !DungeonRunStrategy::CanAssistTarget(botAI, unit))
+            continue;
+
+        best = unit;
+        worst = threat;
+    }
+
+    return best;
+}
+
+bool ControlCasterInFightValue::Calculate()
+{
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", qualifier);
+    SpellInfo const* interrupt = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!interrupt)
+        return false;
+
+    bool found = false;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive())
+            continue;
+
+        if (botAI->IsInterruptableSpellCasting(unit, qualifier) && GetCastThreat(bot, unit) == CastThreat::Control)
+            known.insert(unit->GetEntry());
+
+        found |= known.count(unit->GetEntry()) && !unit->IsImmunedToSpell(interrupt) &&
+                 !unit->HasBreakableByDamageCrowdControlAura() && InReach(bot, unit, interrupt);
+    }
+
+    return found;
 }
 
 Unit* AttackerToDispelValue::Calculate()

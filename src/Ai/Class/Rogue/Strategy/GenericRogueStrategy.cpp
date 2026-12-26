@@ -13,7 +13,6 @@ public:
     GenericRogueStrategyActionNodeFactory()
     {
         creators["use deadly poison on off hand"] = &use_deadly_poison_on_off_hand;
-        creators["kick"] = &kick;
     }
 
 private:
@@ -23,15 +22,6 @@ private:
             "use deadly poison on off hand",
             /*P*/ {},
             /*A*/ { NextAction("use instant poison on off hand") },
-            /*C*/ {}
-        );
-    }
-    static ActionNode* kick([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode(
-            "kick",
-            /*P*/ {},
-            /*A*/ { NextAction("kidney shot") },
             /*C*/ {}
         );
     }
@@ -68,6 +58,17 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             "kick",
             {
                 NextAction("kick", ACTION_INTERRUPT + 2)
+            }
+        )
+    );
+
+    // The heavy casts a kick does not stop or is on cooldown for. As the fallback of "kick" its 20 seconds went on small
+    // bolts.
+    triggers.push_back(
+        new TriggerNode(
+            "kidney shot",
+            {
+                NextAction("kidney shot", ACTION_INTERRUPT)
             }
         )
     );

@@ -18,6 +18,12 @@ public:
     KickInterruptSpellTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "kick") {}
 };
 
+class KidneyShotInterruptSpellTrigger : public InterruptSpellTrigger
+{
+public:
+    KidneyShotInterruptSpellTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "kidney shot") {}
+};
+
 class SliceAndDiceTrigger : public BuffTrigger
 {
 public:

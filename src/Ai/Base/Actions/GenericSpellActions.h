@@ -392,6 +392,7 @@ public:
 
     Value<Unit*>* GetTargetValue() override;
     std::string const getName() override { return spell + " on enemy healer"; }
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 
 class CastSnareSpellAction : public CastDebuffSpellAction

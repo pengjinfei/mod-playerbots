@@ -7,6 +7,7 @@
 #include "GenericTriggers.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
+#include "EnemyHealerTargetValue.h"
 #include "GenericBuffUtils.h"
 #include "ItemVisitors.h"
 #include "LastSpellCastValue.h"
@@ -409,7 +410,21 @@ bool ItemCountTrigger::IsActive() { return AI_VALUE2(uint32, "item count", item)
 
 bool InterruptSpellTrigger::IsActive()
 {
-    return SpellTrigger::IsActive() && botAI->IsInterruptableSpellCasting(GetTarget(), getName());
+    // Asked first, every tick: it learns from the casts it sees.
+    bool const keep = AI_VALUE2(bool, "control caster in fight", spell);
+    Unit* target = GetTarget();
+    if (!target || !botAI->IsInterruptableSpellCasting(target, spell))
+        return false;
+
+    // The cast worth most first, on whichever enemy; a small one only when nothing is worth keeping the interrupt for.
+    if (Unit* worst = AI_VALUE2(Unit*, "enemy healer target", spell))
+        return worst == target;
+    if (GetCastThreat(bot, target) != CastThreat::Ordinary)
+        return true;  // held only by reach, sight or the pull: the action tests those
+    if (keep)
+        return false;
+    SpellInfo const* interrupt = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+    return interrupt && interrupt->GetRecoveryTime() < 20 * IN_MILLISECONDS;
 }
 
 bool DeflectSpellTrigger::IsActive()
