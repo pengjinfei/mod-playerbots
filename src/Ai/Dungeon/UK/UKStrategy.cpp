@@ -70,8 +70,12 @@ void WotlkDungeonUKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("ingvar los lost",
             { NextAction("ingvar regain los", ACTION_MOVE + 4) }));
     // Down between the phases he leaves the healer 16 s with nothing to do: fill everyone up for the roar he rises with.
+    // Each class its cheap direct heal: 1-2k are missing, and the 8k Greater Heals of round 101 left the priest at 45%.
     triggers.push_back(new TriggerNode("ingvar down top up",
-            { NextAction("offheal", ACTION_LIGHT_HEAL + 2) }));
+            { NextAction("flash heal on party", ACTION_LIGHT_HEAL + 2),
+              NextAction("lesser healing wave on party", ACTION_LIGHT_HEAL + 2),
+              NextAction("flash of light on party", ACTION_LIGHT_HEAL + 2),
+              NextAction("regrowth on party", ACTION_LIGHT_HEAL + 2) }));
     // 补位治疗：治疗阵亡或没蓝时由还有蓝的非治疗、非坦克成员顶上。19 场实测这个窗口
     // 占 9.9 秒/场、出现在 7/19 场——团灭时治疗死在 77–104 秒而击杀耗时 118–122 秒，
     // 整段没有任何治疗。相关性压在所有躲技能之下：补一发治疗不值得站在斧上。

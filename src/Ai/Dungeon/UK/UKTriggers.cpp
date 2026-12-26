@@ -8,7 +8,6 @@
 #include "Playerbots.h"
 #include "AiObjectContext.h"
 #include "Creature.h"
-#include "HealthTriggers.h"
 #include "Log.h"
 #include "Map.h"
 #include "ModelIgnoreFlags.h"
@@ -263,8 +262,7 @@ bool IngvarDownTopUpTrigger::IsActive()
         return false;
 
     Unit* target = AI_VALUE(Unit*, "party member to heal");
-    return target && target->IsPlayer() && target->GetHealthPct() < kIngvarTopUpHealthPct &&
-           botAI->CanCastSpell(OffhealSpellName(bot), target);
+    return target && target->IsPlayer() && target->GetHealthPct() < kIngvarTopUpHealthPct;
 }
 
 bool IngvarShadowAxeTrigger::IsActive()
