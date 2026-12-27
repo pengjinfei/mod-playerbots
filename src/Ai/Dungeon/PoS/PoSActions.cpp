@@ -386,14 +386,46 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
             spots.emplace_back(cost, x, y);
         }
     std::sort(spots.begin(), spots.end());
-    // A spot behind the tunnel wall is no way out; check sight only for the best few.
-    for (auto const& [cost, x, y] : spots)
-        if (bot->IsWithinLOS(x, y, bz))
+    // The healer keeps the badly wounded in sight, the tank (`center`) too where a spot sees both. Out of sight she
+    // stepped back to see him and out of the ice again for 4 s, and the shaman died at 10% with only the tank healed
+    // (hpass1102 realm 1; unhealed 10 of 33 times in 62 runs). Not on Icy Blast: slowed by 76%, a yard costs 0.5 s.
+    Unit* wounded = nullptr;
+    if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); !icyBlast && botAI && PlayerbotAI::IsHeal(bot))
+        wounded = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal no los")->Get();
+    if (wounded == bot || (wounded && wounded->GetHealthPct() >= sPlayerbotAIConfig.MediumHealth))
+        wounded = nullptr;
+    // A spot behind the tunnel wall is no way out; check sight only for the best few, up to 5 yd farther to see the
+    // wounded.
+    std::tuple<float, float, float> const* best = nullptr;
+    float limit = 0.0f;
+    bool seesWounded = false;
+    for (auto const& spot : spots)
+    {
+        auto const& [cost, x, y] = spot;
+        if (best && cost > limit)
+            break;
+        if (!bot->IsWithinLOS(x, y, bz))
+            continue;
+        if (!best)
         {
-            tx = x, ty = y;
-            return true;
+            best = &spot;
+            limit = cost + 5.0f;
         }
-    return false;
+        if (!wounded)
+            break;
+        if (!wounded->IsWithinLOS(x, y, bz))
+            continue;
+        bool const seesTank = !center || center->IsWithinLOS(x, y, bz);
+        if (seesTank || !seesWounded)
+            best = &spot;
+        seesWounded = true;
+        if (seesTank)
+            break;
+    }
+    if (!best)
+        return false;
+    tx = std::get<1>(*best), ty = std::get<2>(*best);
+    return true;
 }
 
 float ReachFor(PlayerbotAI* botAI, Player* bot)

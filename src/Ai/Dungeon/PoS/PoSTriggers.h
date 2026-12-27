@@ -141,10 +141,13 @@ public:
 constexpr float ICY_BLAST_CLEAR = 10.0f;
 std::vector<Position> IcyBlastPatches(Player* bot);
 
-// Tunnel icicles: a Collapsing Icicle (36847) appears over a spot, falls 2.5 s later and Ice Shards (70827 heroic,
-// 69425 normal) hit 5.7k within 7 yd with a knockback; it turns invisible 7 s after appearing. Nobody stepped
+// Tunnel icicles: a Collapsing Icicle (36847) appears over a spot, starts to fall 2.5 s later (69426, with the
+// empty cast 69428) and 1.7 s after that Ice Shards (70827 heroic, 69425 normal) hit once, 5.7k within 7 yd with a
+// knockback; it turns invisible 7 s after appearing. Nobody stepped
 // aside: ~27 hits and 125k a heroic run (pos_rock, pos_wgap, pos_icyesc), in 4 of the 7 tunnel deaths in 96 runs.
 constexpr uint32 NPC_COLLAPSING_ICICLE = 36847;
+constexpr uint32 SPELL_ICICLE_FALL = 69426;
+constexpr uint32 SPELL_ICICLE_DUMMY = 69428;
 constexpr float ICICLE_CLEAR = 9.5f;
 std::vector<Position> FallingIcicles(Player* bot);
 

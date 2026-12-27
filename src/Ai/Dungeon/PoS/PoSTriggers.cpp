@@ -278,7 +278,10 @@ std::vector<Position> FallingIcicles(Player* bot)
     bot->GetCreatureListWithEntryInGrid(icicles, NPC_COLLAPSING_ICICLE, 20.0f);
     std::vector<Position> falling;
     for (Creature* icicle : icicles)
-        if (icicle->IsAlive() && icicle->GetDisplayId() == icicle->GetNativeDisplayId())
+        // Landed: the aura that hits is gone, the empty cast that began with it still runs. Nothing more comes of it,
+        // yet the priest was kept off it for 3 s and out of sight of a dying shaman (hpass1102 realm 1).
+        if (icicle->IsAlive() && icicle->GetDisplayId() == icicle->GetNativeDisplayId() &&
+            (icicle->HasAura(SPELL_ICICLE_FALL) || !icicle->FindCurrentSpellBySpellId(SPELL_ICICLE_DUMMY)))
             falling.push_back(icicle->GetPosition());
     return falling;
 }
