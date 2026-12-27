@@ -7586,7 +7586,9 @@ uint32 PlayerbotAI::GetReactDelay()
 
         // A member under attack counts before the bot's own flag does. At one tick a second the priest, 7 yd from a
         // rogue two ghouls had spawned on, cast nothing in the 2.7 s the rogue lived (Culling, hfull1085 realm 4).
-        bool inCombat = bot->IsInCombat() || (!inBG && IsGroupJumped());
+        // Tank and healer only: damage dealers opened 1 s sooner and took twice as many mobs off the tank in the first
+        // 10 s (round 109, 40 in 66 runs against 15-19).
+        bool inCombat = bot->IsInCombat() || (!inBG && IsGroupJumped() && (IsTank(bot) || IsHeal(bot)));
 
         if (!inCombat)
             return base * 10;
