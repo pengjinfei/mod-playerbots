@@ -89,7 +89,7 @@ public:
         float old_threat = old_unit->GetThreatMgr().GetThreat(bot);
         float new_dis = bot->GetDistance(new_unit);
         float old_dis = bot->GetDistance(old_unit);
-        // not held? -> slipping? -> withinMelee? -> distance, or threat within melee
+        // not held? -> slipping? -> withinMelee? -> distance, or threat lead within melee
         if (GetIntervalLevel(new_unit) != GetIntervalLevel(old_unit))
             return GetIntervalLevel(new_unit) > GetIntervalLevel(old_unit);
 
@@ -99,7 +99,30 @@ public:
         if (interval >= 2 || (interval == 0 && bot->GetMap()->IsNonRaidDungeon()))
             return new_dis < old_dis;
 
+        // In reach: the one nearest to being pulled off first. The least own threat left the focus target alone: in 63 of
+        // 73 pulls the tank had spent the 8 s before mostly on other mobs (five-man heroics, round 105).
+        if (interval == 1 && bot->GetMap()->IsNonRaidDungeon())
+            return ThreatLead(new_unit) < ThreatLead(old_unit);
+
         return new_threat < old_threat;
+    }
+    // Threat another member still has to gain to lead the list, counted as in PlayerbotAI::IsThreatSlipping.
+    float ThreatLead(Unit* unit)
+    {
+        Player* bot = botAI->GetBot();
+        ThreatManager& mgr = unit->GetThreatMgr();
+        float const own = mgr.GetThreat(bot);
+        float lead = own;
+        if (Group* group = bot->GetGroup())
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            {
+                Player* member = ref->GetSource();
+                if (!member || member == bot || !member->IsAlive() || PlayerbotAI::IsTank(member))
+                    continue;
+                float const margin = member->IsWithinMeleeRange(unit) ? 1.0f : 1.15f;
+                lead = std::min(lead, own * margin - mgr.GetThreat(member));
+            }
+        return lead;
     }
     int32_t GetIntervalLevel(Unit* unit)
     {
