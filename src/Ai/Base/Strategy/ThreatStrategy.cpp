@@ -82,14 +82,66 @@ float OpeningThreatMultiplier::GetValue(Action* action)
     return fresh ? 0.0f : 1.0f;
 }
 
-// Direct spell damage as a crit: without it the mage still pulled with crits of twice the estimate (5 of the 14 pulls
-// left in lpass1051 and hpass1052). shortcut: weapon attacks and DoTs count as nothing, add them if rogues still pull.
+// One average swing as the character sheet shows it, attack power included, before armor.
+static float WeaponSwing(Player* bot, WeaponAttackType att)
+{
+    auto const average = [bot](uint16 low, uint16 high)
+    { return (bot->GetFloatValue(low) + bot->GetFloatValue(high)) / 2.0f; };
+    if (att == OFF_ATTACK)
+        return bot->haveOffhandWeapon() ? average(UNIT_FIELD_MINOFFHANDDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE) : 0.0f;
+    if (att == RANGED_ATTACK)
+        return average(UNIT_FIELD_MINRANGEDDAMAGE, UNIT_FIELD_MAXRANGEDDAMAGE);
+    return average(UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXDAMAGE);
+}
+
+static float WeaponSpellDamage(Player* bot, Unit* target, SpellInfo const* info)
+{
+    WeaponAttackType const att = info->DmgClass == SPELL_DAMAGE_CLASS_RANGED                    ? RANGED_ATTACK
+                                 : info->HasAttribute(SPELL_ATTR3_REQUIRES_OFF_HAND_WEAPON) ? OFF_ATTACK
+                                                                                                : BASE_ATTACK;
+    bool weapon = false;
+    float flat = 0.0f;
+    float pct = 1.0f;
+    for (uint8 i = EFFECT_0; i < MAX_SPELL_EFFECTS; ++i)
+        switch (info->Effects[i].Effect)
+        {
+            case SPELL_EFFECT_WEAPON_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL:
+            case SPELL_EFFECT_NORMALIZED_WEAPON_DMG:
+                weapon = true;
+                flat += info->Effects[i].CalcValue(bot);
+                break;
+            case SPELL_EFFECT_WEAPON_PERCENT_DAMAGE:
+                weapon = true;
+                pct *= info->Effects[i].CalcValue(bot) / 100.0f;
+                break;
+            default:
+                break;
+        }
+    if (!weapon)
+        return 0.0f;
+    float const damage = (WeaponSwing(bot, att) + flat) * pct;
+    if (!(info->SchoolMask & SPELL_SCHOOL_MASK_NORMAL))
+        return damage;
+    return Unit::CalcArmorReducedDamage(bot, target, damage, info);
+}
+
+// Direct damage as a crit: without it the mage still pulled with crits of twice the estimate (5 of the 14 pulls left in
+// lpass1051 and hpass1052). Counting weapon attacks as nothing, a rogue used Mutilate at 98% of the tank's threat, was
+// at 119% after it and dead 6 s later (lfull1113 realm 2); 48 of 72 rogue pulls had such an attack in the 2.5 s before.
+// shortcut: DoTs and poisons count as nothing, add them if rogues still pull.
 float ThreatCeilingMultiplier::ExpectedThreat(Unit* target, SpellInfo const* info) const
 {
-    float damage = 0.0f;
+    float damage = WeaponSpellDamage(bot, target, info);
     for (uint8 i = EFFECT_0; i < MAX_SPELL_EFFECTS; ++i)
+    {
         if (info->Effects[i].Effect == SPELL_EFFECT_SCHOOL_DAMAGE)
             damage += bot->SpellDamageBonusDone(target, info, info->Effects[i].CalcValue(bot), SPELL_DIRECT_DAMAGE, i);
+        // Mutilate is two spells of its own, one for each hand.
+        else if (info->Effects[i].Effect == SPELL_EFFECT_TRIGGER_SPELL)
+            if (SpellInfo const* hit = sSpellMgr->GetSpellInfo(info->Effects[i].TriggerSpell))
+                damage += WeaponSpellDamage(bot, target, hit);
+    }
     return 2.0f * damage;
 }
 
@@ -131,6 +183,12 @@ float ThreatCeilingMultiplier::GetValue(Action* action)
     if (info && IsControlOrThreatDrop(info))
         return 1.0f;
 
+    // What the bot does now is threat for the tank. Not ThreatManager::HasRedirects: Vigilance is one too, for 10%.
+    constexpr uint32 TRICKS_OF_THE_TRADE = 57934, TRICKS_PROC = 59628, MISDIRECTION = 34477, MISDIRECTION_PROC = 35079;
+    for (uint32 redirect : { TRICKS_OF_THE_TRADE, TRICKS_PROC, MISDIRECTION, MISDIRECTION_PROC })
+        if (bot->HasAura(redirect))
+            return 1.0f;
+
     float const mine = threat.GetThreat(bot);
     float const tanks = threat.GetThreat(tank);
     if (target->GetVictim() == bot)
@@ -144,6 +202,12 @@ float ThreatCeilingMultiplier::GetValue(Action* action)
         return 1.0f;
 
     float coming = info ? ExpectedThreat(target, info) : 0.0f;
+    // The swings that land before the next decision, whatever is held back.
+    if (bot->GetVictim() == target && bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING))
+    {
+        float const swings = WeaponSwing(bot, BASE_ATTACK) + WeaponSwing(bot, OFF_ATTACK);
+        coming += Unit::CalcArmorReducedDamage(bot, target, swings, nullptr);
+    }
     // A missile on its way has not added its threat yet.
     Spell const* flying = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
     if (flying && flying->getState() == SPELL_STATE_DELAYED &&

@@ -52,7 +52,10 @@ void WotlkDungeonUPStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("ymiron bane",
         { NextAction("ymiron bane stop attack", ACTION_RAID + 5) }));
     triggers.push_back(new TriggerNode("ymiron bane step out",
-        { NextAction("ymiron bane step out", ACTION_RAID + 4) }));
+        { NextAction("ymiron bane step out", ACTION_RAID + 4),
+          // Cornered between the tank and the wall, a rogue took three reflects in 0.15 s (hfull1115 realm 1).
+          // It goes out in most Banes he is in reach of, not only the cornered ones: 90 s cooldown, a Bane every 18 s.
+          NextAction("cloak of shadows", ACTION_RAID + 3) }));
 }
 
 void WotlkDungeonUPStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
