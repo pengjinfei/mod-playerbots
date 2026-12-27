@@ -397,6 +397,7 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
     // A spot behind the tunnel wall is no way out; check sight only for the best few, up to 5 yd farther to see the
     // wounded.
     std::tuple<float, float, float> const* best = nullptr;
+    std::tuple<float, float, float> const* nearest = nullptr;  // against a wall, when there is nothing else
     float limit = 0.0f;
     bool seesWounded = false;
     for (auto const& spot : spots)
@@ -404,7 +405,16 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
         auto const& [cost, x, y] = spot;
         if (best && cost > limit)
             break;
-        if (!bot->IsWithinLOS(x, y, bz))
+        float z = bz;
+        bot->UpdateAllowedPositionZ(x, y, z);
+        if (!bot->IsWithinLOS(x, y, z))
+            continue;
+        if (!nearest)
+            nearest = &spot;
+        // A yard past it too, not up against the wall: 2 cm from the rock at (1030.2,-110.5) the tank stood on a stone
+        // in a cleft where nobody 1 yd away saw him to heal him, down to 8% twice (hpass1122 realms 4 and 6).
+        float const step = std::hypot(x - bx, y - by);
+        if (!bot->IsWithinLOS(x + (x - bx) / step, y + (y - by) / step, z))
             continue;
         if (!best)
         {
@@ -413,15 +423,17 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
         }
         if (!wounded)
             break;
-        if (!wounded->IsWithinLOS(x, y, bz))
+        if (!wounded->IsWithinLOS(x, y, z))
             continue;
-        bool const seesTank = !center || center->IsWithinLOS(x, y, bz);
+        bool const seesTank = !center || center->IsWithinLOS(x, y, z);
         if (seesTank || !seesWounded)
             best = &spot;
         seesWounded = true;
         if (seesTank)
             break;
     }
+    if (!best)
+        best = nearest;
     if (!best)
         return false;
     tx = std::get<1>(*best), ty = std::get<2>(*best);
