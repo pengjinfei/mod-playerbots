@@ -741,8 +741,18 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
     // any rock: after his last jump to the forge (~640,-210) every rock lay 39-49 yd off, nobody had a spot, the
     // stacks ran to 18-29 and a Deep Freeze on 18 stacks hit the priest for 80k (pos_appr3 r6).
     float const maxBossDistance = botAI->IsTank(bot) ? 80.0f : 35.0f;
+    // With no rock in range, the nearest one: out of the fight for some seconds beats 22 stacks. The healer stood 14 yd
+    // from a rock, Garfrost at the forge 70 yd off, and died of it (hfull1095 realm 2). Not for the few stacks that
+    // send a caster behind a rock in range.
+    constexpr float outOfRange = 1000.0f;
+    Aura* permafrost = bot->GetAura(SPELL_PERMAFROST_AURA_HC);
+    if (!permafrost)
+        permafrost = bot->GetAura(SPELL_PERMAFROST_AURA);
+    bool const leaveRange = (permafrost && permafrost->GetStackAmount() >= 10) ||
+                            bot->HasAura(SPELL_DEEP_FREEZE_AURA_HC) || bot->HasAura(SPELL_DEEP_FREEZE_AURA);
 
-    float bestTravel = std::numeric_limits<float>::max();
+    float bestCost = std::numeric_limits<float>::max();
+    float bestTravel = bestCost;
     Position bestSpot;
     for (GameObject* rock : rocks)
     {
@@ -757,12 +767,15 @@ bool GarfrostHideBehindRockAction::Execute(Event /*event*/)
         float y = rock->GetPositionY() + hideDistance * std::sin(angle);
         float z = rock->GetPositionZ();
         Position spot(x, y, z);
-        if (boss->GetExactDist2d(spot) > maxBossDistance)
+        bool const inRange = boss->GetExactDist2d(spot) <= maxBossDistance;
+        if (!inRange && !leaveRange)
             continue;
 
-        float travel = bot->GetExactDist2d(spot);
-        if (travel < bestTravel)
+        float const travel = bot->GetExactDist2d(spot);
+        float const cost = travel + (inRange ? 0.0f : outOfRange);
+        if (cost < bestCost)
         {
+            bestCost = cost;
             bestTravel = travel;
             bestSpot = spot;
         }
