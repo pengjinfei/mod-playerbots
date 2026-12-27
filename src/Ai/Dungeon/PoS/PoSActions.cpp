@@ -335,15 +335,34 @@ float WarriorWalkDistance(float x, float y)
     return std::hypot(x - (WARRIOR_SPAWN_X + t * wx), y - (WARRIOR_SPAWN_Y + t * wy));
 }
 
+// Patches the way from (fx, fy) to (x, y) leads into, or deeper into when it starts inside; -1 when (x, y) is in one.
+int PatchesOnTheWay(std::vector<Position> const& patches, float fx, float fy, float x, float y)
+{
+    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
+    int count = 0;
+    for (Position const& p : patches)
+    {
+        if (p.GetExactDist2d(x, y) < clear)
+            return -1;
+        float const sx = x - fx, sy = y - fy;
+        float const t = std::clamp(((p.GetPositionX() - fx) * sx + (p.GetPositionY() - fy) * sy) /
+                                       std::max(sx * sx + sy * sy, 0.01f), 0.0f, 1.0f);
+        if (p.GetExactDist2d(fx + t * sx, fy + t * sy) < std::min(clear, p.GetExactDist2d(fx, fy) - 0.5f))
+            ++count;
+    }
+    return count;
+}
+
 // The hazard escapes below move at MOVEMENT_FORCED: at MOVEMENT_COMBAT MoveTo refused them while an earlier combat move's
 // estimated travel time ran (IsWaitingForLastMove), even after the bot had stopped to cast; 85% of the Icy Blast
 // escapes failed and the priest died standing in a patch (pos_toxic r8).
 // The nearest spot `clear` yd from every hazard and in sight, within `reach` of `center` where one exists (2 per yd
-// beyond it), out to `maxStep` yd. False when there is none. With `avoidWarriors` no spot nearer the Fallen Warriors' walk
+// beyond it), out to `maxStep` yd. False when there is none. With `icyBlast` no spot nearer the Fallen Warriors' walk
 // than the bot already is, inside WARRIOR_KEEP_AWAY: escaping Icy Blast toward it, the priest went 33 -> 19 yd from the
-// walk and three Warriors killed it (pos_reach2 r4).
+// walk and three Warriors killed it (pos_reach2 r4). Nor one across a patch: 9.7 yd from the middle of one, with Tyrannus
+// on its far side, the rogue "escaped" right through it, slowed by 76% (14k, hfull1078 realm 1).
 bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float clear, Unit* center, float reach,
-                      float maxStep, float& tx, float& ty, bool avoidWarriors = false)
+                      float maxStep, float& tx, float& ty, bool icyBlast = false)
 {
     float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
     float const walkNow = WarriorWalkDistance(bx, by);
@@ -356,12 +375,14 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
             if (std::any_of(hazards.begin(), hazards.end(),
                             [&](Position const& h) { return h.GetExactDist2d(x, y) < clear; }))
                 continue;
-            if (avoidWarriors)
+            if (icyBlast)
                 if (float const walk = WarriorWalkDistance(x, y); walk < WARRIOR_KEEP_AWAY && walk < walkNow)
                     continue;
             float cost = step;
             if (center)
                 cost += 2.0f * std::max(0.0f, center->GetExactDist2d(x, y) - reach);
+            if (icyBlast)
+                cost += 100.0f * PatchesOnTheWay(hazards, bx, by, x, y);
             spots.emplace_back(cost, x, y);
         }
     std::sort(spots.begin(), spots.end());
@@ -373,27 +394,6 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
             return true;
         }
     return false;
-}
-
-// Patches on the way from (fx, fy) to (x, y), not counting the one that starts in; -1 when (x, y) is in one.
-int PatchesOnTheWay(std::vector<Position> const& patches, float fx, float fy, float x, float y)
-{
-    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
-    int count = 0;
-    for (Position const& p : patches)
-    {
-        if (p.GetExactDist2d(x, y) < clear)
-            return -1;
-        if (p.GetExactDist2d(fx, fy) < ICY_BLAST_CLEAR)
-            continue;
-        float const sx = x - fx, sy = y - fy;
-        float const t = std::min(((p.GetPositionX() - fx) * sx + (p.GetPositionY() - fy) * sy) /
-                                     std::max(sx * sx + sy * sy, 0.01f), 1.0f);
-        // Walking away from one it stands just clear of is no crossing.
-        if (t > 0.0f && p.GetExactDist2d(fx + t * sx, fy + t * sy) < clear)
-            ++count;
-    }
-    return count;
 }
 
 float ReachFor(PlayerbotAI* botAI, Player* bot)
@@ -615,7 +615,8 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
     float const reach = melee ? ReachFor(botAI, bot)
                               : (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 4.0f;
     float const dist = bot->GetExactDist2d(center);
-    if (dist <= reach + 3.0f)
+    // Melee reach is 5.8 yd between centres.
+    if (dist <= reach + (melee ? 1.8f : 3.0f))
         return false;
 
     std::vector<Position> const patches = IcyBlastPatches(bot);
@@ -625,10 +626,13 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
     auto crossingsFrom = [&](float fx, float fy, float x, float y) { return PatchesOnTheWay(patches, fx, fy, x, y); };
     auto crossings = [&](float x, float y) { return crossingsFrom(bx, by, x, y); };
+    // Melee has to stand where Tyrannus does.
+    auto byWarriors = [&](float x, float y) { return !melee && WarriorWalkDistance(x, y) < WARRIOR_KEEP_AWAY; };
 
     float const toBot = center->GetAngle(bot);
     float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
-    for (float radius : melee ? std::vector<float>{reach} : std::vector<float>{reach, reach - 6.0f, reach - 12.0f})
+    for (float radius : melee ? std::vector<float>{reach, reach + 1.5f}
+                              : std::vector<float>{reach, reach - 6.0f, reach - 12.0f})
         for (int step = 0; step <= 12; ++step)
             for (int sign : {1, -1})
             {
@@ -642,7 +646,7 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                     continue;
                 // Not by the Warriors' walk: knocked 54 yd off the tank, the priest took a way round the patches that
                 // ended 21 yd from it, and three Warriors killed it; the group wiped (pos_pull r4).
-                if (WarriorWalkDistance(x, y) < WARRIOR_KEEP_AWAY)
+                if (byWarriors(x, y))
                     continue;
                 if (crossed == 0 && step == 0 && radius == reach)
                     return false;  // the straight way in is clear: nothing to change
@@ -664,7 +668,7 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                 float const left = std::max(0.0f, center->GetExactDist2d(cx, cy) - reach);
                 float const ex = cx - left * std::cos(spotAngle), ey = cy - left * std::sin(spotAngle);
                 if (out + left >= corner || crossings(cx, cy) != 0 || crossingsFrom(cx, cy, ex, ey) != 0 ||
-                    WarriorWalkDistance(cx, cy) < WARRIOR_KEEP_AWAY || WarriorWalkDistance(ex, ey) < WARRIOR_KEEP_AWAY ||
+                    byWarriors(cx, cy) || byWarriors(ex, ey) ||
                     std::fabs(bot->GetMapHeight(cx, cy, bot->GetPositionZ() + 2.0f) - bot->GetPositionZ()) > 3.0f ||
                     !bot->IsWithinLOS(cx, cy, bot->GetPositionZ() + bot->GetCollisionHeight()))
                     continue;
@@ -673,6 +677,20 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                 ty = cy;
                 bestCost = corner;
             }
+    }
+    // He is on the ice or just across it, on his way behind the tank: wait beside it, do not run through after him. At most
+    // 5 s in 24 recorded runs; not for good, when nobody drags him off.
+    if (melee && bestCost >= 100.0f)
+    {
+        uint32 const now = getMSTime();
+        if (!iceWaitLastMs || getMSTimeDiff(iceWaitLastMs, now) > 2000)
+            iceWaitStartMs = now;
+        iceWaitLastMs = now;
+        if (getMSTimeDiff(iceWaitStartMs, now) < 8000)
+        {
+            EncounterHelpers::StopWalkIssuedBy(bot, AI_VALUE(LastMovement&, "last movement"), "reach melee");
+            return true;
+        }
     }
     if (bestCost == std::numeric_limits<float>::max())
         return false;

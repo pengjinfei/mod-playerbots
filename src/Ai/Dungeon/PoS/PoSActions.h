@@ -115,5 +115,9 @@ public:
     bool KeepOutOfSlaveFight();
     bool ApproachAroundPatches(Unit* boss);
     bool DragOffPatches(Unit* boss);
+
+private:
+    uint32 iceWaitStartMs = 0;
+    uint32 iceWaitLastMs = 0;
 };
 #endif
