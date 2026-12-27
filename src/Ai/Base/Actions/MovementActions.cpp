@@ -3417,8 +3417,10 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
             return false;
 
         // GetNearPoint adds only the target's reach. Leave a body width to clear the pack.
-        lastMoveTimer = getMSTime();
+        // No spot behind all of them: the one in front of the fewest. Staying put, the rogue took three cleaves in 2 s
+        // after the tank stepped aside and the pack turned (Drak'Tharon heroic, lfull1042 realm 7).
         float shortest = 0.0f;
+        uint32 fewest = current;
         Position chosen;
         GuidVector const* nearby = nullptr;
         for (float side : {0.6f, -0.6f, 1.0f})
@@ -3435,7 +3437,9 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
                 IsDuplicateMove(x, y, z) ||
                 !CheckLastFlee(bot->GetAngle(&pos), AI_VALUE(std::list<FleeInfo>&, "recently flee info")))
                 continue;
-            if ((shortest && step >= shortest) || exposure(pos) || !CanMeleeFrom(bot, target, pos))
+            uint32 const fronts = exposure(pos);
+            if (fronts >= current || fronts > fewest || (shortest && fronts == fewest && step >= shortest) ||
+                !CanMeleeFrom(bot, target, pos))
                 continue;
             if (!nearby)
                 nearby = &AI_VALUE_REF(GuidVector, "possible targets no los");
@@ -3448,15 +3452,17 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
             if (std::any_of(nearby->begin(), nearby->end(), wouldPull))
                 continue;
             shortest = step;
+            fewest = fronts;
             chosen = pos;
         }
         if (!shortest)
             return false;
+        lastMoveTimer = getMSTime();
         bool const moved = MoveTo(bot->GetMapId(), chosen.GetPositionX(), chosen.GetPositionY(), chosen.GetPositionZ(),
                                   false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
         if (moved)
-            LOG_DEBUG("playerbots", "melee flank bot={} entry={} fronts={} remaining=0", bot->GetName(),
-                      target->GetEntry(), current);
+            LOG_DEBUG("playerbots", "melee flank bot={} entry={} fronts={} remaining={}", bot->GetName(),
+                      target->GetEntry(), current, fewest);
         return moved;
     }
 
