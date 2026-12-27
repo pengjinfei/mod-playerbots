@@ -375,6 +375,27 @@ bool NearestClearSpot(Player* bot, std::vector<Position> const& hazards, float c
     return false;
 }
 
+// Patches on the way from (fx, fy) to (x, y), not counting the one that starts in; -1 when (x, y) is in one.
+int PatchesOnTheWay(std::vector<Position> const& patches, float fx, float fy, float x, float y)
+{
+    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
+    int count = 0;
+    for (Position const& p : patches)
+    {
+        if (p.GetExactDist2d(x, y) < clear)
+            return -1;
+        if (p.GetExactDist2d(fx, fy) < ICY_BLAST_CLEAR)
+            continue;
+        float const sx = x - fx, sy = y - fy;
+        float const t = std::min(((p.GetPositionX() - fx) * sx + (p.GetPositionY() - fy) * sy) /
+                                     std::max(sx * sx + sy * sy, 0.01f), 1.0f);
+        // Walking away from one it stands just clear of is no crossing.
+        if (t > 0.0f && p.GetExactDist2d(fx + t * sx, fy + t * sy) < clear)
+            ++count;
+    }
+    return count;
+}
+
 float ReachFor(PlayerbotAI* botAI, Player* bot)
 {
     if (!PlayerbotAI::IsRanged(bot))
@@ -486,7 +507,7 @@ bool TyrannusAction::Execute(Event /*event*/)
     // only in runs where he came within 18 yd of their walk). Walking back to the landing side brings Tyrannus along.
     if ((PlayerbotAI::IsRanged(bot) || botAI->IsTank(bot)) && KeepOutOfSlaveFight())
         return true;
-    if (PlayerbotAI::IsRanged(bot) && ApproachAroundPatches(boss))
+    if (botAI->IsTank(bot) ? DragOffPatches(boss) : ApproachAroundPatches(boss))
         return true;
 
     bool rangedSpread = false;
@@ -539,6 +560,46 @@ bool TyrannusAction::KeepOutOfSlaveFight()
                   false, false, MovementPriority::MOVEMENT_COMBAT);
 }
 
+// The tank dodged the patches himself and stopped just clear of them, with Tyrannus, who follows to ~6 yd, on the ice: 31 of
+// 148 s a run, and the rogue walked into the slow to reach him (29 runs, 155k of Icy Blast on the rogue; fix31/ice.py).
+// Go on to a spot from which he comes to stand clear too, with room for the melee behind him.
+bool TyrannusAction::DragOffPatches(Unit* boss)
+{
+    constexpr float trail = 6.0f;       // where he stops, measured from the tank
+    constexpr float bossClear = 11.5f;  // patch reach on a player (8.5) and the melee 3 yd behind him
+    if (boss->GetVictim() != bot || boss->IsNonMeleeSpellCast(false))
+        return false;
+    std::vector<Position> const patches = IcyBlastPatches(bot);
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
+    // Where he ends up with the tank at (x, y), not where he is: he may still be on his way.
+    auto bossOnIce = [&](float x, float y, float clear)
+    {
+        float const dx = boss->GetPositionX() - x, dy = boss->GetPositionY() - y;
+        float const dist = std::hypot(dx, dy), part = dist > trail ? trail / dist : 1.0f;
+        return std::any_of(patches.begin(), patches.end(), [&](Position const& p)
+                           { return p.GetExactDist2d(x + dx * part, y + dy * part) < clear; });
+    };
+    if (!bossOnIce(bx, by, bossClear))
+        return false;
+
+    float const walkNow = WarriorWalkDistance(bx, by);
+    for (float step = 3.0f; step <= 24.0f; step += 1.5f)
+        for (int i = 0; i < 24; ++i)
+        {
+            float const angle = i * float(M_PI) / 12.0f;
+            float const x = bx + std::cos(angle) * step, y = by + std::sin(angle) * step;
+            if (bossOnIce(x, y, bossClear + 0.5f) || PatchesOnTheWay(patches, bx, by, x, y) != 0)
+                continue;
+            // KeepOutOfSlaveFight walks the tank back out of 44 yd.
+            if (float const walk = WarriorWalkDistance(x, y); walk < 45.0f && walk < walkNow)
+                continue;
+            if (std::fabs(bot->GetMapHeight(x, y, bz + 2.0f) - bz) > 3.0f || !bot->IsWithinLOS(x, y, bz + bot->GetCollisionHeight()))
+                continue;
+            return MoveTo(bot->GetMapId(), x, y, bz, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+        }
+    return false;
+}
+
 // Forceful Smash knocks the tank back and Tyrannus follows, so the ranged end up 30-56 yd away and walk straight back
 // through the Icy Blast patches (69628, 7 yd, 60 s, -76% speed, ~2.5k a second): the shaman (16k health) died that way
 // three times in pos_conf r8 and pos_merge r4/r7. Go round them to a spot in range. When every way in crosses a patch
@@ -550,7 +611,9 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
     Unit* center = healer ? AI_VALUE(Unit*, "main tank") : boss;
     if (!center || center == bot || !center->IsAlive())
         return false;
-    float const reach = (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 4.0f;
+    bool const melee = !healer && !PlayerbotAI::IsRanged(bot);
+    float const reach = melee ? ReachFor(botAI, bot)
+                              : (healer ? sPlayerbotAIConfig.HealDistance : sPlayerbotAIConfig.SpellDistance) - 4.0f;
     float const dist = bot->GetExactDist2d(center);
     if (dist <= reach + 3.0f)
         return false;
@@ -559,32 +622,13 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
     if (patches.empty())
         return false;
 
-    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
-    // Patches on the way from (fx, fy) to (x, y), not counting the one that starts in; -1 when (x, y) is in one.
-    auto crossingsFrom = [&](float fx, float fy, float x, float y)
-    {
-        int count = 0;
-        for (Position const& p : patches)
-        {
-            if (p.GetExactDist2d(x, y) < clear)
-                return -1;
-            if (p.GetExactDist2d(fx, fy) < ICY_BLAST_CLEAR)
-                continue;
-            float const sx = x - fx, sy = y - fy;
-            float const t = std::clamp(((p.GetPositionX() - fx) * sx + (p.GetPositionY() - fy) * sy) /
-                                           std::max(sx * sx + sy * sy, 0.01f),
-                                       0.0f, 1.0f);
-            if (p.GetExactDist2d(fx + t * sx, fy + t * sy) < clear)
-                ++count;
-        }
-        return count;
-    };
+    auto crossingsFrom = [&](float fx, float fy, float x, float y) { return PatchesOnTheWay(patches, fx, fy, x, y); };
     auto crossings = [&](float x, float y) { return crossingsFrom(bx, by, x, y); };
 
     float const toBot = center->GetAngle(bot);
     float bestCost = std::numeric_limits<float>::max(), tx = 0.0f, ty = 0.0f;
-    for (float radius : {reach, reach - 6.0f, reach - 12.0f})
+    for (float radius : melee ? std::vector<float>{reach} : std::vector<float>{reach, reach - 6.0f, reach - 12.0f})
         for (int step = 0; step <= 12; ++step)
             for (int sign : {1, -1})
             {

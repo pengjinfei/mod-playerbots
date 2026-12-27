@@ -97,22 +97,43 @@ WorldLocation MoveAheadFormation::GetLocation()
 
     // Nor in front of a leader who stands just out of a pack's notice: the rogue's spot was 1 yd past the tank, who was
     // waiting for the crowd control, and the pack killed him in 1.4 s (Drak'Tharon pack 750, heroic-unified wfull933
-    // realm 1); 65 packs in 120 heroic runs were woken by a member standing nearer than the tank. The leader's own spot
-    // instead, where he is not noticed.
+    // realm 1); 65 packs in 120 heroic runs were woken by a member standing nearer than the tank. Behind him instead, as
+    // seen from the pack. Also when the member stands in front already, his spot being elsewhere, and with a step to
+    // spare: 78 more in 132 runs, most 1-2 yd in front of a tank at 20-23 yd (fix31/ahead.py; hfull1057 realm 6).
+    behindLeader = false;
     if (master->GetMap()->IsNonRaidDungeon() && !leaderDescends)
-        if (Creature const* mob = EncounterHelpers::PackWokenAt(
-                bot, AI_VALUE(GuidVector, "possible targets no los"), nullptr, x, y, z, true))
+    {
+        GuidVector const nearby = AI_VALUE(GuidVector, "possible targets no los");
+        Creature const* mob = EncounterHelpers::PackWokenAt(bot, nearby, nullptr, x, y, z, true, master, 3.0f);
+        if (!mob)
+            mob = EncounterHelpers::PackWokenAt(bot, nearby, nullptr, bot->GetPositionX(), bot->GetPositionY(),
+                                                bot->GetPositionZ(), true, master, 3.0f);
+        if (mob)
         {
+            behindLeader = true;
+            float const mx = master->GetPositionX(), my = master->GetPositionY(), mz = master->GetPositionZ();
+            float const behind = mob->GetAngle(master);
+            x = mx + std::cos(behind) * sPlayerbotAIConfig.FollowDistance;
+            y = my + std::sin(behind) * sPlayerbotAIConfig.FollowDistance;
+            z = mz;
+            // His own spot where there is no floor behind him (it comes back far below, see above) or another pack is.
+            bool const own = !master->GetMap()->CheckCollisionAndGetValidCoords(master, mx, my, mz, x, y, z) ||
+                             std::fabs(z - mz) > 3.0f ||
+                             EncounterHelpers::PackWokenAt(bot, nearby, nullptr, x, y, z, true, master, 3.0f);
+            if (own)
+            {
+                x = mx;
+                y = my;
+                z = mz;
+            }
             if (!frontLogMs || getMSTimeDiff(frontLogMs, getMSTime()) > 3000)
             {
                 frontLogMs = getMSTime();
-                LOG_DEBUG("playerbots", "formation bot={} to the leader's spot: next to {}", bot->GetName(),
-                          mob->GetName());
+                LOG_DEBUG("playerbots", "formation bot={} {} the leader: next to {}", bot->GetName(),
+                          own ? "to the spot of" : "behind", mob->GetName());
             }
-            x = master->GetPositionX();
-            y = master->GetPositionY();
-            z = master->GetPositionZ();
         }
+    }
 
     // if (master->isMoving())
     // {
@@ -180,7 +201,7 @@ public:
         return WorldLocation(master->GetMapId(), x, y, z);
     }
 
-    float GetMaxDistance() override { return sPlayerbotAIConfig.FollowDistance; }
+    float GetMaxDistance() override { return behindLeader ? BEHIND_LEADER : sPlayerbotAIConfig.FollowDistance; }
 };
 
 class ChaosFormation : public MoveAheadFormation
@@ -226,7 +247,7 @@ public:
         return WorldLocation(master->GetMapId(), x, y, z);
     }
 
-    float GetMaxDistance() override { return sPlayerbotAIConfig.FollowDistance + dr; }
+    float GetMaxDistance() override { return behindLeader ? BEHIND_LEADER : sPlayerbotAIConfig.FollowDistance + dr; }
 
 private:
     time_t lastChangeTime;

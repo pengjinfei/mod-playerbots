@@ -56,6 +56,11 @@ public:
     WorldLocation GetLocation() override;
     virtual WorldLocation GetLocationInternal() { return NullLocation; }
 
+protected:
+    // With the usual distance a member 1.5 yd in front of the leader counts as close enough to the spot behind him.
+    static constexpr float BEHIND_LEADER = 0.5f;
+    bool behindLeader = false;
+
 private:
     uint32 frontLogMs = 0;
 };

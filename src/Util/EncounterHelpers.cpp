@@ -703,8 +703,9 @@ Player* GetGroupAssistTank(Player* bot, uint8 index)
 }
 
 Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* except, float x, float y, float z,
-                            bool fromHiding)
+                            bool fromHiding, Unit const* beside, float margin)
 {
+    Unit const* const stander = beside ? beside : bot;
     for (ObjectGuid const& guid : nearby)
     {
         Creature* mob = ObjectAccessor::GetCreature(*bot, guid);
@@ -712,8 +713,9 @@ Creature const* PackWokenAt(Player* bot, GuidVector const& nearby, Unit const* e
             mob->IsHostileTo(bot) && bot->IsValidAttackTarget(mob) &&
             (mob->CanFly() || std::fabs(mob->GetPositionZ() - z) - mob->GetObjectSize() - bot->GetObjectSize() <=
                                   CREATURE_Z_ATTACK_RANGE + mob->m_CombatDistance) &&
-            mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE &&
-            (mob->GetExactDist(x, y, z) < mob->GetExactDist(bot) || (fromHiding && !mob->IsWithinLOSInMap(bot))) &&
+            mob->GetExactDist(x, y, z) <= mob->GetAggroRange(bot) + mob->m_CombatDistance + CONTACT_DISTANCE + margin &&
+            (mob->GetExactDist(x, y, z) < mob->GetExactDist(stander) ||
+             (fromHiding && !mob->IsWithinLOSInMap(stander))) &&
             mob->IsWithinLOS(x, y, z))
             return mob;
     }

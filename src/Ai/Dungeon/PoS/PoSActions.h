@@ -114,5 +114,6 @@ public:
     bool RangedSpread(bool rangedSpread);
     bool KeepOutOfSlaveFight();
     bool ApproachAroundPatches(Unit* boss);
+    bool DragOffPatches(Unit* boss);
 };
 #endif
