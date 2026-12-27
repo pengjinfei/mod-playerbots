@@ -7584,7 +7584,9 @@ uint32 PlayerbotAI::GetReactDelay()
         if (sPlayerbotAIConfig.FastReactInBG && inBG)
             return base;
 
-        bool inCombat = bot->IsInCombat();
+        // A member under attack counts before the bot's own flag does. At one tick a second the priest, 7 yd from a
+        // rogue two ghouls had spawned on, cast nothing in the 2.7 s the rogue lived (Culling, hfull1085 realm 4).
+        bool inCombat = bot->IsInCombat() || (!inBG && IsGroupJumped());
 
         if (!inCombat)
             return base * 10;
