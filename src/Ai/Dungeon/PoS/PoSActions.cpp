@@ -607,7 +607,7 @@ bool RimefangIcyBlastAction::Execute(Event /*event*/)
     if (patches.empty())
         return false;
     // At 1.9 yd/s, detouring to stay in spell range can cost a ranged DPS the next blast (pos-ambush a1 r4).
-    Unit* center = botAI->IsHeal(bot) ? AI_VALUE(Unit*, "main tank")
+    Unit* center = botAI->IsHeal(bot) ? EncounterHelpers::GetGroupMainTank(bot)
                    : botAI->IsTank(bot) || PlayerbotAI::IsRanged(bot) ? nullptr
                                                                       : FindThreatTarget(bot, "scourgelord tyrannus");
     if (center && (center == bot || !center->IsAlive()))
@@ -731,7 +731,9 @@ bool TyrannusAction::DragOffPatches(Unit* boss)
 bool TyrannusAction::ApproachAroundPatches(Unit* boss)
 {
     bool const healer = botAI->IsHeal(bot);
-    Unit* center = healer ? AI_VALUE(Unit*, "main tank") : boss;
+    // The value "main tank" names nobody beyond 57 yd: with him 58-70 yd off this gave up, and what was left walked the
+    // healer straight into the ice, 29 s with the tank down to 21% (lpass1151 realm 3).
+    Unit* center = healer ? EncounterHelpers::GetGroupMainTank(bot) : boss;
     if (!center || center == bot || !center->IsAlive())
         return false;
     bool const melee = !healer && !PlayerbotAI::IsRanged(bot);
