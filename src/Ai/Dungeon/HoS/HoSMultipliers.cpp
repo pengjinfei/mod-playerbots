@@ -13,6 +13,7 @@
 #include "AttackAction.h"
 #include "ChooseTargetActions.h"
 #include "DungeonStrategyUtils.h"
+#include "FollowActions.h"
 #include "GenericSpellActions.h"
 #include "HoSActions.h"
 #include "HoSTriggers.h"
@@ -91,7 +92,12 @@ float TribunalMultiplier::GetValue(Action* action)
         }
     if (!tank && !PlayerbotAI::IsHeal(bot) && IsAreaDamageAction(action->getName()) && HoSTribunal::LooseWave(botAI))
         return 0.0f;
-    if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs)
+    // Nor after the tank, up there on the last of a wave: a caster has its own spot in the room. All three went up
+    // between two waves, and the next came down on the priest (lfull1131 realm 3, a wipe). Only in combat: the event
+    // starts with Brann, at the top of the stairs, and it is by "follow" that they come down before the first wave.
+    bool const casterFollows = !tank && !PlayerbotAI::IsMelee(bot) && dynamic_cast<FollowAction*>(action) &&
+                               HoSTribunal::InTribunalFight(bot);
+    if (action->getName() != "righteous defense" && !healerWalksToWand && !upTheStairs && !casterFollows)
         return 1.0f;
     InstanceScript const* instance = bot->GetInstanceScript();
     return bot->GetMapId() == MAP_HALLS_OF_STONE && instance &&
