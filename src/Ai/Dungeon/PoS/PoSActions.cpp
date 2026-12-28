@@ -8,8 +8,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
+#include <queue>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "GameObject.h"
@@ -353,6 +356,84 @@ int PatchesOnTheWay(std::vector<Position> const& patches, float fx, float fy, fl
     return count;
 }
 
+// The first leg of the shortest way round every patch to within `reach` of `center`, searched on a 3 yd grid; false
+// when there is none. With one corner at most the healer found no way in 276 of 1039 seconds, though 260 had one, and
+// went for the ice: "rimefang icy blast" took her back out each time, for 45 s until the tank died 56 yd off (hfull1145
+// realm 3).
+bool FirstLegRoundPatches(Player* bot, std::vector<Position> const& patches, Unit* center, float reach, bool melee,
+                          float& tx, float& ty)
+{
+    constexpr float cell = 3.0f;
+    constexpr int half = 24;  // 72 yd each way
+    constexpr int width = 2 * half + 1;
+    constexpr int start = half * width + half;
+    constexpr float clear = ICY_BLAST_CLEAR + 0.5f;
+    float const bx = bot->GetPositionX(), by = bot->GetPositionY(), bz = bot->GetPositionZ();
+    auto const iceAt = [&](float x, float y)
+    {
+        float nearest = std::numeric_limits<float>::max();
+        for (Position const& p : patches)
+            nearest = std::min(nearest, p.GetExactDist2d(x, y));
+        return nearest;
+    };
+    auto const at = [&](int node)
+    { return std::make_pair(bx + (node % width - half) * cell, by + (node / width - half) * cell); };
+    float const onTheWay = std::min(clear, iceAt(bx, by) - 0.5f);
+    if (iceAt(center->GetPositionX(), center->GetPositionY()) + reach < clear)
+        return false;
+    // Melee wait for him to come off the ice rather than run far round it: most waits are over in 5 s.
+    float const longest = melee ? bot->GetExactDist2d(center) + 20.0f : std::numeric_limits<float>::max();
+
+    std::vector<float> cost(width * width, std::numeric_limits<float>::max());
+    std::vector<int> from(width * width, -1);
+    std::priority_queue<std::pair<float, int>, std::vector<std::pair<float, int>>, std::greater<>> open;
+    cost[start] = 0.0f;
+    open.emplace(0.0f, start);
+    while (!open.empty())
+    {
+        auto const [spent, node] = open.top();
+        open.pop();
+        if (spent > longest)
+            return false;
+        if (spent > cost[node])
+            continue;
+        auto const [x, y] = at(node);
+        float const walk = WarriorWalkDistance(x, y);
+        if (node != start && center->GetExactDist2d(x, y) <= reach && iceAt(x, y) >= clear &&
+            (melee || walk >= WARRIOR_KEEP_AWAY))
+        {
+            // Straight to the farthest point of it that keeps off the ice.
+            for (int leg = node; leg != start; leg = from[leg])
+            {
+                std::tie(tx, ty) = at(leg);
+                if (PatchesOnTheWay(patches, bx, by, tx, ty) == 0 && bot->IsWithinLOS(tx, ty, bz))
+                    break;
+            }
+            return true;
+        }
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+            {
+                int const column = node % width + dx, row = node / width + dy;
+                if ((!dx && !dy) || column < 0 || column >= width || row < 0 || row >= width)
+                    continue;
+                int const next = row * width + column;
+                float const total = spent + cell * std::hypot(float(dx), float(dy));
+                if (total >= cost[next])
+                    continue;
+                auto const [nx, ny] = at(next);
+                float const nextWalk = WarriorWalkDistance(nx, ny);
+                if (iceAt(nx, ny) < onTheWay || (!melee && nextWalk < WARRIOR_KEEP_AWAY && nextWalk < walk) ||
+                    std::fabs(bot->GetMapHeight(nx, ny, bz + 2.0f) - bz) > 3.0f)
+                    continue;
+                cost[next] = total;
+                from[next] = node;
+                open.emplace(total, next);
+            }
+    }
+    return false;
+}
+
 // The hazard escapes below move at MOVEMENT_FORCED: at MOVEMENT_COMBAT MoveTo refused them while an earlier combat move's
 // estimated travel time ran (IsWaitingForLastMove), even after the bot had stopped to cast; 85% of the Icy Blast
 // escapes failed and the priest died standing in a patch (pos_toxic r8).
@@ -668,8 +749,7 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
         return false;
 
     float const bx = bot->GetPositionX(), by = bot->GetPositionY();
-    auto crossingsFrom = [&](float fx, float fy, float x, float y) { return PatchesOnTheWay(patches, fx, fy, x, y); };
-    auto crossings = [&](float x, float y) { return crossingsFrom(bx, by, x, y); };
+    auto crossings = [&](float x, float y) { return PatchesOnTheWay(patches, bx, by, x, y); };
     // Melee has to stand where Tyrannus does.
     auto byWarriors = [&](float x, float y) { return !melee && WarriorWalkDistance(x, y) < WARRIOR_KEEP_AWAY; };
 
@@ -698,30 +778,10 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
                 if (cost < bestCost)
                     bestCost = cost, tx = x, ty = y;
             }
-    // No straight way in is clear: round a corner, when that keeps out of every patch. Grazing one at 9 yd still slowed
-    // the priest by 76% for six ticks, and the next blast killed it there (hfull873 realm 2).
-    if (bestCost >= 100.0f)
-    {
-        float corner = std::numeric_limits<float>::max();
-        for (float out : {8.0f, 14.0f, 20.0f, 26.0f})
-            for (int i = 0; i < 16; ++i)
-            {
-                float const a = i * float(M_PI) / 8.0f;
-                float const cx = bx + out * std::cos(a), cy = by + out * std::sin(a);
-                float const spotAngle = center->GetAngle(cx, cy);
-                float const left = std::max(0.0f, center->GetExactDist2d(cx, cy) - reach);
-                float const ex = cx - left * std::cos(spotAngle), ey = cy - left * std::sin(spotAngle);
-                if (out + left >= corner || crossings(cx, cy) != 0 || crossingsFrom(cx, cy, ex, ey) != 0 ||
-                    byWarriors(cx, cy) || byWarriors(ex, ey) ||
-                    std::fabs(bot->GetMapHeight(cx, cy, bot->GetPositionZ() + 2.0f) - bot->GetPositionZ()) > 3.0f ||
-                    !bot->IsWithinLOS(cx, cy, bot->GetPositionZ() + bot->GetCollisionHeight()))
-                    continue;
-                corner = out + left;
-                tx = cx;
-                ty = cy;
-                bestCost = corner;
-            }
-    }
+    // No straight way in is clear: round them. Grazing one at 9 yd still slowed the priest by 76% for six ticks, and
+    // the next blast killed it there (hfull873 realm 2).
+    if (bestCost >= 100.0f && FirstLegRoundPatches(bot, patches, center, reach, melee, tx, ty))
+        bestCost = 0.0f;
     // He is on the ice or just across it, on his way behind the tank: wait beside it, do not run through after him. At most
     // 5 s in 24 recorded runs; not for good, when nobody drags him off.
     if (melee && bestCost >= 100.0f)
