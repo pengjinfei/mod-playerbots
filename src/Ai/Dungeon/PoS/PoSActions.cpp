@@ -357,11 +357,11 @@ int PatchesOnTheWay(std::vector<Position> const& patches, float fx, float fy, fl
 }
 
 // The first leg of the shortest way round every patch to within `reach` of `center`, searched on a 3 yd grid; false
-// when there is none. With one corner at most the healer found no way in 276 of 1039 seconds, though 260 had one, and
-// went for the ice: "rimefang icy blast" took her back out each time, for 45 s until the tank died 56 yd off (hfull1145
-// realm 3).
+// when there is none of up to `longest` yd. With one corner at most the healer found no way in 276 of 1039 seconds,
+// though 260 had one, and went for the ice: "rimefang icy blast" took her back out each time, for 45 s until the tank
+// died 56 yd off (hfull1145 realm 3).
 bool FirstLegRoundPatches(Player* bot, std::vector<Position> const& patches, Unit* center, float reach, bool melee,
-                          float& tx, float& ty)
+                          float longest, float& tx, float& ty)
 {
     constexpr float cell = 3.0f;
     constexpr int half = 24;  // 72 yd each way
@@ -381,8 +381,6 @@ bool FirstLegRoundPatches(Player* bot, std::vector<Position> const& patches, Uni
     float const onTheWay = std::min(clear, iceAt(bx, by) - 0.5f);
     if (iceAt(center->GetPositionX(), center->GetPositionY()) + reach < clear)
         return false;
-    // Melee wait for him to come off the ice rather than run far round it: most waits are over in 5 s.
-    float const longest = melee ? bot->GetExactDist2d(center) + 20.0f : std::numeric_limits<float>::max();
 
     std::vector<float> cost(width * width, std::numeric_limits<float>::max());
     std::vector<int> from(width * width, -1);
@@ -780,18 +778,28 @@ bool TyrannusAction::ApproachAroundPatches(Unit* boss)
             }
     // No straight way in is clear: round them. Grazing one at 9 yd still slowed the priest by 76% for six ticks, and
     // the next blast killed it there (hfull873 realm 2).
-    if (bestCost >= 100.0f && FirstLegRoundPatches(bot, patches, center, reach, melee, tx, ty))
-        bestCost = 0.0f;
-    // He is on the ice or just across it, on his way behind the tank: wait beside it, do not run through after him. At most
-    // 5 s in 24 recorded runs; not for good, when nobody drags him off.
-    if (melee && bestCost >= 100.0f)
+    if (bestCost >= 100.0f)
     {
-        uint32 const now = getMSTime();
-        if (!iceWaitLastMs || getMSTimeDiff(iceWaitLastMs, now) > 2000)
-            iceWaitStartMs = now;
-        iceWaitLastMs = now;
-        if (getMSTimeDiff(iceWaitStartMs, now) < 8000)
+        float longest = std::numeric_limits<float>::max();
+        if (melee)
         {
+            // Most waits for him to come off the ice are over in 5 s, no need to run far round it. Cut off longer, go
+            // all the way: it is 25-75 yd more, but the rogue stood there, or went into the ice and out again, for
+            // 20-89 s in 8 of 50 runs.
+            uint32 const now = getMSTime();
+            if (!iceWaitLastMs || getMSTimeDiff(iceWaitLastMs, now) > 5000)
+                iceWaitStartMs = now;
+            iceWaitLastMs = now;
+            if (getMSTimeDiff(iceWaitStartMs, now) < 8000)
+                longest = dist + 20.0f;
+        }
+        // At 4 yd hardly a spot is off the ice when he stands 6-7 yd from the middle of a patch.
+        float const spotReach = melee ? reach + 1.5f : reach;
+        if (FirstLegRoundPatches(bot, patches, center, spotReach, melee, longest, tx, ty))
+            bestCost = 0.0f;
+        else if (melee)
+        {
+            // He is on the ice or cut off behind it: wait beside it, do not run through after him.
             EncounterHelpers::StopWalkIssuedBy(bot, AI_VALUE(LastMovement&, "last movement"), "reach melee");
             return true;
         }
