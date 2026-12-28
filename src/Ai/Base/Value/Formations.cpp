@@ -108,6 +108,31 @@ WorldLocation MoveAheadFormation::GetLocation()
         if (!mob)
             mob = EncounterHelpers::PackWokenAt(bot, nearby, nullptr, bot->GetPositionX(), bot->GetPositionY(),
                                                 bot->GetPositionZ(), true, master, 3.0f);
+        // He is walking back from that pack towards a member further off it than he is: wait for him. "Behind him" is up
+        // where he no longer stands: they crossed on the stairs, and the patrol he was leaving killed the rogue in a
+        // second (Halls of Lightning pack 627, heroic-unified lfull1173 realm 5). A bot leader only: where a human is
+        // going is not known.
+        if (mob && !master->movespline->Finalized() && !master->GetTransport() && !bot->GetTransport() &&
+            mob->GetExactDist(bot) > mob->GetExactDist(master))
+        {
+            G3D::Vector3 const& to = master->movespline->FinalDestination();
+            // Not where the member stands in a pack's notice himself.
+            if (mob->GetExactDist(to.x, to.y, to.z) > mob->GetExactDist(master) &&
+                bot->GetExactDist(to.x, to.y, to.z) < bot->GetExactDist(master) &&
+                !EncounterHelpers::PackWokenAt(bot, nearby, nullptr, bot->GetPositionX(), bot->GetPositionY(),
+                                               bot->GetPositionZ(), true, master, 3.0f))
+            {
+                // One path covers the whole way: a walk sent before he turned back would still cross him.
+                EncounterHelpers::StopWalkIssuedBy(bot, *context->GetValue<LastMovement&>("last movement"), "follow");
+                if (!waitLogMs || getMSTimeDiff(waitLogMs, getMSTime()) > 3000)
+                {
+                    waitLogMs = getMSTime();
+                    LOG_DEBUG("playerbots", "formation bot={} waits for the leader coming back from {}",
+                              bot->GetName(), mob->GetName());
+                }
+                return WorldLocation(bot->GetMapId(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+            }
+        }
         if (mob)
         {
             behindLeader = true;

@@ -63,6 +63,7 @@ protected:
 
 private:
     uint32 frontLogMs = 0;
+    uint32 waitLogMs = 0;
 };
 
 class FormationValue : public ManualSetValue<Formation*>
