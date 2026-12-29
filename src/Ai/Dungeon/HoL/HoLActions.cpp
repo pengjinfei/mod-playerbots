@@ -363,12 +363,17 @@ bool DispersePositionAction::Execute(Event /*event*/)
         bool isolated;
     };
     std::vector<Position> party;
+    std::vector<ObjectGuid> stacked;  // teammates on this bot's own spot
     if (Group* group = bot->GetGroup())
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
             if (member && member != bot && member->IsAlive() && member->IsInMap(bot))
+            {
                 party.push_back(member->GetPosition());
+                if (bot->GetExactDist2d(member) < 3.0f)
+                    stacked.push_back(member->GetGUID());
+            }
         }
     std::vector<Candidate> candidates;
     float const here = NearestThreat(threats, bot->GetPositionX(), bot->GetPositionY());
@@ -431,6 +436,21 @@ bool DispersePositionAction::Execute(Event /*event*/)
                           return a.isolated;
                       return safer(a, b);
                   });
+    // Two bots on one spot see the same candidates and run together: every burn chains to both, and a mage and a shaman
+    // ended in the hall's north corner that way (lsync1211 realm 2). The one with the higher GUID turns off instead.
+    bool const yields = std::any_of(stacked.begin(), stacked.end(),
+                                    [&](ObjectGuid guid) { return guid < bot->GetGUID(); });
+    if (yields && !leashed.empty())
+    {
+        Candidate const first = leashed.front();
+        std::stable_partition(leashed.begin(), leashed.end(),
+                              [&](Candidate const& c)
+                              {
+                                  float const dot = (c.x - bot->GetPositionX()) * (first.x - bot->GetPositionX()) +
+                                                    (c.y - bot->GetPositionY()) * (first.y - bot->GetPositionY());
+                                  return c.score >= SPARK_KEEP_AWAY && dot <= 1.0f;  // 90 degrees or more apart
+                              });
+    }
     std::sort(free.begin(), free.end(), safer);
     leashed.insert(leashed.end(), free.begin(), free.end());
     for (Candidate const& c : leashed)

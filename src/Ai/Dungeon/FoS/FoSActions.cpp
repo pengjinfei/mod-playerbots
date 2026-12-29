@@ -222,6 +222,9 @@ static bool InWellOfSouls(Player* bot, float x, float y)
     return false;
 }
 
+// 18 degrees: what Wailing Souls sweeps in 3 s, longer than any cast a bot starts beside it.
+constexpr float SWEEP_CAST_MARGIN = 0.32f;
+
 bool DevourerOfSoulsAction::Execute(Event /*event*/)
 {
     Unit* boss = FindThreatTarget(bot, "devourer of souls");
@@ -348,8 +351,12 @@ bool DevourerOfSoulsAction::Execute(Event /*event*/)
         float const y = boss->GetPositionY() + radius * std::sin(behind);
         // FORCED: at COMBAT, MoveTo refused each new point until the last move's time ran out, while a cast had
         // already stopped that move; three players stood still in the sweep (2026-12-13 fos_wail realm7).
+        // Not clear yet just behind his shoulder line either: the bot does not think during a cast, and the beam turns 6
+        // degrees a second. 5 degrees clear, a shaman began a 1.7 s Lightning Bolt and took three ticks and died
+        // (hsync1214 realm4).
+        bool const nearFront = !casting && std::fabs(side) < M_PI / 2 + SWEEP_CAST_MARGIN;
         bool moved = false;
-        if (bot->GetExactDist2d(x, y) > 2.5f)
+        if (bot->GetExactDist2d(x, y) > 2.5f || (nearFront && !inFront))
         {
             // In front, a cast already running holds the bot where the band reaches it (fos_k7 realm8: 4 s, 3 ticks).
             if (inFront && !casting && bot->IsNonMeleeSpellCast(false))
@@ -359,7 +366,7 @@ bool DevourerOfSoulsAction::Execute(Event /*event*/)
         }
         // In his front half while the beam sweeps, keep the tick even when MoveTo refused the new point (the last
         // move is still running): a cast-time spell in that tick stops the bot where the band reaches it.
-        if (moved || (inFront && !casting))
+        if (moved || nearFront)
             return true;
     }
 
