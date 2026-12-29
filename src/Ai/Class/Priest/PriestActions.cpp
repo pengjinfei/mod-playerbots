@@ -23,6 +23,14 @@ bool CastFadeAction::isUseful()
 
 bool CastRemoveShadowformAction::isUseful() { return botAI->HasAura("shadowform", AI_VALUE(Unit*, "self target")); }
 
+// A party's only healer shields the member she is about to heal, or heals: with the lowest already shielded, a shield
+// for the next one would take the global cooldown ahead of Penance and Flash Heal.
+std::string const CastPowerWordShieldOnPartyAction::GetTargetName()
+{
+    Group* group = bot->GetGroup();
+    return group && group->isRaidGroup() ? "party member to shield" : "party member to heal";
+}
+
 Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
 {
     Group* group = bot->GetGroup();

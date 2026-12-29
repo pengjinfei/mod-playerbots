@@ -232,7 +232,7 @@ public:
     {
     }
 
-    std::string const GetTargetName() override { return "party member to shield"; }
+    std::string const GetTargetName() override;
 };
 
 class CastPowerWordShieldOnNotFullAction : public HealPartyMemberAction

@@ -2413,7 +2413,10 @@ bool AvoidAoeAction::AvoidAuraWithDynamicObj()
     float const edge = radius + bot->GetObjectSize() + dynOwner->GetObjectSize();
     std::vector<Position> const clouds = EncounterHelpers::GetDynamicObjectPositions(
         bot, bot->GetExactDist(dynOwner) + 2 * edge + AREA_EXIT_MARGIN, dynOwner->GetSpellId());
-    if (StepOutOfArea(dynOwner->GetPosition(), edge, clouds) || FleePosition(dynOwner->GetPosition(), radius))
+    // A party healer goes straight to FleePosition, whose sidestep keeps the tank in sight; StepOutOfArea does not look.
+    bool const partyHealer = PlayerbotAI::IsHeal(bot) && bot->GetMap()->IsNonRaidDungeon();
+    if ((!partyHealer && StepOutOfArea(dynOwner->GetPosition(), edge, clouds)) ||
+        FleePosition(dynOwner->GetPosition(), radius))
     {
         // A channel holds the bot where it stands: the move out is accepted and waits for the channel's end. A mage
         // evocating in Novos' Blizzard took all three ticks there and died (Drak'Tharon Keep b17 realm 7). A player
