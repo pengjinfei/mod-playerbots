@@ -28,7 +28,6 @@ public:
         creators["tribunal switch to protector"] = &WotlkDungeonHoSTriggerContext::tribunal_switch_to_protector;
         creators["tribunal pickup protector"] = &WotlkDungeonHoSTriggerContext::tribunal_pickup_protector;
         creators["lightning ring"] = &WotlkDungeonHoSTriggerContext::lightning_ring;
-        creators["tribunal los reacquire"] = &WotlkDungeonHoSTriggerContext::tribunal_los_reacquire;
         creators["tribunal searing gaze"] = &WotlkDungeonHoSTriggerContext::tribunal_searing_gaze;
         creators["tribunal loose wave channel"] = &WotlkDungeonHoSTriggerContext::tribunal_loose_wave_channel;
         creators["tribunal melee front"] = &WotlkDungeonHoSTriggerContext::tribunal_melee_front;
@@ -37,7 +36,6 @@ public:
         creators["tribunal ranged anchor"] = &WotlkDungeonHoSTriggerContext::tribunal_ranged_anchor;
         creators["tribunal ranged cleave"] = &WotlkDungeonHoSTriggerContext::tribunal_ranged_cleave;
         creators["tribunal ranged los regain"] = &WotlkDungeonHoSTriggerContext::tribunal_ranged_los_regain;
-        creators["tribunal ranged idle probe"] = &WotlkDungeonHoSTriggerContext::tribunal_ranged_idle_probe;
         creators["tribunal healer reach tank"] = &WotlkDungeonHoSTriggerContext::tribunal_healer_reach_tank;
         creators["tribunal healer avoid smash"] = &WotlkDungeonHoSTriggerContext::tribunal_healer_avoid_smash;
     }
@@ -66,7 +64,6 @@ private:
     static Trigger* maiden_self_heal(PlayerbotAI* botAI) { return new MaidenSelfHealTrigger(botAI); }
     static Trigger* sjonnir_lightning_shield(PlayerbotAI* botAI) { return new SjonnirLightningShieldTrigger(botAI); }
     static Trigger* lightning_ring(PlayerbotAI* botAI) { return new SjonnirLightningRingTrigger(botAI); }
-    static Trigger* tribunal_los_reacquire(PlayerbotAI* botAI) { return new TribunalLosReacquireTrigger(botAI); }
     static Trigger* tribunal_searing_gaze(PlayerbotAI* botAI) { return new TribunalSearingGazeTrigger(botAI); }
     static Trigger* tribunal_loose_wave_channel(PlayerbotAI* botAI)
     {
@@ -86,7 +83,6 @@ private:
     static Trigger* tribunal_ranged_anchor(PlayerbotAI* botAI) { return new TribunalRangedAnchorTrigger(botAI); }
     static Trigger* tribunal_ranged_cleave(PlayerbotAI* botAI) { return new TribunalRangedCleaveTrigger(botAI); }
     static Trigger* tribunal_ranged_los_regain(PlayerbotAI* botAI) { return new TribunalRangedLosRegainTrigger(botAI); }
-    static Trigger* tribunal_ranged_idle_probe(PlayerbotAI* botAI) { return new TribunalRangedIdleProbeTrigger(botAI); }
     static Trigger* tribunal_healer_reach_tank(PlayerbotAI* botAI)
     {
         return new TribunalHealerReachTankTrigger(botAI);

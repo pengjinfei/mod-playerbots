@@ -21,16 +21,13 @@
 #include "GridNotifiersImpl.h"
 #include "Group.h"
 #include "InstanceScript.h"
-#include "Log.h"
 #include "Map.h"
-#include "MotionMaster.h"
 #include "HoSActions.h"
 #include "MoveSpline.h"
 #include "Playerbots.h"
 #include "Spell.h"
 #include "SpellMgr.h"
 #include "ThreatManager.h"
-#include "Timer.h"
 #include "ThreatHelpers.h"
 
 Unit* HoSTribunal::FindPickupProtectorTarget(PlayerbotAI* botAI)
@@ -100,47 +97,6 @@ bool TribunalHealerAvoidSmashTrigger::IsActive()
     return HoSTribunal::IsHealerActive(botAI) && AI_VALUE(bool, "tribunal healer smash exposure");
 }
 
-namespace
-{
-void TraceKrystallusSpreadTrigger(PlayerbotAI* botAI, Unit const* boss, bool active)
-{
-    Player* bot = botAI->GetBot();
-    InstanceScript const* instance = bot->GetInstanceScript();
-    // HoS stores Krystallus's encounter state in GetData(BOSS_KRYSTALLUS).
-    constexpr uint32 DATA_KRYSTALLUS = 0;
-    if (!instance || instance->GetData(DATA_KRYSTALLUS) != IN_PROGRESS)
-        return;
-
-    Group const* group = bot->GetGroup();
-    if (!group || group->GetMembersCount() > MAXGROUPSIZE)
-        return;
-
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    float nearest = -1.0f;
-    for (ObjectGuid const& guid : context->GetValue<GuidVector>("group members")->Get())
-    {
-        Unit* member = botAI->GetUnit(guid);
-        if (!member || member == bot || !bot->IsInMap(member))
-            continue;
-
-        float const distance = bot->GetExactDist2d(member);
-        if (nearest < 0.0f || distance < nearest)
-            nearest = distance;
-    }
-
-    Unit const* current = context->GetValue<Unit*>("current target")->Get();
-    LOG_TRACE("playerbots.krystallus",
-              "krystallus-spread-trigger app_ms={} instance={} bot={} engine={} combat={} boss_found={} "
-              "boss_combat={} boss_victim_self={} own_threatened={} current_guid={} current_entry={} "
-              "slam_aura={} slow_aura={} mgen={} nearest={:.2f} active={}",
-              getMSTime(), bot->GetInstanceId(), bot->GetName(), uint32(botAI->GetState()), bot->IsInCombat(),
-              boss != nullptr, boss && boss->IsInCombat(), boss && boss->GetVictim() == bot,
-              bot->GetThreatMgr().GetThreatenedByMeList().size(), current ? current->GetGUID().GetCounter() : 0,
-              current ? current->GetEntry() : 0, bot->HasAura(SPELL_GROUND_SLAM), bot->HasAura(DEBUFF_GROUND_SLAM),
-              uint32(bot->GetMotionMaster()->GetCurrentMovementGeneratorType()), nearest, active);
-}
-}  // namespace
-
 bool IsShatterPending(Player const* bot, Unit const* boss)
 {
     // Ice Block can prevent petrification, but Shatter still explodes on the mage.
@@ -158,15 +114,8 @@ bool IsShatterPending(Player const* bot, Unit const* boss)
 bool KrystallusGroundSlamTrigger::IsActive()
 {
     Unit* boss = FindThreatTarget(bot, "krystallus");
-    bool const active =
-        boss && (IsShatterPending(bot, boss) || (boss->IsInCombat() && boss->GetVictim() != bot &&
+    return boss && (IsShatterPending(bot, boss) || (boss->IsInCombat() && boss->GetVictim() != bot &&
                                                  (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsHeal(bot))));
-    if (bot->getClass() == CLASS_SHAMAN && bot->GetMapId() == MAP_HALLS_OF_STONE &&
-        sLog->ShouldLog("playerbots.krystallus", LOG_LEVEL_TRACE) && PlayerbotAI::IsRangedDps(bot) &&
-        !PlayerbotAI::IsHeal(bot))
-        TraceKrystallusSpreadTrigger(botAI, boss, active);
-
-    return active;
 }
 
 std::vector<NextAction> KrystallusGroundSlamTrigger::getHandlers()
@@ -432,50 +381,6 @@ bool SjonnirLightningRingTrigger::IsActive()
     return IsSjonnirCastingRing(boss);
 }
 
-Unit* FindTribunalLosReacquireTarget(PlayerbotAI* botAI)
-{
-    Player* bot = botAI->GetBot();
-    Group* group = bot->GetGroup();
-    if (!PlayerbotAI::IsTank(bot) || !bot->IsInCombat() || !group ||
-        botAI->HasStrategy("stay", botAI->GetState()) ||
-        !botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get().empty() ||
-        botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get())
-    {
-        return nullptr;
-    }
-
-    Unit* result = nullptr;
-    for (ObjectGuid const guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
-    {
-        Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive() || unit->GetMapId() != bot->GetMapId() ||
-            (unit->GetEntry() != 27983 && unit->GetEntry() != 27984 && unit->GetEntry() != 27985))
-        {
-            continue;
-        }
-
-        Player* victim = unit->GetVictim() ? unit->GetVictim()->ToPlayer() : nullptr;
-        if (!victim || !victim->IsAlive() || victim->GetGroup() != group)
-            continue;
-
-        bool nearHealer = false;
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            Player* member = ref->GetSource();
-            if (member && member->IsAlive() && member->GetMapId() == bot->GetMapId() &&
-                PlayerbotAI::IsHeal(member) && unit->GetExactDist(member) <= botAI->GetRange("heal"))
-            {
-                nearHealer = true;
-                break;
-            }
-        }
-        if (nearHealer && (!result || bot->GetExactDist(unit) < bot->GetExactDist(result)))
-            result = unit;
-    }
-
-    return result;
-}
-
 Unit* FindTribunalRangedLosRegainTarget(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
@@ -524,8 +429,6 @@ bool TribunalRangedLosRegainTrigger::IsActive()
            HoSTribunal::CleavingAdds(bot, HoSTribunal::CLEAVE_EXPOSURE + 4.0f, true).empty();
 }
 
-bool TribunalLosReacquireTrigger::IsActive() { return FindTribunalLosReacquireTarget(botAI) != nullptr; }
-
 bool TribunalHealerReachTankTrigger::IsActive()
 {
     if (bot->GetMapId() != 599 || botAI->GetState() != BOT_STATE_NON_COMBAT || !bot->IsAlive() || !bot->IsInCombat() ||
@@ -547,63 +450,6 @@ bool TribunalHealerReachTankTrigger::IsActive()
             (entry == 27983 || entry == 27984 || entry == 27985))
             return true;
     }
-    return false;
-}
-
-bool TribunalRangedIdleProbeTrigger::IsActive()
-{
-    if (bot->GetMapId() != 599 || !bot->IsAlive() || !bot->IsInCombat() || !PlayerbotAI::IsRanged(bot) ||
-        PlayerbotAI::IsHeal(bot) || PlayerbotAI::IsTank(bot))
-    {
-        return false;
-    }
-
-    uint32 const now = getMSTime();
-    if (lastLogMs && getMSTimeDiff(lastLogMs, now) < 1000)
-        return false;
-    lastLogMs = now;
-
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    GuidVector const attackers = context->GetValue<GuidVector>("attackers")->Get();
-    Unit* current = context->GetValue<Unit*>("current target")->Get();
-
-    uint32 adds = 0;
-    uint32 addsLos = 0;
-    float nearest = -1.0f;
-    bool nearestLos = false;
-    for (ObjectGuid const guid : context->GetValue<GuidVector>("possible targets no los")->Get())
-    {
-        Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive() ||
-            (unit->GetEntry() != 27983 && unit->GetEntry() != 27984 && unit->GetEntry() != 27985))
-        {
-            continue;
-        }
-
-        bool const los = bot->IsWithinLOSInMap(unit);
-        float const dist = bot->GetExactDist(unit);
-        ++adds;
-        addsLos += los ? 1 : 0;
-        if (nearest < 0.0f || dist < nearest)
-        {
-            nearest = dist;
-            nearestLos = los;
-        }
-    }
-
-    Spell* spell = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-    if (!spell)
-        spell = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-
-    LOG_INFO("playerbots", "tribunal-ranged-probe app_ms={} bot={} attackers={} adds={} adds_los={} "
-        "nearest={:.1f} nearest_los={} current={} current_dist={:.1f} current_los={} victim={} casting={} "
-        "moving={} mgen={} pos={:.1f},{:.1f},{:.1f}",
-        now, bot->GetName(), attackers.size(), adds, addsLos, nearest, nearestLos,
-        current ? current->GetEntry() : 0, current ? bot->GetExactDist(current) : -1.0f,
-        current ? bot->IsWithinLOSInMap(current) : false, bot->GetVictim() ? bot->GetVictim()->GetEntry() : 0,
-        spell ? spell->m_spellInfo->Id : 0, bot->isMoving(),
-        uint32(bot->GetMotionMaster()->GetCurrentMovementGeneratorType()),
-        bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
     return false;
 }
 

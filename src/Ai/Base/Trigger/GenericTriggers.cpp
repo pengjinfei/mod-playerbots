@@ -541,32 +541,18 @@ bool HasNoAuraTrigger::IsActive() { return !botAI->HasAura(getName(), GetTarget(
 
 bool TankAssistTrigger::IsActive()
 {
-    uint8 const attackerCount = AI_VALUE(uint8, "attacker count");
+    if (!AI_VALUE(uint8, "attacker count"))
+        return false;
+
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    Unit* tankTarget = nullptr;
-    bool active = false;
+    if (!currentTarget)
+        return true;
 
-    if (attackerCount)
-    {
-        if (!currentTarget)
-        {
-            active = true;
-        }
-        else
-        {
-            tankTarget = AI_VALUE(Unit*, "tank target");
-            active = tankTarget && currentTarget != tankTarget && AI_VALUE2(bool, "has aggro", "current target");
-        }
-    }
+    Unit* tankTarget = AI_VALUE(Unit*, "tank target");
+    if (!tankTarget || currentTarget == tankTarget)
+        return false;
 
-    if (bot->GetMapId() == 599 && PlayerbotAI::IsTank(bot) && bot->IsInCombat())
-    {
-        LOG_DEBUG("playerbots", "tribunal-tank-assist bot={} attackers={} current={} tank_target={} active={}",
-                  bot->GetName(), attackerCount, currentTarget ? currentTarget->GetEntry() : 0,
-                  tankTarget ? tankTarget->GetEntry() : 0, active);
-    }
-
-    return active;
+    return AI_VALUE2(bool, "has aggro", "current target");
 }
 
 bool IsBehindTargetTrigger::IsActive()

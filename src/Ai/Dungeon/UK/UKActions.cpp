@@ -8,61 +8,13 @@
 #include "Creature.h"
 #include "Log.h"
 #include "Map.h"
-#include "MotionMaster.h"
 #include "Playerbots.h"
-#include "SpellAuraEffects.h"
-#include "StringFormat.h"
 
 #include <algorithm>
 #include <cmath>
 #include <list>
 #include "ThreatHelpers.h"
 #include "UKTriggers.h"
-
-namespace
-{
-std::string DescribeIngvarControlAuras(Player const* bot)
-{
-    std::string controlAuras;
-    auto appendAuras = [bot, &controlAuras](AuraType type, char const* label)
-    {
-        for (AuraEffect const* aura : bot->GetAuraEffectsByType(type))
-        {
-            if (!aura)
-                continue;
-
-            if (!controlAuras.empty())
-                controlAuras += ',';
-
-            controlAuras += Acore::StringFormat("{}:{}", label, aura->GetId());
-        }
-    };
-
-    appendAuras(SPELL_AURA_MOD_ROOT, "root");
-    appendAuras(SPELL_AURA_MOD_STUN, "stun");
-    appendAuras(SPELL_AURA_MOD_FEAR, "fear");
-    appendAuras(SPELL_AURA_MOD_CONFUSE, "confuse");
-    appendAuras(SPELL_AURA_MOD_CHARM, "charm");
-    appendAuras(SPELL_AURA_AOE_CHARM, "aoe_charm");
-    appendAuras(SPELL_AURA_MOD_POSSESS, "possess");
-    appendAuras(SPELL_AURA_MOD_POSSESS_PET, "possess_pet");
-    return controlAuras.empty() ? "none" : controlAuras;
-}
-
-std::string DescribeIngvarMovementState(PlayerbotAI* botAI, Player* bot)
-{
-    MotionMaster* motion = bot->GetMotionMaster();
-    MovementGeneratorType const currentMotion = motion ? motion->GetCurrentMovementGeneratorType() : NULL_MOTION_TYPE;
-    MovementGeneratorType const controlledMotion = motion ? motion->GetMotionSlotType(MOTION_SLOT_CONTROLLED) : NULL_MOTION_TYPE;
-    return Acore::StringFormat(
-        "lost_control={} rooted={} frozen={} charmed={} polymorphed={} dead={} ghost={} spirit_redemption={} control_auras={} "
-        "controlled_motion={} current_motion={} flight={} teleporting={} vehicle={} vehicle_controllable={}",
-        bot->HasUnitState(UNIT_STATE_LOST_CONTROL), bot->IsRooted(), bot->isFrozen(), bot->IsCharmed(),
-        bot->IsPolymorphed(), bot->isDead(), bot->HasPlayerFlag(PLAYER_FLAGS_GHOST),
-        bot->HasSpiritOfRedemptionAura(), DescribeIngvarControlAuras(bot), uint32(controlledMotion), uint32(currentMotion), bot->IsInFlight(),
-        bot->IsBeingTeleported(), bot->GetVehicle() != nullptr, botAI->IsInVehicle(true));
-}
-}
 
 // Damage dealers only. The tank gathers the skeletons that are loose ("tank assist"): sent to the tomb each time as well,
 // it switched between the two for 118 ticks in four runs and did next to nothing to the tomb, which lasts 0-4 s
@@ -115,11 +67,7 @@ bool IngvarDodgeSmashAction::isUseful()
     float const distance = bot->GetExactDist2d(boss);
     bool const insideBypass = distance < kIngvarMeleeClearance;
     bool const insideCone = distance <= kIngvarSmashConeRadius && boss->HasInArc(kIngvarSmashConeRadians, bot);
-    bool const useful = insideBypass || insideCone;
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: smash dodge evaluated bot={} distance={:.2f} "
-                               "inside_bypass={} inside_cone={} useful={}",
-              bot->GetName(), distance, insideBypass, insideCone, useful);
-    return useful;
+    return insideBypass || insideCone;
 }
 bool IngvarDodgeSmashAction::Execute(Event /*event*/)
 {
@@ -132,7 +80,7 @@ bool IngvarDodgeSmashAction::Execute(Event /*event*/)
     // range. The previous implementation walked through the boss to exactly 2.0 yd past
     // its centre, which is the boundary radius itself and left no margin at all.
     // Forced priority: this is a telegraphed lethal hit with a bounded window.
-    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED, "smash_dodge");
+    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED);
 }
 
 bool IngvarGetBehindAction::Execute(Event /*event*/)
@@ -141,10 +89,10 @@ bool IngvarGetBehindAction::Execute(Event /*event*/)
     if (!boss || AI_VALUE(Unit*, "current target") != boss)
         return false;
 
-    return MoveBehind(boss, MovementPriority::MOVEMENT_COMBAT, "ordinary");
+    return MoveBehind(boss, MovementPriority::MOVEMENT_COMBAT);
 }
 
-bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, char const* reason)
+bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority)
 {
     // Effect 0 of Smash / Dark Smash is a 10 yd cone. Melee has to stay in contact and
     // therefore has to answer it by angle, from the rear arc. A member that does not
@@ -163,7 +111,6 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
     float const distance = std::max(0.0f, desiredRange - boss->GetCombatReach());
     float const angle = keepsRange ? boss->GetAngle(bot)
                                    : Position::NormalizeOrientation(boss->GetOrientation() + M_PI);
-    bool const bossMovingAtSubmit = boss->isMoving();
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
@@ -207,34 +154,14 @@ bool IngvarGetBehindAction::MoveBehind(Unit* boss, MovementPriority priority, ch
         break;
     }
     if (!found)
-    {
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: get-behind rejected bot={} reason={} priority={} collision=false",
-                  bot->GetName(), reason, static_cast<uint32>(priority));
         return false;
-    }
 
     // The outward variant heads towards the open edges of the Keep platform. Ground and
     // collision already ran; refuse anything that also changes level.
     if (std::fabs(z - bot->GetPositionZ()) > 4.0f)
-    {
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: get-behind rejected bot={} reason={} priority={} "
-                                   "vertical_delta={:.2f}",
-                  bot->GetName(), reason, static_cast<uint32>(priority), z - bot->GetPositionZ());
         return false;
-    }
 
-    UpdateMovementState();
-    bool const canMove = IsMovingAllowed();
-    bool const duplicate = canMove && IsDuplicateMove(x, y, z);
-    bool const waiting = canMove && !duplicate && IsWaitingForLastMove(priority);
-    bool const moved = canMove && !duplicate && !waiting &&
-        MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, priority, true);
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: get-behind bot={} reason={} priority={} moved={} can_move={} "
-                               "duplicate={} "
-                               "waiting={} boss_moving={} boss_dest_dist={:.2f} destination=({:.2f},{:.2f},{:.2f})",
-              bot->GetName(), reason, static_cast<uint32>(priority), moved, canMove, duplicate, waiting,
-              bossMovingAtSubmit, boss->GetExactDist2d(x, y), x, y, z);
-    return moved;
+    return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, priority, true);
 }
 
 bool IngvarEvadeDarkSmashAction::Execute(Event /*event*/)
@@ -245,7 +172,7 @@ bool IngvarEvadeDarkSmashAction::Execute(Event /*event*/)
 
     // This P2 front-cone response is deliberately independent of the bot's
     // attack target: healers and targetless members can still be in danger.
-    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED, "dark_smash_front_cone");
+    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED);
 }
 
 bool IngvarEvadeDarkSmashAction::isUseful()
@@ -254,21 +181,15 @@ bool IngvarEvadeDarkSmashAction::isUseful()
     Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     // HasInArc has no range term; effect 0 stops at 10 yd, so a member already outside
     // that radius must not be moved by this response.
-    bool const useful = boss && !botAI->IsTank(bot) && boss->GetDisplayId() == INGVAR_UNDEAD_DISPLAY_ID &&
+    return boss && !botAI->IsTank(bot) && boss->GetDisplayId() == INGVAR_UNDEAD_DISPLAY_ID &&
         boss->HasUnitState(UNIT_STATE_ROOT) && boss->HasInArc(kIngvarDarkSmashConeRadians, bot) &&
         bot->GetExactDist2d(boss) <= kIngvarSmashConeRadius;
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: dark-smash action useful bot={} useful={}", bot->GetName(), useful);
-    return useful;
 }
 
 bool IngvarEvadeDarkSmashAction::isPossible()
 {
-    // Do not use CanMove as a gate here. Execute records its precise rejection
-    // reason, including temporary control states, for a triggered response.
-    bool const possible = bot->IsAlive() && bot->IsInWorld();
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: dark-smash action possible bot={} possible={}",
-              bot->GetName(), possible);
-    return possible;
+    // Do not use CanMove as a gate here: MoveTo refuses temporary control states itself.
+    return bot->IsAlive() && bot->IsInWorld();
 }
 
 bool IngvarClearContactAction::Execute(Event /*event*/)
@@ -277,17 +198,13 @@ bool IngvarClearContactAction::Execute(Event /*event*/)
     if (!boss || botAI->IsTank(bot) || bot->GetExactDist2d(boss) >= kIngvarMeleeClearance)
         return false;
 
-    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED, "contact_clearance");
+    return MoveBehind(boss, MovementPriority::MOVEMENT_FORCED);
 }
 
 bool IngvarClearContactAction::isUseful()
 {
     Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
-    bool const useful = boss && !botAI->IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
-    if (useful)
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: contact-clearance useful bot={} distance={:.2f}",
-                  bot->GetName(), bot->GetExactDist2d(boss));
-    return useful;
+    return boss && !botAI->IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
 }
 
 bool IngvarKeepRangeAction::Execute(Event /*event*/)
@@ -296,7 +213,7 @@ bool IngvarKeepRangeAction::Execute(Event /*event*/)
     if (!boss)
         return false;
 
-    return MoveBehind(boss, MovementPriority::MOVEMENT_COMBAT, "ranged_clearance");
+    return MoveBehind(boss, MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool IngvarKeepRangeAction::isUseful()
@@ -347,9 +264,7 @@ bool IngvarSpreadAction::Execute(Event /*event*/)
     float y = 0.0f;
     float z = 0.0f;
     bool selected = false;
-    float selectedBossDistance = 0.0f;
     Unit* const losAnchor = FindIngvarLosAnchor(botAI, bot);
-    uint32 losRejected = 0;
     for (float offset : kOffsets)
     {
         float const candidateAngle = angle + offset;
@@ -389,28 +304,19 @@ bool IngvarSpreadAction::Execute(Event /*event*/)
         // 看不见主坦时治疗的 `party member to heal`、法师的 `party member to dispel`
         // 都静默返回空——不治、不解，连"走过去"的动作也拿不到目标（run528/seq4）。
         if (!IngvarPointHasLosTo(bot, losAnchor, candidateX, candidateY, candidateZ))
-        {
-            ++losRejected;
             continue;
-        }
 
         x = candidateX;
         y = candidateY;
         z = candidateZ;
         selected = true;
-        selectedBossDistance = bossDistance;
         break;
     }
 
     // Standing formation, not an emergency: combat priority so the axe evade and the
     // front-cone response can still preempt it.
-    bool const moved = selected &&
+    return selected &&
         MoveTo(bot->GetMapId(), x, y, z, false, false, true, true, MovementPriority::MOVEMENT_COMBAT, true);
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: spread bot={} crowd={} distance={:.2f} step={:.2f} selected={} "
-                               "moved={} destination=({:.2f},{:.2f},{:.2f}) boss_dest_dist={:.2f} los_rejected={}",
-              bot->GetName(), crowd->GetName(), distance, step, selected, moved, x, y, z, selectedBossDistance,
-              losRejected);
-    return moved;
 }
 
 bool IngvarSpreadAction::isUseful()
@@ -448,9 +354,6 @@ bool IngvarRegainLosAction::Execute(Event /*event*/)
     float y = 0.0f;
     float z = 0.0f;
     bool selected = false;
-    uint32 groundRejected = 0;
-    uint32 bossRejected = 0;
-    uint32 losRejected = 0;
 
     for (float radius : kRadii)
     {
@@ -466,10 +369,7 @@ bool IngvarRegainLosAction::Execute(Event /*event*/)
                                                                                 bot->GetPositionY(),
                                                                                 bot->GetPositionZ(),
                                                                                 candidateX, candidateY, candidateZ))
-            {
-                ++groundRejected;
                 continue;
-            }
 
             // 恢复视线不能以走进猛击锥为代价，路径同样不许比出发时更贴近 boss。
             float const bossDistance = boss->GetExactDist2d(candidateX, candidateY);
@@ -477,16 +377,10 @@ bool IngvarRegainLosAction::Execute(Event /*event*/)
             if (bossDistance < kIngvarRangedClearance ||
                 SegmentDistance2d(bot->GetPositionX(), bot->GetPositionY(), candidateX, candidateY,
                                   boss->GetPositionX(), boss->GetPositionY()) < pathClearance)
-            {
-                ++bossRejected;
                 continue;
-            }
 
             if (!IngvarPointHasLosTo(bot, anchor, candidateX, candidateY, candidateZ))
-            {
-                ++losRejected;
                 continue;
-            }
 
             x = candidateX;
             y = candidateY;
@@ -497,13 +391,8 @@ bool IngvarRegainLosAction::Execute(Event /*event*/)
             break;
     }
 
-    bool const moved = selected &&
+    return selected &&
         MoveTo(bot->GetMapId(), x, y, z, false, false, true, true, MovementPriority::MOVEMENT_COMBAT, true);
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: regain los bot={} anchor={} anchor_dist={:.2f} selected={} moved={} "
-                               "destination=({:.2f},{:.2f},{:.2f}) rejected_ground={} rejected_boss={} rejected_los={}",
-              bot->GetName(), anchor->GetName(), bot->GetExactDist2d(anchor), selected, moved, x, y, z,
-              groundRejected, bossRejected, losRejected);
-    return moved;
 }
 
 bool IngvarAvoidShadowAxeAction::Execute(Event /*event*/)
@@ -531,9 +420,6 @@ bool IngvarAvoidShadowAxeAction::Execute(Event /*event*/)
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
-    bool primaryGround = false;
-    bool primaryCollision = false;
-    float primaryDisplacement = 0.0f;
     int selectedDirection = -1;
 
     // Directly fleeing from the axe is preferred. On the uneven platform Detour
@@ -553,13 +439,6 @@ bool IngvarAvoidShadowAxeAction::Execute(Event /*event*/)
                                                             bot->GetPositionZ(), candidateX, candidateY, candidateZ);
         float const displacement = validCollision ? bot->GetExactDist(candidateX, candidateY, candidateZ) : 0.0f;
 
-        if (direction == 0)
-        {
-            primaryGround = validGround;
-            primaryCollision = validCollision;
-            primaryDisplacement = displacement;
-        }
-
         float const axeDistanceAtCandidate = nearest->GetExactDist2d(candidateX, candidateY);
         float const bossDistanceAtCandidate = boss ? boss->GetExactDist2d(candidateX, candidateY) : kIngvarBossClearance;
         if (validCollision && displacement > 0.25f && axeDistanceAtCandidate > distance &&
@@ -572,38 +451,11 @@ bool IngvarAvoidShadowAxeAction::Execute(Event /*event*/)
         }
     }
 
-    // Keep this diagnostic local to the lethal range. MoveTo intentionally has several
-    // early exits; recording which one wins avoids changing a second behavior blindly.
-    bool canMove = false;
-    bool duplicate = false;
-    bool waiting = false;
-    if (selectedDirection != -1)
-    {
-        UpdateMovementState();
-        canMove = IsMovingAllowed();
-        duplicate = canMove && IsDuplicateMove(x, y, z);
-        waiting = canMove && !duplicate && IsWaitingForLastMove(MovementPriority::MOVEMENT_FORCED);
-    }
-
-    bool const moved = selectedDirection != -1 && canMove && !duplicate && !waiting &&
+    return selectedDirection != -1 &&
         // The axe is a short-lived lethal hazard. Combat-priority movement can be held behind
         // an earlier chase/positioning command while the axe reaches its random target; forced
         // priority is limited to this validated evade and may preempt that stale movement.
         MoveTo(bot->GetMapId(), x, y, z, false, false, true, true, MovementPriority::MOVEMENT_FORCED, true);
-    float const bossDistanceAtDestination = boss && selectedDirection != -1 ? boss->GetExactDist2d(x, y) : -1.0f;
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: shadow axe evade bot={} axe={} distance={:.2f} moved={} "
-                               "bot=({:.2f},{:.2f},{:.2f}) axe=({:.2f},{:.2f},{:.2f}) "
-                               "destination=({:.2f},{:.2f},{:.2f}) boss_dest_dist={:.2f}",
-             bot->GetName(), nearest->GetGUID().ToString(), distance, moved,
-             bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-             nearest->GetPositionX(), nearest->GetPositionY(), nearest->GetPositionZ(), x, y, z, bossDistanceAtDestination);
-    if (!moved && distance <= 6.0f)
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: shadow axe move rejected bot={} axe={} primary_ground={} "
-                               "primary_collision={} primary_displacement={:.2f} direction={} can_move={} "
-                               "duplicate={} waiting={} destination=({:.2f},{:.2f},{:.2f}) movement_state={}",
-                 bot->GetName(), nearest->GetGUID().ToString(), primaryGround, primaryCollision, primaryDisplacement,
-                 selectedDirection, canMove, duplicate, waiting, x, y, z, DescribeIngvarMovementState(botAI, bot));
-    return moved;
 }
 
 bool IngvarAvoidShadowAxeAction::isUseful()
@@ -616,23 +468,7 @@ bool IngvarAvoidShadowAxeAction::isUseful()
         if (axe && axe->IsAlive() && (!nearest || bot->GetExactDist2d(axe) < bot->GetExactDist2d(nearest)))
             nearest = axe;
 
-    if (!nearest)
-    {
-        _lastLoggedAxe.Clear();
-        return false;
-    }
-
-    float const distance = bot->GetExactDist2d(nearest);
-    bool const useful = distance <= kIngvarShadowAxeActionRadius;
-    if (_lastLoggedAxe != nearest->GetGUID())
-    {
-        _lastLoggedAxe = nearest->GetGUID();
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: shadow axe seen bot={} axe={} distance={:.2f} "
-                               "within_action_radius={}",
-                 bot->GetName(), nearest->GetGUID().ToString(), distance, useful);
-    }
-
-    return useful;
+    return nearest && bot->GetExactDist2d(nearest) <= kIngvarShadowAxeActionRadius;
 }
 
 Unit* UkProtoDrakeRearFlankAction::GetTarget() { return UkEngagedProtoDrake(botAI, bot); }

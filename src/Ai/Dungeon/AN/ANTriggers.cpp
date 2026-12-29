@@ -6,7 +6,6 @@
 
 #include "ANTriggers.h"
 #include "ANActions.h"
-#include <list>
 #include "AiObjectContext.h"
 #include "Playerbots.h"
 #include "Spell.h"
@@ -56,26 +55,6 @@ bool AnubarakAfterThirdEmerge(PlayerbotAI* /*botAI*/, Player* bot)
     g_anubarakEmerge.submerged = submerged;
 
     return !submerged && g_anubarakEmerge.emerges >= 3;
-}
-
-bool AnubarakMeleeFrontTrigger::IsActive()
-{
-    if (!bot->IsAlive() || !bot->IsInCombat())
-        return false;
-
-    // 只管近战输出：坦克必须站正面，治疗/远程本来就在 18-20 码外（实测中位夹角 102-110°）
-    if (!botAI->IsMelee(bot) || botAI->IsTank(bot) || botAI->IsHeal(bot))
-        return false;
-
-    Unit* boss = FindThreatTarget(bot, "anub'arak");
-    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return false;  // 潜地期没有践踏，别干扰打小怪
-
-    if (bot->GetExactDist2d(boss->GetPosition()) > kPoundConeRadius)
-        return false;
-
-    // 半锥 60° 再加 10° 余量；绕背后是 180°，不会来回抖
-    return AnubarakOffAxisAngle(boss, bot) <= kPoundConeArc / 2.0f + 10.0f * float(M_PI) / 180.0f;
 }
 
 bool AnubarakHeroismTrigger::IsActive()
@@ -184,23 +163,6 @@ bool KrikthirWatchersTrigger::IsActive()
     return false;
 }
 
-// bool AnubarakImpaleTrigger::IsActive()
-// {
-//     Unit* boss = FindThreatTarget(bot, "anub'arak");
-//     if (!boss) { return false; }
-//     GuidVector triggers = AI_VALUE(GuidVector, "possible triggers");
-//     for (auto i = triggers.begin(); i != triggers.end(); i++)
-//     {
-//         Unit* unit = botAI->GetUnit(*i);
-
-//         if (unit)
-//         {
-//             bot->Yell("TRIGGER="+unit->GetName(), LANG_UNIVERSAL);
-//         }
-//     }
-//     return false;
-// }
-
 Unit* FindNearestImpaleSpike(Player* bot, float range)
 {
     // 尖刺带 UNIT_FLAG_NOT_SELECTABLE，不会出现在 "possible targets no los" 里，
@@ -219,59 +181,6 @@ bool AnubarakPoundTrigger::IsActive()
     if (!boss) { return false; }
 
     return boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_POUND);
-}
-
-Unit* FindVenomancerToFocus(PlayerbotAI* botAI, Player* bot)
-{
-    Unit* anchor = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
-    if (!anchor || !anchor->IsAlive())
-        anchor = bot;
-    std::list<Creature*> found;
-    bot->GetCreatureListWithEntryInGrid(found, kVenomancerEntry, kVenomancerSearchRange);
-    Unit* best = nullptr;
-    float bestDist = 0.f;
-    for (Creature* c : found)
-    {
-        if (!c->IsAlive() || !c->IsInCombat())
-            continue;
-        if (anchor->GetExactDist(c) > kVenomancerFocusAnchorRange)
-            continue;  // 还在坡道上，追敌上限够不到，先别盯
-        float const d = bot->GetExactDist(c);
-        if (!best || d < bestDist)
-        {
-            best = c;
-            bestDist = d;
-        }
-    }
-    return best;
-}
-
-// 与 AnubarakFocusVenomancerAction::Execute 用同一判据：有该盯的目标但没盯上，或盯着的毒疗者已经死了/没了。
-bool AnubarakVenomancerFocusTrigger::IsActive()
-{
-    if (!bot->IsAlive() || !bot->IsInCombat() || botAI->IsTank(bot) || botAI->IsHeal(bot))
-        return false;
-    GuidVector const current = AI_VALUE(GuidVector, "prioritized targets");
-    if (Unit* want = FindVenomancerToFocus(botAI, bot))
-        return current.empty() || current.front() != want->GetGUID();
-    if (current.empty() || current.front().GetEntry() != kVenomancerEntry)
-        return false;
-    Unit* held = botAI->GetUnit(current.front());
-    return !held || !held->IsAlive();
-}
-
-bool AnubarakRimTrigger::IsActive()
-{
-    if (!bot->IsAlive())
-        return false;
-    Unit* boss = FindThreatTarget(bot, "anub'arak");
-    if (!boss)
-        return false;
-    if (bot->GetPositionX() < kArenaSafeMinX)
-        return true;
-    float const dx = bot->GetPositionX() - kArenaCenterX;
-    float const dy = bot->GetPositionY() - kArenaCenterY;
-    return dx * dx + dy * dy > kArenaSafeRadius * kArenaSafeRadius;
 }
 
 bool AnubarakRangedTooCloseTrigger::IsActive()

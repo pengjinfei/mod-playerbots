@@ -56,10 +56,6 @@ void WotlkDungeonHoSStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("tribunal ranged los regain",
         { NextAction("tribunal ranged los regain", ACTION_RAID + 4) }));
 
-    // Telemetry only (never active): ranged DPS target/LOS sample once per second.
-    triggers.push_back(new TriggerNode("tribunal ranged idle probe",
-        { NextAction("tribunal flee searing gaze", ACTION_EMERGENCY + 10) }));
-
     // Searing Gaze creates a short-lived ground trigger at a selected player's
     // position. Leave it rather than changing targets or tank threat.
     triggers.push_back(new TriggerNode("tribunal searing gaze",

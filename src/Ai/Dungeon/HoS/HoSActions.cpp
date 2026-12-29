@@ -175,25 +175,6 @@ char const* TribunalHealingPointRejection(PlayerbotAI* botAI, G3D::Vector3 const
     return nullptr;
 }
 
-float MinimumTribunalPathClearance(Movement::PointsArray const& points, std::list<Creature*> const& sources)
-{
-    float clearance = std::numeric_limits<float>::infinity();
-    for (Creature const* source : sources)
-    {
-        G3D::Vector3 const center(source->GetPositionX(), source->GetPositionY(), 0.0f);
-        for (size_t i = 1; i < points.size(); ++i)
-        {
-            G3D::Vector3 const from(points[i - 1].x, points[i - 1].y, 0.0f);
-            G3D::Vector3 const to(points[i].x, points[i].y, 0.0f);
-            auto const segment = G3D::LineSegment::fromTwoPoints(from, to);
-            double const distanceSquared =
-                from == to ? (center - from).squaredMagnitude() : segment.distanceSquared(center);
-            clearance = std::min(clearance, static_cast<float>(std::sqrt(distanceSquared)));
-        }
-    }
-    return clearance;
-}
-
 char const* TribunalHealerPathRejection(PlayerbotAI* botAI, Movement::PointsArray const& points,
                                         std::list<Creature*> const& sources, std::list<Creature*> const& gazes,
                                         Unit* healTarget, Unit* retreatTarget, float& length)
@@ -223,56 +204,9 @@ char const* TribunalHealerPathRejection(PlayerbotAI* botAI, Movement::PointsArra
     return nullptr;
 }
 
-bool TraceTribunalMovementResult(PlayerbotAI* botAI, std::string const& action, char const* reason, bool moved,
-                                 Unit* healTarget = nullptr)
-{
-    if (!sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE))
-        return moved;
-
-    Player* bot = botAI->GetBot();
-    Unit* current = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-    Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
-    Aura const* smash = bot->GetAura(59865);
-    Spell const* cast = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-    Spell const* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-    auto const end = bot->movespline->FinalDestination();
-    LOG_TRACE("playerbots.tribunaltaunt",
-              "tribunal-healer-move app_ms={} action='{}' map={} instance={} bot={} name={} healer={} reason={} "
-              "moved={} current={} tank={} heal_target={} pos={:.3f},{:.3f},{:.3f} can_move={} unit_state={} "
-              "move_flags={} disable_move={} vehicle={} transport={} smash_aura={} smash_ms={} cast={} channel={} "
-              "spline={} spline_finalized={} spline_end={:.3f},{:.3f},{:.3f}",
-              getMSTime(), action, bot->GetMapId(), bot->GetInstanceId(), bot->GetGUID().ToString(), bot->GetName(),
-              PlayerbotAI::IsHeal(bot), reason, moved, current ? current->GetGUID().ToString() : "none",
-              tank ? tank->GetGUID().ToString() : "none", healTarget ? healTarget->GetGUID().ToString() : "none",
-              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), botAI->CanMove(), bot->GetUnitState(),
-              bot->GetUnitMovementFlags(), bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE), bot->GetVehicle() != nullptr,
-              bot->GetDirectTransport() != nullptr, smash != nullptr, smash ? smash->GetDuration() : 0,
-              cast ? cast->GetSpellInfo()->Id : 0, channel ? channel->GetSpellInfo()->Id : 0, bot->movespline->GetId(),
-              bot->movespline->Finalized(), end.x, end.y, end.z);
-    for (Unit const* anchor : {tank, healTarget})
-        if (anchor)
-            LOG_TRACE("playerbots.tribunaltaunt",
-                      "tribunal-healer-anchor app_ms={} bot={} anchor={} pos={:.3f},{:.3f},{:.3f} "
-                      "distance3d={:.3f} spline_end_distance3d={:.3f} current_los={}",
-                      getMSTime(), bot->GetGUID().ToString(), anchor->GetGUID().ToString(), anchor->GetPositionX(),
-                      anchor->GetPositionY(), anchor->GetPositionZ(), bot->GetExactDist(anchor),
-                      anchor->GetExactDist(end.x, end.y, end.z), bot->IsWithinLOSInMap(anchor));
-    std::list<Creature*> sources;
-    bot->GetCreatureListWithEntryInGrid(sources, HoSTribunal::NPC_CUSTODIAN, HoSTribunal::LOCAL_SCAN_RANGE);
-    for (Creature const* source : sources)
-        if (HoSTribunal::IsSmashSource(bot, source))
-            LOG_TRACE("playerbots.tribunaltaunt",
-                      "tribunal-healer-smash-source app_ms={} bot={} source={} pos={:.3f},{:.3f},{:.3f} "
-                      "distance2d={:.3f} spline_end_distance2d={:.3f}",
-                      getMSTime(), bot->GetGUID().ToString(), source->GetGUID().ToString(), source->GetPositionX(),
-                      source->GetPositionY(), source->GetPositionZ(), bot->GetExactDist2d(source),
-                      source->GetExactDist2d(end.x, end.y));
-    return moved;
-}
-
 template <typename DestinationCheck>
 char const* FindTribunalHealerPath(PlayerbotAI* botAI, Unit* healTarget, Unit* retreatTarget,
-                                   Movement::PointsArray& points, float& length, bool traceCandidates,
+                                   Movement::PointsArray& points, float& length,
                                    DestinationCheck const& checkDestination)
 {
     PerfMonitorScope scope(sPerfMonitor.acquire(PERF_MON_ACTION, "tribunal healer path selector"));
@@ -343,28 +277,6 @@ char const* FindTribunalHealerPath(PlayerbotAI* botAI, Unit* healTarget, Unit* r
                     }
                 }
             }
-            if (traceCandidates)
-            {
-                auto const end = candidate.empty() ? request : candidate.back();
-                Unit* tank = botAI->GetAiObjectContext()->GetValue<Unit*>("main tank")->Get();
-                float smashDistance = std::numeric_limits<float>::infinity();
-                float gazeDistance = std::numeric_limits<float>::infinity();
-                for (Creature const* source : sources)
-                    smashDistance = std::min(smashDistance, source->GetExactDist2d(end.x, end.y));
-                for (Creature const* gaze : gazes)
-                    gazeDistance = std::min(gazeDistance, gaze->GetExactDist2d(end.x, end.y));
-                LOG_TRACE("playerbots.tribunaltaunt",
-                          "tribunal-healer-candidate app_ms={} bot={} radius={} direction={} reason={} "
-                          "request={:.3f},{:.3f},{:.3f} end={:.3f},{:.3f},{:.3f} length={:.3f} "
-                          "smash_distance={:.3f} gaze_distance={:.3f} min_smash_distance={:.3f} "
-                          "min_gaze_distance={:.3f} tank_distance={:.3f} heal_check={}",
-                          getMSTime(), bot->GetGUID().ToString(), radius, direction, reason ? reason : "valid",
-                          request.x, request.y, request.z, end.x, end.y, end.z, candidateLength, smashDistance,
-                          gazeDistance, MinimumTribunalPathClearance(candidate, sources),
-                          MinimumTribunalPathClearance(candidate, gazes),
-                          tank ? tank->GetExactDist(end.x, end.y, end.z) : -1.0f,
-                          TribunalHealingPointRejection(botAI, end, healTarget) ? "rejected" : "valid");
-            }
             if (!reason && candidateLength < bestLength)
             {
                 bestLength = candidateLength;
@@ -406,7 +318,7 @@ char const* StartTribunalHealerPath(PlayerbotAI* botAI, Movement::PointsArray& p
         bot->SetStandState(UNIT_STAND_STATE_STAND);
     uint32 const previousSpline = bot->movespline->GetId();
     bot->GetMotionMaster()->Clear();
-    // shortcut: speed/resume may re-path a two-point remainder; recheck if restart telemetry shows danger.
+    // shortcut: speed/resume may re-path a two-point remainder; recheck if a healer walks into danger after a restart.
     if (intent == MovementIntent::POSITIONING)
         bot->GetMotionMaster()->MovePoint(0, end.x, end.y, end.z, FORCED_MOVEMENT_NONE, 0.0f, 0.0f, false, false,
                                           MOTION_SLOT_ACTIVE, std::nullopt, &points);
@@ -505,11 +417,7 @@ bool ShatterSpreadAction::Execute(Event /*event*/)
     // The tank keeps him where he is; the others spread round them.
     bool const tank = PlayerbotAI::IsTank(bot);
     if (tank || boss->GetVictim() == bot)
-    {
-        LOG_INFO("playerbots", "krystallus-tank-hold app_ms={} bot={} role_tank={} victim_is_self={}", getMSTime(),
-                 bot->GetName(), tank, boss->GetVictim() == bot);
         return false;
-    }
 
     bool const slammed = IsShatterPending(bot, boss);
     if (!slammed && !PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
@@ -704,7 +612,7 @@ if (!bestPath.empty())
         RecordLastMovement(bot->GetMapId(), bestEnd.x, bestEnd.y, bestEnd.z, delay, priority);
     }
 }
-LOG_INFO("playerbots",
+LOG_DEBUG("playerbots",
          "krystallus-spread app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) boss_dist={:.2f} "
          "nearest={:.2f} range_rejected={} ground_rejected={} best={:.2f} "
          "dest=({:.2f},{:.2f}) moved={} slammed={} speed={:.2f} can_move={} score_before={:.2f} "
@@ -750,7 +658,7 @@ float const closeTo = bot->GetExactDist2d(tank) > 25.0f ? 20.0f : 8.0f;
 float x, y, z;
 bool const safe = ShatterSafeSight(bot, tank, x, y, z);
 bool const moved = safe ? MoveTo(bot->GetMapId(), x, y, z) : ReachCombatTo(tank, closeTo);
-LOG_INFO("playerbots",
+LOG_DEBUG("playerbots",
          "krystallus-healer-reach app_ms={} bot={} pos=({:.2f},{:.2f},{:.2f}) tank_dist={:.2f} los={} close_to={:.1f} "
          "shatter_safe={} moved={}",
          getMSTime(), bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
@@ -783,7 +691,7 @@ bool KrystallusReachHealerAction::Execute(Event /*event*/)
     float x, y, z;
     bool const safe = ShatterSafeSight(bot, healer, x, y, z);
     bool const moved = safe ? MoveTo(bot->GetMapId(), x, y, z) : ReachCombatTo(healer, 20.0f);
-    LOG_INFO("playerbots",
+    LOG_DEBUG("playerbots",
              "krystallus-reach-healer app_ms={} bot={} hp={:.0f} healer_dist={:.1f} los={} shatter_safe={} moved={}",
              getMSTime(), bot->GetName(), bot->GetHealthPct(), bot->GetExactDist(healer),
              bot->IsWithinLOSInMap(healer), safe, moved);
@@ -800,7 +708,7 @@ bool TribunalInterruptStormcallerAction::Execute(Event /*event*/)
     if (bot->IsNonMeleeSpellCast(false))
         bot->InterruptNonMeleeSpells(false);
     bool const cast = botAI->CastSpell(spell, stormcaller);
-    LOG_INFO("playerbots", "tribunal-interrupt-stormcaller app_ms={} bot={} spell={} dist={:.1f} cast={}", getMSTime(),
+    LOG_DEBUG("playerbots", "tribunal-interrupt-stormcaller app_ms={} bot={} spell={} dist={:.1f} cast={}", getMSTime(),
              bot->GetName(), spell, bot->GetExactDist(stormcaller), cast);
     return cast;
 }
@@ -835,27 +743,20 @@ bool TribunalHealerFleeAction::Execute(Event event)
 {
     if (!HoSTribunal::IsHealerActive(botAI))
         return FleeAction::Execute(event);
-    auto const finish = [&](char const* reason, bool moved)
-    { return TraceTribunalMovementResult(botAI, getName(), reason, moved); };
     auto const priority = MovementPriority::MOVEMENT_COMBAT;
     UpdateMovementState();
     if (!IsMovingAllowed() || bot->HasUnitState(UNIT_STATE_NOT_MOVE) || bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) ||
         bot->GetVehicle() || bot->GetDirectTransport())
-        return finish("movement_blocked", false);
+        return false;
     if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) || bot->IsMovementPreventedByCasting())
-        return finish("casting", false);
+        return false;
     if (IsWaitingForLastMove(priority))
-        return finish("previous_move_pending", false);
+        return false;
 
-    uint32 const now = getMSTime();
-    bool const traceCandidates = sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) &&
-                                 (!_lastCandidateTraceMs || getMSTimeDiff(_lastCandidateTraceMs, now) >= 1000);
-    if (traceCandidates)
-        _lastCandidateTraceMs = now;
     Movement::PointsArray points;
     float length = 0.0f;
     Unit* current = AI_VALUE(Unit*, "current target");
-    char const* reason = FindTribunalHealerPath(botAI, nullptr, current, points, length, traceCandidates,
+    char const* reason = FindTribunalHealerPath(botAI, nullptr, current, points, length,
                                                 [this](G3D::Vector3 const& end) -> char const*
                                                 {
                                                     if (!IsSameFloorDestination(end.x, end.y, end.z, true))
@@ -863,16 +764,14 @@ bool TribunalHealerFleeAction::Execute(Event event)
                                                     return IsDuplicateMove(end.x, end.y, end.z) ? "duplicate" : nullptr;
                                                 });
     if (reason && std::string_view(reason) == "no_hazard")
-        return finish("parent_no_hazard", FleeAction::Execute(event));
-    if (reason)
-        return finish(reason, false);
-    if (char const* rejected = StartTribunalHealerPath(botAI, points, nullptr, current, length, GetMovementIntent()))
-        return finish(rejected, false);
+        return FleeAction::Execute(event);
+    if (reason || StartTribunalHealerPath(botAI, points, nullptr, current, length, GetMovementIntent()))
+        return false;
     auto const end = points.back();
     float const delay =
         std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f, static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
     RecordLastMovement(bot->GetMapId(), end.x, end.y, end.z, delay, priority);
-    return finish("started", true);
+    return true;
 }
 
 bool TribunalHealerReachToHealAction::Execute(Event event)
@@ -880,28 +779,21 @@ bool TribunalHealerReachToHealAction::Execute(Event event)
     if (!HoSTribunal::IsHealerActive(botAI))
         return ReachPartyMemberToHealAction::Execute(event);
     Unit* target = GetTarget();
-    auto const finish = [&](char const* reason, bool moved)
-    { return TraceTribunalMovementResult(botAI, getName(), reason, moved, target); };
     if (!ReachPartyMemberToHealAction::isUseful())
-        return finish("not_useful", false);
+        return false;
     auto const priority = MovementPriority::MOVEMENT_COMBAT;
     UpdateMovementState();
     if (!IsMovingAllowed() || bot->HasUnitState(UNIT_STATE_NOT_MOVE) || bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) ||
         bot->GetVehicle() || bot->GetDirectTransport())
-        return finish("movement_blocked", false);
+        return false;
     if (bot->IsMovementPreventedByCasting())
-        return finish("casting", false);
+        return false;
     if (IsWaitingForLastMove(priority))
-        return finish("previous_move_pending", false);
+        return false;
 
-    uint32 const now = getMSTime();
-    bool const traceCandidates = sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) &&
-                                 (!_lastCandidateTraceMs || getMSTimeDiff(_lastCandidateTraceMs, now) >= 1000);
-    if (traceCandidates)
-        _lastCandidateTraceMs = now;
     Movement::PointsArray points;
     float length = 0.0f;
-    char const* reason = FindTribunalHealerPath(botAI, target, nullptr, points, length, traceCandidates,
+    char const* reason = FindTribunalHealerPath(botAI, target, nullptr, points, length,
                                                 [this](G3D::Vector3 const& end) -> char const*
                                                 {
                                                     if (!IsSameFloorDestination(end.x, end.y, end.z, true))
@@ -909,52 +801,14 @@ bool TribunalHealerReachToHealAction::Execute(Event event)
                                                     return IsDuplicateMove(end.x, end.y, end.z) ? "duplicate" : nullptr;
                                                 });
     if (reason && std::string_view(reason) == "no_hazard")
-        return finish("parent_no_hazard", ReachPartyMemberToHealAction::Execute(event));
-    if (reason)
-        return finish(reason, false);
-    if (char const* rejected = StartTribunalHealerPath(botAI, points, target, nullptr, length, GetMovementIntent()))
-        return finish(rejected, false);
+        return ReachPartyMemberToHealAction::Execute(event);
+    if (reason || StartTribunalHealerPath(botAI, points, target, nullptr, length, GetMovementIntent()))
+        return false;
     auto const end = points.back();
     float const delay =
         std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f, static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
     RecordLastMovement(bot->GetMapId(), end.x, end.y, end.z, delay, priority);
-    return finish("started", true);
-}
-
-bool TribunalLosReacquireAction::Execute(Event /*event*/)
-{
-    Unit* target = FindTribunalLosReacquireTarget(botAI);
-    if (!target)
-        return false;
-
-    Unit* victim = target->GetVictim();
-    float healerDistance = -1.0f;
-    if (Group* group = bot->GetGroup())
-    {
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            Player* member = ref->GetSource();
-            if (!member || !member->IsAlive() || member->GetMapId() != bot->GetMapId() || !PlayerbotAI::IsHeal(member))
-                continue;
-
-            float const distance = target->GetExactDist(member);
-            if (healerDistance < 0.0f || distance < healerDistance)
-                healerDistance = distance;
-        }
-    }
-
-    float const botX = bot->GetPositionX();
-    float const botY = bot->GetPositionY();
-    float const botZ = bot->GetPositionZ();
-    float const targetX = target->GetPositionX();
-    float const targetY = target->GetPositionY();
-    float const targetZ = target->GetPositionZ();
-    bool const moved = ReachCombatTo(target);
-    LOG_INFO("playerbots", "tribunal-los-reacquire app_ms={} bot={} target={} victim_low={} healer_dist={:.2f} "
-                           "bot_pos={:.2f},{:.2f},{:.2f} target_pos={:.2f},{:.2f},{:.2f} moved={}",
-             getMSTime(), bot->GetName(), target->GetEntry(), victim ? victim->GetGUID().GetCounter() : 0,
-             healerDistance, botX, botY, botZ, targetX, targetY, targetZ, moved);
-    return moved;
+    return true;
 }
 
 bool TribunalRangedLosRegainAction::Execute(Event /*event*/)
@@ -968,7 +822,7 @@ bool TribunalRangedLosRegainAction::Execute(Event /*event*/)
     Unit* tank = AI_VALUE(Unit*, "main tank");
     if (!tank || !tank->IsAlive() || tank->GetMapId() != bot->GetMapId() || bot->GetExactDist(tank) > 60.0f)
     {
-        LOG_INFO("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} target_dist={:.1f} "
+        LOG_DEBUG("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} target_dist={:.1f} "
                                "tank=none moved=false",
                  getMSTime(), bot->GetName(), target->GetEntry(), bot->GetExactDist(target));
         return false;
@@ -979,13 +833,13 @@ bool TribunalRangedLosRegainAction::Execute(Event /*event*/)
     // the spawn side and came back through it with four adds (h19 realm 6). The ranged anchor keeps the bot nearby.
     if (tank->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y) > HoSTribunal::TANK_LEASH)
     {
-        LOG_INFO("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} tank_off_room={:.1f} moved=false",
+        LOG_DEBUG("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} tank_off_room={:.1f} moved=false",
                  getMSTime(), bot->GetName(), target->GetEntry(),
                  tank->GetExactDist2d(HoSTribunal::ROOM_HOLD_X, HoSTribunal::ROOM_HOLD_Y));
         return false;
     }
     bool const moved = MoveNear(tank, 8.0f);
-    LOG_INFO("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} target_dist={:.1f} "
+    LOG_DEBUG("playerbots", "tribunal-ranged-los-regain app_ms={} bot={} target={} target_dist={:.1f} "
                            "tank_dist={:.1f} bot_pos={:.1f},{:.1f},{:.1f} moved={}",
              getMSTime(), bot->GetName(), target->GetEntry(), bot->GetExactDist(target), tankDistance,
              bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), moved);
@@ -995,7 +849,7 @@ bool TribunalRangedLosRegainAction::Execute(Event /*event*/)
 bool SjonnirStopAttackAction::Execute(Event /*event*/)
 {
     bot->AttackStop();
-    LOG_INFO("playerbots", "sjonnir-shield-stop app_ms={} bot={} hp={:.0f}", getMSTime(), bot->GetName(),
+    LOG_DEBUG("playerbots", "sjonnir-shield-stop app_ms={} bot={} hp={:.0f}", getMSTime(), bot->GetName(),
              bot->GetHealthPct());
     return true;
 }
@@ -1010,7 +864,7 @@ bool TribunalReturnToHoldAction::Execute(Event /*event*/)
     if (!MoveTo(bot->GetMapId(), x, y, HoSTribunal::ROOM_HOLD_Z, false, false, false, false,
                 MovementPriority::MOVEMENT_NORMAL))
         return false;
-    LOG_INFO("playerbots", "tribunal-anchor app_ms={} bot={} dist={:.1f} spot_dist={:.1f}", getMSTime(),
+    LOG_DEBUG("playerbots", "tribunal-anchor app_ms={} bot={} dist={:.1f} spot_dist={:.1f}", getMSTime(),
              bot->GetName(), dist, bot->GetExactDist2d(x, y));
     return true;
 }
@@ -1069,7 +923,7 @@ bool TribunalStepOutOfCleaveAction::Execute(Event /*event*/)
         bot->InterruptNonMeleeSpells(false);
     if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT))
         return false;
-    LOG_INFO("playerbots", "tribunal-step-out app_ms={} bot={} adds={} move={:.0f} interrupted={}", getMSTime(),
+    LOG_DEBUG("playerbots", "tribunal-step-out app_ms={} bot={} adds={} move={:.0f} interrupted={}", getMSTime(),
              bot->GetName(), adds.size(), bestMove, interrupted);
     return true;
 }
@@ -1121,12 +975,12 @@ bool TheurgistConeStepAsideAction::Execute(Event /*event*/)
                 ++refused;
                 continue;
             }
-            LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} move={:.1f} left={} interrupted={}",
+            LOG_DEBUG("playerbots", "theurgist-cone-step app_ms={} bot={} move={:.1f} left={} interrupted={}",
                      getMSTime(), bot->GetName(), step, left, interrupted);
             return true;
         }
     }
-    LOG_INFO("playerbots", "theurgist-cone-step app_ms={} bot={} none left={}", getMSTime(), bot->GetName(), left);
+    LOG_DEBUG("playerbots", "theurgist-cone-step app_ms={} bot={} none left={}", getMSTime(), bot->GetName(), left);
     return false;
 }
 
@@ -1166,7 +1020,7 @@ bool ConstructShortCircuitStepAction::Execute(Event /*event*/)
         bot->InterruptNonMeleeSpells(false);
     if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
         return false;
-    LOG_INFO("playerbots", "construct-short-circuit-step app_ms={} bot={} move={:.1f} interrupted={}", getMSTime(),
+    LOG_DEBUG("playerbots", "construct-short-circuit-step app_ms={} bot={} move={:.1f} interrupted={}", getMSTime(),
              bot->GetName(), best, interrupted);
     return true;
 }
@@ -1179,7 +1033,7 @@ bool MaidenTankIntoStormAction::Execute(Event /*event*/)
     float const move = bot->GetExactDist2d(x, y);
     if (move >= 0.5f && MoveTo(bot->GetMapId(), x, y, bot->GetPositionZ(), false, false, false, false,
                                MovementPriority::MOVEMENT_FORCED))
-        LOG_INFO("playerbots", "maiden-tank-into-storm app_ms={} bot={} move={:.1f}", getMSTime(), bot->GetName(),
+        LOG_DEBUG("playerbots", "maiden-tank-into-storm app_ms={} bot={} move={:.1f}", getMSTime(), bot->GetName(),
                  move);
     // Until it lands nothing else moves the tank: "avoid aoe" would take it straight out again.
     return true;
@@ -1213,7 +1067,7 @@ bool MaidenMeleeOutOfStormAction::Execute(Event /*event*/)
         return false;
     if (!MoveTo(bot->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
         return false;
-    LOG_INFO("playerbots", "maiden-melee-out-of-storm app_ms={} bot={} storms={} in_reach={} move={:.1f}",
+    LOG_DEBUG("playerbots", "maiden-melee-out-of-storm app_ms={} bot={} storms={} in_reach={} move={:.1f}",
              getMSTime(), bot->GetName(), storms.size(), inReach, bot->GetExactDist2d(x, y));
     return true;
 }
@@ -1292,7 +1146,7 @@ bool TribunalFleeDarkMatterAction::Execute(Event /*event*/)
         bot->InterruptNonMeleeSpells(false);
     if (!MoveTo(bot->GetMapId(), bestX, bestY, bestZ, false, false, false, false, MovementPriority::MOVEMENT_FORCED))
         return false;
-    LOG_INFO("playerbots", "tribunal-dark-matter app_ms={} bot={} landing=({:.1f},{:.1f}) dist={:.1f} "
+    LOG_DEBUG("playerbots", "tribunal-dark-matter app_ms={} bot={} landing=({:.1f},{:.1f}) dist={:.1f} "
              "dest=({:.1f},{:.1f},{:.1f}) to_room={:.1f} interrupted={}", getMSTime(), bot->GetName(), landing.x,
              landing.y, bot->GetExactDist2d(landing.x, landing.y), bestX, bestY, bestZ, bestDist, interrupted);
     return true;
@@ -1300,37 +1154,19 @@ bool TribunalFleeDarkMatterAction::Execute(Event /*event*/)
 
 bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
 {
-    uint32 const started = getMSTime();
     Creature* gaze = bot->FindNearestCreature(NPC_SEARING_GAZE_TRIGGER, 5.0f);
     if (!gaze)
-    {
-        LOG_TRACE("playerbots.tribunaltaunt", "tribunal-gaze-action app_ms={} bot={} guid={} result=no_gaze", started,
-                  bot->GetName(), bot->GetGUID().ToString());
         return false;
-    }
 
-    LOG_TRACE("playerbots.tribunaltaunt",
-              "tribunal-gaze-action app_ms={} bot={} guid={} result=begin gaze={} distance2d={:.3f}", started,
-              bot->GetName(), bot->GetGUID().ToString(), gaze->GetGUID().ToString(), bot->GetExactDist2d(gaze));
-    auto const finish = [&](char const* reason, bool moved)
-    {
-        auto const end = bot->movespline->FinalDestination();
-        LOG_TRACE("playerbots.tribunaltaunt",
-                  "tribunal-gaze-action app_ms={} started_ms={} bot={} guid={} result=end gaze={} reason={} moved={} "
-                  "spline={} spline_finalized={} spline_end={:.3f},{:.3f},{:.3f}",
-                  getMSTime(), started, bot->GetName(), bot->GetGUID().ToString(), gaze->GetGUID().ToString(), reason,
-                  moved, bot->movespline->GetId(), bot->movespline->Finalized(), end.x, end.y, end.z);
-        return TraceTribunalMovementResult(botAI, getName(), reason, moved);
-    };
     auto const priority = MovementPriority::MOVEMENT_COMBAT;
     UpdateMovementState();
     if (!IsMovingAllowed() || bot->HasUnitState(UNIT_STATE_NOT_MOVE) || bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) ||
         bot->GetVehicle() || bot->GetDirectTransport())
-        return finish("movement_blocked", false);
+        return false;
     if (bot->IsMovementPreventedByCasting())
-        return finish("casting", false);
+        return false;
     if (IsWaitingForLastMove(priority))
-        return finish("previous_move_pending", false);
+        return false;
 
     constexpr uint32 CANDIDATE_COUNT = 16;
     constexpr float PATH_START_TOLERANCE = 1.0f;
@@ -1343,10 +1179,6 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
         bot->GetCreatureListWithEntryInGrid(smashSources, HoSTribunal::NPC_CUSTODIAN, HoSTribunal::LOCAL_SCAN_RANGE);
         smashSources.remove_if([this](Creature const* source) { return !HoSTribunal::IsSmashSource(bot, source); });
     }
-    bool const traceCandidates = sLog->ShouldLog("playerbots.tribunaltaunt", LOG_LEVEL_TRACE) &&
-                                 (!_lastCandidateTraceMs || getMSTimeDiff(_lastCandidateTraceMs, started) >= 1000);
-    if (traceCandidates)
-        _lastCandidateTraceMs = started;
     std::list<Creature*> gazes;
     bot->GetCreatureListWithEntryInGrid(gazes, NPC_SEARING_GAZE_TRIGGER, 30.0f + TRIBUNAL_GAZE_CLEARANCE);
     gazes.remove(gaze);
@@ -1361,7 +1193,6 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
     Movement::PointsArray points;
     float length = 0.0f;
     uint32 selectedTier = 3;
-    uint32 selectedDirection = 0;
     float const startAngle = gaze->GetAngle(bot);
     for (uint32 i = 0; i < CANDIDATE_COUNT; ++i)
     {
@@ -1370,47 +1201,24 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
         float const x = gaze->GetPositionX() + TRIBUNAL_GAZE_ESCAPE_DISTANCE * std::cos(angle);
         float const y = gaze->GetPositionY() + TRIBUNAL_GAZE_ESCAPE_DISTANCE * std::sin(angle);
         float const z = bot->GetMap()->GetHeight(bot->GetPhaseMask(), x, y, bot->GetPositionZ() + 2.0f, true, 6.0f);
-        auto const traceRejection = [&](char const* reason)
-        {
-            if (traceCandidates)
-                LOG_TRACE(
-                    "playerbots.tribunaltaunt",
-                    "tribunal-gaze-rejection app_ms={} bot={} candidate={} reason={} request={:.3f},{:.3f},{:.3f}",
-                    getMSTime(), bot->GetGUID().ToString(), i, reason, x, y, z);
-        };
         if (!IsFiniteTribunalPoint({x, y, z}) || z <= INVALID_HEIGHT ||
             std::fabs(z - bot->GetPositionZ()) > FLOOR_TOLERANCE)
-        {
-            traceRejection("height");
             continue;
-        }
 
         PathGenerator path(bot);
         if (!path.CalculatePath(x, y, z) || path.GetPathType() != PATHFIND_NORMAL || path.GetPath().size() < 2)
-        {
-            traceRejection("path_type");
             continue;
-        }
         Movement::PointsArray candidate = path.GetPath();
         if (!std::all_of(candidate.begin(), candidate.end(), IsFiniteTribunalPoint) ||
             (candidate.front() - start).length() > PATH_START_TOLERANCE)
-        {
-            traceRejection("path_start_or_nonfinite");
             continue;
-        }
         candidate.front() = start;
         G3D::Vector3 const& end = candidate.back();
         float const candidateLength = TribunalGazeEscapePathLength(candidate, gazes, bot->GetPositionZ());
         if (!std::isfinite(candidateLength))
-        {
-            traceRejection("gaze_geometry_or_length");
             continue;
-        }
         if (!IsSameFloorDestination(end.x, end.y, end.z, true))
-        {
-            traceRejection("floor");
             continue;
-        }
 
         bool collisionFree = true;
         for (size_t j = 1; j < candidate.size(); ++j)
@@ -1425,41 +1233,22 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
                 break;
             }
         }
-        if (traceCandidates)
-            LOG_TRACE("playerbots.tribunaltaunt",
-                      "tribunal-gaze-route app_ms={} bot={} guid={} candidate={} collision_free={} "
-                      "request={:.3f},{:.3f},{:.3f} end={:.3f},{:.3f},{:.3f} path_length={:.3f} gaze_distance={:.3f}",
-                      getMSTime(), bot->GetName(), bot->GetGUID().ToString(), i, collisionFree, x, y, z, end.x, end.y,
-                      end.z, candidateLength, gaze->GetExactDist2d(end.x, end.y));
         if (!collisionFree)
-        {
-            traceRejection("collision");
             continue;
-        }
         if (IsDuplicateMove(end.x, end.y, end.z))
-        {
-            traceRejection("duplicate");
             continue;
-        }
         uint32 const tier = preferHealerSafety ? TribunalHealerGazeTier(botAI, candidate, smashSources, start.z) : 0;
         if (tier < selectedTier)
         {
             points = candidate;
             length = candidateLength;
             selectedTier = tier;
-            selectedDirection = i;
         }
         if (tier == 0)
             break;
     }
     if (points.empty())
-        return finish("no_safe_path", false);
-
-    LOG_TRACE("playerbots.tribunaltaunt",
-              "tribunal-gaze-choice app_ms={} bot={} healer_preference={} tier={} candidate={} "
-              "path_length={:.3f} residual_smash_risk={} residual_heal_risk={}",
-              getMSTime(), bot->GetGUID().ToString(), preferHealerSafety, selectedTier, selectedDirection, length,
-              preferHealerSafety && selectedTier == 2, preferHealerSafety && selectedTier > 0);
+        return false;
 
     G3D::Vector3 const end = points.back();
     // Preserve the validated path; two-point MoveSplinePath would calculate another path.
@@ -1471,7 +1260,7 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
     bot->GetMotionMaster()->Clear();
     bot->GetMotionMaster()->MoveSplinePath(&points);
     if (bot->movespline->GetId() == previousSpline || bot->movespline->Finalized())
-        return finish("spline_not_started", false);
+        return false;
     G3D::Vector3 const actualEnd = bot->movespline->FinalDestination();
     Movement::PointsArray actualPoints = points;
     actualPoints.back() = actualEnd;
@@ -1485,12 +1274,12 @@ bool TribunalFleeSearingGazeAction::Execute(Event /*event*/)
     {
         bot->GetMotionMaster()->Clear();
         bot->StopMoving();
-        return finish("spline_endpoint_rejected", false);
+        return false;
     }
     float const delay =
         std::clamp(IN_MILLISECONDS * MoveDelay(length), 0.0f, static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
     RecordLastMovement(bot->GetMapId(), end.x, end.y, end.z, delay, priority);
-    return finish("started", true);
+    return true;
 }
 
 // A bot halfway through Fireball or Lightning Bolt runs no action until that cast ends: 8 of the 21 Forked Lightnings

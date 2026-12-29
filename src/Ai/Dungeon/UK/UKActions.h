@@ -32,7 +32,7 @@ public:
     bool Execute(Event event) override;
 
 protected:
-    bool MoveBehind(Unit* boss, MovementPriority priority, char const* reason);
+    bool MoveBehind(Unit* boss, MovementPriority priority);
 };
 
 class IngvarDodgeSmashAction : public IngvarGetBehindAction
@@ -93,10 +93,6 @@ public:
     IngvarAvoidShadowAxeAction(PlayerbotAI* ai) : MovementAction(ai, "ingvar avoid shadow axe") {}
     bool Execute(Event event) override;
     bool isUseful() override;
-
-private:
-    // Diagnostic-only: log the 20 yd trigger / 12 yd execution threshold once per axe.
-    ObjectGuid _lastLoggedAxe;
 };
 
 // Out of the drake's breath cone (and, for members that do not need melee contact, out of its Knock Away ring): the

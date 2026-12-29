@@ -91,14 +91,13 @@ constexpr float kPoundMeleeBehindDistance = 5.0f;
 
 // 场地西沿：run457–462 里 6 人次活着掉出平台，掉落前最后落点全部在 x≈525–533（地面 z≈223.4，开怪点 x=543）。
 // 站位采样在 x≈525.1–526.5 形成一条竖线——那是导航网格的尽头，脚下 z 是网格给的，被穿刺(53454 效果 1 = 击退)一推就落空。
-constexpr float kArenaSafeMinX  = 533.0f;   // 西沿：低于它触发护栏
-constexpr float kArenaGuardX    = 536.0f;   // 西沿：目标点不低于这条线（与触发线留 3 码滞回）
+constexpr float kArenaGuardX    = 536.0f;   // 西沿：目标点不低于这条线
 // 平台整体近似圆形（`raidtest los` 探针 2 码网格，2026-09-13）：x 526–586（y=252）、y 224–276（x=550），西南角被削。
 // 圆只用来筛候选点，最终以 vmap 地面校验（ResolveGround）为准。
 constexpr float kArenaCenterX   = 553.0f;
 constexpr float kArenaCenterY   = 250.0f;
-constexpr float kArenaSafeRadius  = 22.0f;  // 离中心超过它触发护栏 / 候选点不得超过它
-constexpr float kArenaGuardRadius = 18.0f;  // 护栏把人拉回到这个半径
+constexpr float kArenaSafeRadius  = 22.0f;  // 候选点离中心不得超过它
+constexpr float kArenaGuardRadius = 18.0f;  // 入口一侧（+y）离中心超过它不再 flee（ANMultipliers）
 constexpr uint32 kAnubarakEntry = 29120;
 
 // 伤害半径 4.0 码；触发半径留 2 码余量，让 bot 有时间挪出去；挪到 8 码再留一档。
@@ -147,29 +146,6 @@ public:
     bool IsActive() override;
 };
 
-// 毒疗者优先（第十六轮）：run 483–485 毒疗者每轮对全队 545–700k、承伤第一（毒箭齐射 59359 每发全队约 13k），每场 4 只、平均活 24 秒放 2 发；
-// bot 打在它身上的伤害只占 14%。DPS（非坦克非治疗）在场上有活着的、已进入主坦 kVenomancerFocusAnchorRange 码内的毒疗者时，
-// 把最近的一只写进 "prioritized targets"（DpsTargetValue 的 IsHighPriority 会先选它）；没有时清掉自己写的那条。
-// 用主坦距离做门限是为了不让 DPS 盯着还在坡道上、追敌上限（38.5 码）够不到的目标发呆。
-constexpr uint32 kVenomancerEntry = 29217;
-constexpr float kVenomancerSearchRange = 60.0f;
-constexpr float kVenomancerFocusAnchorRange = 40.0f;
-Unit* FindVenomancerToFocus(PlayerbotAI* botAI, Player* bot);
-class AnubarakVenomancerFocusTrigger : public Trigger
-{
-public:
-    AnubarakVenomancerFocusTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak venomancer focus") {}
-    bool IsActive() override;
-};
-
-// 活着站到西沿安全线以外（x < kArenaSafeMinX）或离平台中心超过 kArenaSafeRadius。
-class AnubarakRimTrigger : public Trigger
-{
-public:
-    AnubarakRimTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak rim") {}
-    bool IsActive() override;
-};
-
 // 远程 DPS 与治疗、且已在战斗中、离浮出的 boss 不足 kRangedKeepDistance（含体型半径）。
 // 曾经把治疗排除、又曾经不限战斗状态：run 466/1 开怪前挪走牧师导致它整场留在非战斗引擎；run 467/1 牧师站在 boss 10 码内
 // 被第一记践踏 27k 秒杀。现在的组合：战斗中 + TACTICAL（施法不打断它）；远程 DPS 阈值 14→18，治疗阈值 17→20。
@@ -177,14 +153,6 @@ class AnubarakRangedTooCloseTrigger : public Trigger
 {
 public:
     AnubarakRangedTooCloseTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak ranged too close") {}
-    bool IsActive() override;
-};
-
-// 近战 DPS 站进了 boss 的正面践踏锥（±60°、15 码）——该绕到背后去。
-class AnubarakMeleeFrontTrigger : public Trigger
-{
-public:
-    AnubarakMeleeFrontTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak melee front", 1) {}
     bool IsActive() override;
 };
 

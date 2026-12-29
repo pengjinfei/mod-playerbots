@@ -31,9 +31,6 @@ public:
     TribunalHealerFleeAction(PlayerbotAI* ai) : FleeAction(ai) {}
     bool isUseful() override;
     bool Execute(Event event) override;
-
-private:
-    uint32 _lastCandidateTraceMs = 0;
 };
 
 class TribunalHealerReachToHealAction : public ReachPartyMemberToHealAction
@@ -41,9 +38,6 @@ class TribunalHealerReachToHealAction : public ReachPartyMemberToHealAction
 public:
     TribunalHealerReachToHealAction(PlayerbotAI* ai) : ReachPartyMemberToHealAction(ai) {}
     bool Execute(Event event) override;
-
-private:
-    uint32 _lastCandidateTraceMs = 0;
 };
 
 class ShatterSpreadAction : public MovementAction
@@ -86,13 +80,6 @@ class AvoidLightningRingAction : public MovementAction
 {
 public:
     AvoidLightningRingAction(PlayerbotAI* botAI) : MovementAction(botAI, "avoid lightning ring") {}
-    bool Execute(Event event) override;
-};
-
-class TribunalLosReacquireAction : public MovementAction
-{
-public:
-    TribunalLosReacquireAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal los reacquire") {}
     bool Execute(Event event) override;
 };
 
@@ -164,9 +151,6 @@ class TribunalFleeSearingGazeAction : public MovementAction
 public:
     TribunalFleeSearingGazeAction(PlayerbotAI* ai) : MovementAction(ai, "tribunal flee searing gaze") {}
     bool Execute(Event event) override;
-
-private:
-    uint32 _lastCandidateTraceMs = 0;
 };
 
 #endif

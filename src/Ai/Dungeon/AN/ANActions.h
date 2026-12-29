@@ -38,14 +38,6 @@ public:
     MovementIntent GetMovementIntent() const override { return MovementIntent::SURVIVAL; }
 };
 
-// DPS 把最近的、已进入战场的毒疗者写进 "prioritized targets"，没有时清掉（见 AnubarakVenomancerFocusTrigger）。
-class AnubarakFocusVenomancerAction : public Action
-{
-public:
-    AnubarakFocusVenomancerAction(PlayerbotAI* ai) : Action(ai, "anub'arak focus venomancer") {}
-    bool Execute(Event event) override;
-};
-
 // 践踏读条时给主坦预盾 / 接一记治疗（治疗专用，见 AnubarakPoundHealerTrigger）。
 class AnubarakPoundShieldTankAction : public CastSpellAction
 {
@@ -73,26 +65,6 @@ public:
 };
 
 float AnubarakOffAxisAngle(Unit* boss, Player* bot);
-
-// 近战默认绕背：真人近战本来就站 boss 背后，践踏锥（正面 120°/15 码）根本扫不到。
-// run 513/514 实测盗贼 35% 的时间站在锥内、中位夹角只有 50°，两次 32k 一击秒杀都发生在锥内。
-// 「看到读条再躲」（dodge pound）是被动闪避，3.2 秒内从 50° 跑出锥经常来不及。
-class AnubarakMeleeBehindAction : public MovementAction
-{
-public:
-    AnubarakMeleeBehindAction(PlayerbotAI* ai) : MovementAction(ai, "anub'arak melee behind") {}
-    bool Execute(Event event) override;
-    MovementIntent GetMovementIntent() const override { return MovementIntent::TACTICAL; }
-};
-
-// 西沿护栏：x 低于安全线就沿 +x 挪回 kArenaGuardX。保命动作：掉出平台等于整场缺席。
-class AnubarakRimGuardAction : public MovementAction
-{
-public:
-    AnubarakRimGuardAction(PlayerbotAI* ai) : MovementAction(ai, "anub'arak rim guard") {}
-    bool Execute(Event event) override;
-    MovementIntent GetMovementIntent() const override { return MovementIntent::SURVIVAL; }
-};
 
 // 远程保距：沿 boss->自己 方向退到 kRangedKeepTarget，目标点被西沿安全线夹住。
 class HadronoxTankLeaveAcidAction : public MovementAction

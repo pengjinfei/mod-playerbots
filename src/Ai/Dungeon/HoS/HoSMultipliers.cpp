@@ -18,10 +18,7 @@
 #include "HoSActions.h"
 #include "HoSTriggers.h"
 #include "InstanceScript.h"
-#include "Log.h"
 #include "MovementActions.h"
-#include "ThreatManager.h"
-#include "Timer.h"
 #include "ThreatHelpers.h"
 
 float KrystallusMultiplier::GetValue(Action* action)
@@ -42,14 +39,7 @@ float KrystallusMultiplier::GetValue(Action* action)
         // its Shatter killed two (runs 2480, 2517). He is not found by "find target" from that pack.
         constexpr float KRYSTALLUS_SUMMON_RANGE = 100.0f;
         Creature const* nearby = bot->FindNearestCreature(NPC_KRYSTALLUS, KRYSTALLUS_SUMMON_RANGE);
-        bool const blocked = boss || nearby || (target && target->IsAlive() && target->GetEntry() == NPC_KRYSTALLUS);
-        LOG_INFO("playerbots",
-                 "krystallus-summon-gate app_ms={} bot={} action={} boss_found={} nearby={} target_entry={} "
-                 "own_threatened={} combat={} engine={} multiplier={}",
-                 getMSTime(), bot->GetName(), action->getName(), boss != nullptr, nearby != nullptr,
-                 target ? target->GetEntry() : 0, bot->GetThreatMgr().GetThreatenedByMeList().size(), bot->IsInCombat(),
-                 uint32(botAI->GetState()), blocked ? 0.0f : 1.0f);
-        if (blocked)
+        if (boss || nearby || (target && target->IsAlive() && target->GetEntry() == NPC_KRYSTALLUS))
             return 0.0f;
     }
     if (!boss)

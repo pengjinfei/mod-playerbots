@@ -8,7 +8,6 @@
 #include "Playerbots.h"
 #include "AiObjectContext.h"
 #include "Creature.h"
-#include "Log.h"
 #include "Map.h"
 #include "ModelIgnoreFlags.h"
 #include "Playerbots.h"
@@ -94,8 +93,6 @@ bool IngvarSmashTankTrigger::IsActive()
     if (boss->FindCurrentSpellBySpellId(SPELL_SMASH_N) ||
         boss->FindCurrentSpellBySpellId(SPELL_DARK_SMASH_N) || boss->HasUnitState(UNIT_STATE_ROOT))
     {
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: smash trigger active bot={} boss={} dist={:.2f}",
-                  bot->GetName(), boss->GetGUID().ToString(), bot->GetExactDist2d(boss));
         return true;
     }
     return false;
@@ -114,18 +111,8 @@ bool IngvarDarkSmashNonTankTrigger::IsActive()
     // be in the cone even when it is not currently attacking Ingvar.
     // HasInArc carries no range term. Effect 0 stops at 10 yd (SpellRadius index 13),
     // so a member beyond that radius is not in the cone at all.
-    bool const inFrontCone = boss->HasInArc(kIngvarDarkSmashConeRadians, bot) &&
+    return boss->HasInArc(kIngvarDarkSmashConeRadians, bot) &&
         bot->GetExactDist2d(boss) <= kIngvarSmashConeRadius;
-    if (inFrontCone)
-    {
-        Unit* currentTarget = AI_VALUE(Unit*, "current target");
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: dark-smash trigger bot={} boss={} current_target={} "
-                                   "target_is_boss={} "
-                                   "front_60=true",
-                  bot->GetName(), boss->GetGUID().ToString(),
-                  currentTarget ? currentTarget->GetGUID().ToString() : "none", currentTarget == boss);
-    }
-    return inFrontCone;
 }
 
 bool IngvarContactClearanceTrigger::IsActive()
@@ -133,11 +120,7 @@ bool IngvarContactClearanceTrigger::IsActive()
     Unit* boss = FindThreatTarget(bot, "ingvar the plunderer");
     // 阈值必须覆盖整条 2.0 码 boundary 旁路带并留余量：此前的 1.5 码低于旁路半径，
     // 停在 1.7–1.99 码的近战既不会触发清理、又照样被 effect 0 选中。
-    bool const active = boss && !PlayerbotAI::IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
-    if (active)
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: contact-clearance trigger bot={} distance={:.2f}",
-                  bot->GetName(), bot->GetExactDist2d(boss));
-    return active;
+    return boss && !PlayerbotAI::IsTank(bot) && bot->GetExactDist2d(boss) < kIngvarMeleeClearance;
 }
 
 bool NotBehindIngvarTrigger::IsActive()
@@ -171,11 +154,7 @@ bool IngvarRangedClearanceTrigger::IsActive()
     if (!bot->IsInCombat() || !boss->IsInCombat())
         return false;
 
-    bool const active = bot->GetExactDist2d(boss) < kIngvarRangedClearance;
-    if (active)
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: ranged-clearance trigger bot={} distance={:.2f}",
-                  bot->GetName(), bot->GetExactDist2d(boss));
-    return active;
+    return bot->GetExactDist2d(boss) < kIngvarRangedClearance;
 }
 
 bool IngvarSpreadTrigger::IsActive()
@@ -193,11 +172,7 @@ bool IngvarSpreadTrigger::IsActive()
     if (!PlayerbotAI::IsRanged(bot) && !PlayerbotAI::IsHeal(bot))
         return false;
 
-    Unit* crowd = FindIngvarCrowdingMember(botAI, bot);
-    if (crowd)
-        LOG_DEBUG("playerbots", "Ingvar diagnostic: spread trigger bot={} crowd={} distance={:.2f}",
-                  bot->GetName(), crowd->GetName(), bot->GetExactDist2d(crowd));
-    return crowd != nullptr;
+    return FindIngvarCrowdingMember(botAI, bot) != nullptr;
 }
 
 Unit* FindIngvarLosAnchor(PlayerbotAI* botAI, Player* bot)
@@ -249,8 +224,6 @@ bool IngvarLosLostTrigger::IsActive()
     if (IngvarHasLosTo(bot, anchor))
         return false;
 
-    LOG_DEBUG("playerbots", "Ingvar diagnostic: los lost bot={} anchor={} dist={:.2f}",
-              bot->GetName(), anchor->GetName(), bot->GetExactDist2d(anchor));
     return true;
 }
 

@@ -5,16 +5,13 @@
  */
 
 #include "ShamanTriggers.h"
-#include "AreaDefines.h"
 #include "Creature.h"
 #include "InstanceScript.h"
 #include "ItemTemplate.h"
-#include "Log.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "TotemsShamanStrategy.h"
-#include "Timer.h"
 #include "Unit.h"
 #include <ctime>
 
@@ -207,24 +204,8 @@ bool FireElementalTotemTrigger::IsActive()
 // 5. Finally, if any totem summon slot is not empty, the trigger will fire.
 bool TotemicRecallTrigger::IsActive()
 {
-    auto const traceDecision = [this](bool active, char const* reason)
-    {
-        if (bot->GetMapId() == MAP_HALLS_OF_STONE && sLog->ShouldLog("playerbots.krystallus", LOG_LEVEL_TRACE))
-        {
-            ObjectGuid const fireGuid = bot->m_SummonSlot[SUMMON_SLOT_TOTEM_FIRE];
-            Creature* fire = fireGuid.IsEmpty() ? nullptr : bot->GetMap()->GetCreature(fireGuid);
-            LOG_TRACE("playerbots.krystallus",
-                      "krystallus-recall app_ms={} instance={} shaman={} combat={} active={} reason={} "
-                      "fire_guid={} fire_found={} fire_alive={} fire_entry={} fire_spell={} fire_distance={:.2f}",
-                      getMSTime(), bot->GetInstanceId(), bot->GetGUID().GetCounter(), bot->IsInCombat(), active, reason,
-                      fireGuid.GetCounter(), fire != nullptr, fire && fire->IsAlive(), fire ? fire->GetEntry() : 0,
-                      fire ? fire->GetUInt32Value(UNIT_CREATED_BY_SPELL) : 0, fire ? fire->GetDistance(bot) : -1.0f);
-        }
-        return active;
-    };
-
     if (!bot->HasSpell(SPELL_TOTEMIC_RECALL))
-        return traceDecision(false, "unknown_spell");
+        return false;
 
     Map* map = bot->GetMap();
     if (map && map->IsDungeon())
@@ -235,7 +216,7 @@ bool TotemicRecallTrigger::IsActive()
             for (uint32 i = 0; i < instance->GetEncounterCount(); ++i)
             {
                 if (instance->GetBossState(i) == IN_PROGRESS)
-                    return traceDecision(false, "boss_in_progress");
+                    return false;
             }
         }
     }
@@ -250,11 +231,11 @@ bool TotemicRecallTrigger::IsActive()
                 continue;
 
             if (member->IsInCombat())
-                return traceDecision(false, "member_in_combat");
+                return false;
 
             Pet* pet = member->GetPet();
             if (pet && pet->IsInCombat())
-                return traceDecision(false, "pet_in_combat");
+                return false;
         }
     }
 
@@ -271,7 +252,7 @@ bool TotemicRecallTrigger::IsActive()
         for (size_t i = 0; i < MANA_TIDE_TOTEM_COUNT; ++i)
         {
             if (currentSpell == MANA_TIDE_TOTEM[i] && totem && totem->GetDistance(bot) <= 30.0f)
-                return traceDecision(false, "mana_tide_protected");
+                return false;
         }
     }
 
@@ -292,14 +273,12 @@ bool TotemicRecallTrigger::IsActive()
         for (size_t i = 0; i < FIRE_ELEMENTAL_TOTEM_COUNT; ++i)
         {
             if (currentSpell == FIRE_ELEMENTAL_TOTEM[i] && totem && totem->GetDistance(bot) <= 30.0f)
-                return traceDecision(false, "fire_elemental_protected");
+                return false;
         }
     }
 
-    bool const hasTotem =
-        !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_EARTH].IsEmpty() || !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_FIRE].IsEmpty() ||
+    return !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_EARTH].IsEmpty() || !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_FIRE].IsEmpty() ||
         !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_WATER].IsEmpty() || !bot->m_SummonSlot[SUMMON_SLOT_TOTEM_AIR].IsEmpty();
-    return traceDecision(hasTotem, hasTotem ? "totem_present" : "no_totems");
 }
 
 // Find the active totem strategy for this slot, and return the highest-rank spellId the bot knows for it

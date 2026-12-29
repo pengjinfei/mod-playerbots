@@ -29,7 +29,6 @@ public:
         creators["tribunal interrupt stormcaller"] = &WotlkDungeonHoSActionContext::tribunal_interrupt_stormcaller;
         creators["construct short circuit step"] = &WotlkDungeonHoSActionContext::construct_short_circuit_step;
         creators["avoid lightning ring"] = &WotlkDungeonHoSActionContext::avoid_lightning_ring;
-        creators["tribunal los reacquire"] = &WotlkDungeonHoSActionContext::tribunal_los_reacquire;
         creators["tribunal ranged los regain"] = &WotlkDungeonHoSActionContext::tribunal_ranged_los_regain;
         creators["tribunal flee searing gaze"] = &WotlkDungeonHoSActionContext::tribunal_flee_searing_gaze;
         creators["tribunal flee dark matter"] = &WotlkDungeonHoSActionContext::tribunal_flee_dark_matter;
@@ -69,7 +68,6 @@ private:
         return new TribunalMeleeOutOfCleaveAction(botAI);
     }
     static Action* avoid_lightning_ring(PlayerbotAI* botAI) { return new AvoidLightningRingAction(botAI); }
-    static Action* tribunal_los_reacquire(PlayerbotAI* botAI) { return new TribunalLosReacquireAction(botAI); }
     static Action* tribunal_ranged_los_regain(PlayerbotAI* botAI) { return new TribunalRangedLosRegainAction(botAI); }
     static Action* tribunal_flee_searing_gaze(PlayerbotAI* botAI) { return new TribunalFleeSearingGazeAction(botAI); }
     static Action* tribunal_flee_dark_matter(PlayerbotAI* botAI) { return new TribunalFleeDarkMatterAction(botAI); }

@@ -290,80 +290,6 @@ bool AnubarakDodgePoundAction::Execute(Event /*event*/)
     return true;
 }
 
-bool AnubarakMeleeBehindAction::Execute(Event /*event*/)
-{
-Unit* boss = FindThreatTarget(bot, "anub'arak");
-if (!boss)
-    return false;
-
-if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-    return false;  // 已经在绕过去了
-
-if (!botAI->CanMove())
-    return false;
-
-float const back = Position::NormalizeOrientation(boss->GetOrientation()) + float(M_PI);
-float x = boss->GetPositionX() + std::cos(back) * kPoundMeleeBehindDistance;
-float y = boss->GetPositionY() + std::sin(back) * kPoundMeleeBehindDistance;
-float z = boss->GetPositionZ();
-
-// 与躲踏同一条西沿护栏：不比现在更靠西（run 488/3 的教训，见 AnubarakDodgePoundAction）
-if (!(x >= kArenaGuardX || x >= bot->GetPositionX()))
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "west_reject", x, y, z);
-    return false;
-}
-
-if (!ResolveGround(bot, x, y, z))
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-    return false;
-}
-
-float const delay = MoveStraightNoPath(bot, x, y, z);
-RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-return true;
-}
-
-bool AnubarakRimGuardAction::Execute(Event /*event*/)
-{
-if (bot->isMoving() && AI_VALUE(LastMovement&, "last movement").issuer == getName())
-    return false;  // 已经在往回走
-if (!botAI->CanMove())
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "cannot_move", 0.f, 0.f, 0.f);
-    return false;
-}
-// 沿"中心->自己"的半径拉回到 kArenaGuardRadius；那个点不合法就退而求其次只把 x 拉回西沿护栏线。
-float dx = bot->GetPositionX() - kArenaCenterX;
-float dy = bot->GetPositionY() - kArenaCenterY;
-float const len = std::sqrt(dx * dx + dy * dy);
-float x, y, z;
-bool ok = false;
-if (len > 0.5f)
-{
-    x = kArenaCenterX + dx / len * kArenaGuardRadius;
-    y = kArenaCenterY + dy / len * kArenaGuardRadius;
-    ok = x >= kArenaGuardX && ResolveGround(bot, x, y, z);
-}
-if (!ok)
-{
-    x = std::max(kArenaGuardX, bot->GetPositionX());
-    y = bot->GetPositionY();
-    ok = ResolveGround(bot, x, y, z);
-}
-if (!ok)
-{
-    LogArenaMove(botAI, bot, getName().c_str(), "ground_reject", x, y, z);
-    return false;
-}
-float const delay = MoveStraightNoPath(bot, x, y, z);
-RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
-LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-return true;
-}
-
 bool AnubarakKeepRangeAction::PickPointAwayFromBoss(Unit* boss, Player* bot, float radius, float& x, float& y, float& z,
                                                  bool keepDistance)
 {
@@ -472,7 +398,7 @@ for (float step : { 8.0f, 12.0f, 16.0f, 20.0f })
 }
 if (!found)
 {
-    LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} result=no_candidate no_ground={} in_cloud={} "
+    LOG_DEBUG("playerbots", "hadronox-tank-leave-acid bot={} clouds={} result=no_candidate no_ground={} in_cloud={} "
              "pos={:.1f},{:.1f},{:.1f}", bot->GetName(), clouds.size(), noGround, inCloud, bot->GetPositionX(),
              bot->GetPositionY(), bot->GetPositionZ());
     return false;
@@ -485,7 +411,7 @@ mm->MovePoint(0, bestX, bestY, bestZ, FORCED_MOVEMENT_NONE, 0.f, 0.f, /*generate
 float const speed = bot->GetSpeed(MOVE_RUN);
 float const delay = speed > 0.1f ? 1000.0f * bot->GetExactDist(bestX, bestY, bestZ) / speed : 1000.0f;
 RecordLastMovement(bot->GetMapId(), bestX, bestY, bestZ, delay, MovementPriority::MOVEMENT_FORCED);
-LOG_INFO("playerbots", "hadronox-tank-leave-acid bot={} clouds={} from={:.1f},{:.1f},{:.1f} to={:.1f},{:.1f},{:.1f} "
+LOG_DEBUG("playerbots", "hadronox-tank-leave-acid bot={} clouds={} from={:.1f},{:.1f},{:.1f} to={:.1f},{:.1f},{:.1f} "
          "straight={}", bot->GetName(), clouds.size(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
          bestX, bestY, bestZ, usedStraight);
 return true;
@@ -513,22 +439,5 @@ if (!PickPointAwayFromBoss(boss, bot, keepTarget, x, y, z))
 float const delay = MoveStraightNoPath(bot, x, y, z);
 RecordLastMovement(bot->GetMapId(), x, y, z, delay, MovementPriority::MOVEMENT_FORCED);
 LogArenaMove(botAI, bot, getName().c_str(), "ok", x, y, z);
-return true;
-}
-
-bool AnubarakFocusVenomancerAction::Execute(Event /*event*/)
-{
-auto* prioritized = botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets");
-if (Unit* want = FindVenomancerToFocus(botAI, bot))
-{
-    prioritized->Set({want->GetGUID()});
-    if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
-        LOG_DEBUG("playerbots", "an-focus bot={} venomancer={} dist={:.1f}", bot->GetName(),
-                  want->GetGUID().GetCounter(), bot->GetExactDist(want));
-    return true;
-}
-prioritized->Reset();
-if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && botAI->HasGameClientMaster()))
-    LOG_DEBUG("playerbots", "an-focus bot={} cleared", bot->GetName());
 return true;
 }
