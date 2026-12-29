@@ -76,15 +76,6 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
 
     triggers.push_back(
         new TriggerNode(
-            "high energy available",
-            {
-                NextAction("mutilate", ACTION_NORMAL + 3)
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
             "hunger for blood",
             {
                 NextAction("hunger for blood", ACTION_HIGH + 6),
@@ -137,6 +128,15 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
             "expose armor",
             {
                 NextAction("expose armor", ACTION_HIGH + 3),
+            }
+        )
+    );
+
+    triggers.push_back(
+        new TriggerNode(
+            "high energy available",
+            {
+                NextAction("mutilate", ACTION_NORMAL + 3)
             }
         )
     );

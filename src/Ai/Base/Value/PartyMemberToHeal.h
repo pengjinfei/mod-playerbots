@@ -27,6 +27,17 @@ public:
 protected:
     Unit* Calculate() override;
     bool Check(Unit* player) override;
+    virtual bool IsLastResort(Unit* unit);
+};
+
+class PartyMemberToShield : public PartyMemberToHeal
+{
+public:
+    PartyMemberToShield(PlayerbotAI* botAI) : PartyMemberToHeal(botAI, "party member to shield") {}
+
+protected:
+    bool Check(Unit* player) override;
+    bool IsLastResort(Unit* unit) override;
 };
 
 // 与 "party member to heal" 唯一的区别：**不按视线过滤候选**。

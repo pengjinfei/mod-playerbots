@@ -163,12 +163,10 @@ public:
         creators["envenom"] = &RogueAiObjectContextInternal::envenom;
         creators["tricks of the trade on main tank"] =
             &RogueAiObjectContextInternal::tricks_of_the_trade_on_main_tank;
-        creators["use instant poison on main hand"] =
-            &RogueAiObjectContextInternal::use_instant_poison;
-        creators["use deadly poison on off hand"] =
-            &RogueAiObjectContextInternal::use_deadly_poison;
-        creators["use instant poison on off hand"] =
-            &RogueAiObjectContextInternal::use_instant_poison_off_hand;
+        creators["use best main hand poison"] =
+            &RogueAiObjectContextInternal::use_best_main_hand_poison;
+        creators["use best off hand poison"] =
+            &RogueAiObjectContextInternal::use_best_off_hand_poison;
         creators["fan of knives"] = &RogueAiObjectContextInternal::fan_of_knives;
         creators["killing spree"] = &RogueAiObjectContextInternal::killing_spree;
         creators["cold blood"] = &RogueAiObjectContextInternal::cold_blood;
@@ -223,17 +221,13 @@ private:
     {
         return new CastTricksOfTheTradeOnMainTankAction(botAI);
     }
-    static Action* use_instant_poison(PlayerbotAI* botAI)
+    static Action* use_best_main_hand_poison(PlayerbotAI* botAI)
     {
-        return new UseInstantPoisonAction(botAI);
+        return new UseBestMainHandPoisonAction(botAI);
     }
-    static Action* use_deadly_poison(PlayerbotAI* botAI)
+    static Action* use_best_off_hand_poison(PlayerbotAI* botAI)
     {
-        return new UseDeadlyPoisonAction(botAI);
-    }
-    static Action* use_instant_poison_off_hand(PlayerbotAI* botAI)
-    {
-        return new UseInstantPoisonOffHandAction(botAI);
+        return new UseBestOffHandPoisonAction(botAI);
     }
     static Action* fan_of_knives(PlayerbotAI* botAI) { return new FanOfKnivesAction(botAI); }
     static Action* killing_spree(PlayerbotAI* botAI) { return new CastKillingSpreeAction(botAI); }

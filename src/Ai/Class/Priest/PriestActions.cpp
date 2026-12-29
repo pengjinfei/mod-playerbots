@@ -23,90 +23,29 @@ bool CastFadeAction::isUseful()
 
 bool CastRemoveShadowformAction::isUseful() { return botAI->HasAura("shadowform", AI_VALUE(Unit*, "self target")); }
 
-Unit* CastPowerWordShieldOnAlmostFullHealthBelowAction::GetTarget()
-{
-    Group* group = bot->GetGroup();
-    for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
-    {
-        Player* player = gref->GetSource();
-        if (!player)
-            continue;
-        if (player->isDead())
-        {
-            continue;
-        }
-        if (player->GetHealthPct() > sPlayerbotAIConfig.AlmostFullHealth)
-        {
-            continue;
-        }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
-        {
-            continue;
-        }
-        if (botAI->HasAnyAuraOf(player, "weakened soul", "power word: shield", nullptr))
-        {
-            continue;
-        }
-        return player;
-    }
-    return nullptr;
-}
-
-bool CastPowerWordShieldOnAlmostFullHealthBelowAction::isUseful()
-{
-    Group* group = bot->GetGroup();
-    for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
-    {
-        Player* player = gref->GetSource();
-        if (!player)
-            continue;
-        if (player->isDead())
-        {
-            continue;
-        }
-        if (player->GetHealthPct() > sPlayerbotAIConfig.AlmostFullHealth)
-        {
-            continue;
-        }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
-        {
-            continue;
-        }
-        if (botAI->HasAnyAuraOf(player, "weakened soul", "power word: shield", nullptr))
-        {
-            continue;
-        }
-        return true;
-    }
-    return false;
-}
-
 Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
 {
     Group* group = bot->GetGroup();
     if (!group)
         return nullptr;
+
     MinValueCalculator calc(100);
     for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
     {
         Player* player = gref->GetSource();
-        if (!player)
+        if (!player || player->isDead() || player->IsFullHealth())
             continue;
-        if (player->isDead() || player->IsFullHealth())
-        {
-            continue;
-        }
+
         if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
-        {
             continue;
-        }
+
         if (botAI->HasAnyAuraOf(player, "weakened soul", "power word: shield", nullptr))
-        {
             continue;
-        }
+
         calc.probe(player->GetHealthPct(), player);
     }
-    return (Unit*)calc.param;
+
+    return static_cast<Unit*>(calc.param);
 }
 
 // A party's only healer answers a member in danger first: the pre-shield takes the global cooldown only when it is

@@ -27,14 +27,16 @@
 
 namespace
 {
+// Upstream stops 3 yd inside; the dungeon routes' pull spots are tuned for 1.
+constexpr float PULL_RANGE_MARGIN = 1.0f;
+
 float GetPullReachDistance(Player* bot, Unit* target, PullStrategy const* strategy)
 {
     if (!bot || !target || !strategy)
         return 0.0f;
 
     float const combatDistance = bot->GetCombatReach() + target->GetCombatReach();
-    // Stop 1 yd inside the range: landing exactly on the edge (29.501 vs 29.5) fails IsWithinPullRange forever.
-    return std::max(0.0f, strategy->GetRange() - combatDistance - 1.0f);
+    return std::max(0.0f, strategy->GetRange() - combatDistance - PULL_RANGE_MARGIN);
 }
 
 bool IsWithinPullRange(Player* bot, Unit* target, PullStrategy const* strategy)
@@ -80,7 +82,7 @@ bool PullRequestAction::Execute(Event event)
 
     if (!strategy->CanDoPullAction(target))
     {
-        std::string const actionName = strategy->GetPullActionName();
+        std::string const actionName = strategy->GetPullActionNameFor(target);
         std::string const text = PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "pull_action_unavailable_error",
             "Can't perform pull action '%action_name'",
@@ -263,9 +265,7 @@ void PullAction::InitPullAction()
 
     spell = spellName;
 
-    bool isShoot = (spellName == "shoot" || spellName == "shoot bow" ||
-                    spellName == "shoot gun" || spellName == "shoot crossbow" ||
-                    spellName == "throw");
+    bool isShoot = (spellName == "shoot" || spellName == "throw");
     range = botAI->GetRange(isShoot ? "shoot" : "spell");
 }
 
